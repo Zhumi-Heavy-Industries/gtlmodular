@@ -1,13 +1,8 @@
 package com.gtlmodular.common.machine.engine;
 
-import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability;
-import com.gregtechceu.gtceu.api.capability.recipe.IRecipeCapabilityHolder;
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
-import com.gregtechceu.gtceu.api.recipe.content.Content;
-import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
-import com.gregtechceu.gtceu.api.recipe.modifier.ParallelLogic;
 import com.gregtechceu.gtceu.common.data.GTRecipeModifiers;
 import com.mojang.datafixers.util.Pair;
 import com.gtlmodular.GTLModular;
@@ -57,9 +52,6 @@ public final class BatchFinder {
 
     /** 合并模式日志节流：同一台机器每 100 tick 最多一行，避免刷屏。 */
     private long lastMergeLogAt;
-
-    /** 开批诊断节流：同一台机器每 40 tick 最多一行，避免刷屏。 */
-    private long lastOpenDiagAt;
 
     private static final class TableScanState {
         int cursor;
@@ -166,36 +158,6 @@ public final class BatchFinder {
     }
 
     /**
-     * 造一份「每 tick EUt ÷ divisor」的探针配方，仅供合并模式问 GTCEu「按料/按输出能
-     * 做几份」用。EU 能力 {@code getMaxParallelRatio = maxVoltage / recipeEUt} 是单条
-     * 配方电压上限；合并批的电由电网按 tick 供给（等价 N 条线程各自拉满），不该套它。
-     * 把 EUt 缩 N 倍就让这道钳制相应放宽 N 倍，而料/流体/输出能力仍按原样收缩。
-     *
-     * <p>只深拷贝并改写 tickInputs 的 EU 项；原配方（含 EUt）绝不动，并行算完后由
-     * 调用方对原配方套 {@code multiplier(p)} 还原正确的总 EUt。
-     */
-    private static GTRecipe euDivided(GTRecipe src, int divisor) {
-        GTRecipe probe = src.copy();
-        java.util.List<Content> eu = probe.tickInputs.get(EURecipeCapability.CAP);
-        if (eu == null || eu.isEmpty()) {
-            return probe;
-        }
-        java.util.List<Content> scaled = new ArrayList<>(eu.size());
-        for (Content c : eu) {
-            Object inner = c.content;
-            if (inner instanceof Number number) {
-                long divided = Math.max(1L, number.longValue() / (long) divisor);
-                scaled.add(new Content(divided, c.chance, c.maxChance,
-                        c.tierChanceBoost, c.slotName, c.uiName));
-            } else {
-                scaled.add(c);
-            }
-        }
-        probe.tickInputs.put(EURecipeCapability.CAP, scaled);
-        return probe;
-    }
-
-    /**
      * 合并模式的一条候选准入：同配方去重 → 原料匹配 → 机器门槛 → 收进 {@code accepted}。
      * ME 缓存扫描与整表扫描共用这一份，保证两条路的判定口径完全一致。
      *
@@ -256,14 +218,15 @@ public final class BatchFinder {
         trait.refreshParallelStats();   // ★ 0.3.514：刷新 GTO 三个并行读数
         boolean repeated = trait.isRepeatedRecipes();
 
-    // ★ 0.3.545：独立线程关 ⇒ GTO「单进度条」路径（详见 lookupMerged）。
-    if (!trait.isIndependentThread()) {
-        return lookupMerged(charge, repeated);
-    }
+        // ★ 0.3.524：独立线程关 ⇒ 合并模式——扫出所有能跑的配方，合成一条、单进度条。
+        //   判定等级 → 合并配方 → 算超频（对用户截图口径的实现）。
+        if (!trait.isIndependentThread()) {
+            return lookupMerged(charge, repeated);
+        }
 
-    // ★ GTO 口径：单条线程的并行额度由 trait 一次给出（独立线程开 = 每线程并行）。
-    int parallelBudget = trait.parallelBudget();
-    ObjectSet<ResourceLocation> runningIds = null;
+        // ★ GTO 口径：单条线程的并行额度由 trait 一次给出（独立线程开 = 每线程并行）。
+        int parallelBudget = trait.parallelBudget();
+        ObjectSet<ResourceLocation> runningIds = null;
         if (!repeated) {
             runningIds = trait.runningRecipeIds();
         }
@@ -271,7 +234,7 @@ public final class BatchFinder {
         GTRecipeType[] types = machine.getRecipeTypes();
         boolean allTypes = owner.crossTableScan() && types != null && types.length > 1;
         if (!allTypes) {
-            return findForType(current, charge, repeated, parallelBudget, runningIds, false);
+            return findForType(current, charge, repeated, parallelBudget, runningIds);
         }
         int n = types.length;
         int startIdx = lastSuccessfulTypeIdx % n;
@@ -280,7 +243,7 @@ public final class BatchFinder {
         for (int i = 0; i < n; i++) {
             int idx = (startIdx + i) % n;
             diag.forgetScannedThisCall();
-            GTRecipe recipe = findForType(types[idx], charge, repeated, parallelBudget, runningIds, false);
+            GTRecipe recipe = findForType(types[idx], charge, repeated, parallelBudget, runningIds);
             if (recipe != null) {
                 lastSuccessfulTypeIdx = idx;
                 return recipe;
@@ -299,59 +262,156 @@ public final class BatchFinder {
     }
 
     /**
-     * ★ 0.3.545：GTO「关独立线程」路径 —— <b>找一条配方、单进度条</b>，不再是合并派。
+     * ★ 0.3.524：独立线程关的合并模式。
      *
-     * <p>GTO 两开关真值表（用户 2026-11-27 截图逐字）：
-     * <ul>
-     *   <li>关独立线程 + <b>关同配方</b> ⇒「跟没装线程仓前一样」⇒ 一条原生配方，
-     *       并行 = 并行仓（per），<b>不乘线程数</b>；</li>
-     *   <li>关独立线程 + <b>开同配方</b> ⇒「所有线程都会来制作同一配方」⇒ 仍是
-     *       <b>一条</b>配方、单进度条，但并行 = per × 线程数 N（N 条线程的额度全喂这一条）。</li>
-     * </ul>
-     * 两条都回到{@link #findForType}的「选一条配方」内核（ME 缓存 / 预取 / 整表扫描 +
-     * 五关校验 + charge），差别只在并行额度与是否放宽 EU 单条电压钳制。
-     *
-     * <p>0.3.524~0.3.544 这里用 {@link RecipeMerger} 把<b>不同</b>配方合成一条
-     * （时长 Σ、EU 摊平）——那是 gtlcore 合并派口径，不是 GTO，已撤销。
-     *
-     * @param repeated 同配方开关；开⇒per×N 喂一条配方，关⇒per（等同没装线程仓）
+     * <p>判定等级 → 合并配方 → 算超频：
+     * 扫出所有表的可跑配方（逐条输入匹配 + 机器准入门槛），
+     * 用 {@link RecipeMerger} 合成一条（输入/产物/每 tick 输入全汇总），
+     * 再对合并结果走一次机器配方修改器（超频/等级折算），最后按 charge 提交。
      */
     private GTRecipe lookupMerged(@Nullable RecipeCharge charge, boolean repeated) {
-        int threads = Math.max(1, trait.getThread());
-        // GTO：关同配方 = 原生单配方（per）；开同配方 = 所有线程做同一配方（per×N）。
-        int budget = repeated ? trait.parallelBudget() : trait.getParallel();
-        // 只有「per×N 喂一条配方」时才放宽 EU 单条电压钳制：N 条线程各自拉满功率，
-        // 等价把 maxVoltage/recipeEUt 这道上限放大 N 倍（见 findForType 的 relaxEuClamp）。
-        boolean relaxEu = repeated && threads > 1;
+        List<GTRecipe> accepted = new ArrayList<>();
         GTRecipeType[] types = machine.getRecipeTypes();
         List<GTRecipeType> scanTypes = (owner.crossTableScan() && types != null && types.length > 1)
                 ? List.of(types) : List.of(machine.getRecipeType());
+        ObjectSet<ResourceLocation> seenIds = repeated ? null
+                : new it.unimi.dsi.fastutil.objects.ObjectOpenHashSet<>();
+
         for (GTRecipeType type : scanTypes) {
             if (type == null) {
                 continue;
             }
-            // runningIds 传 null：关独立线程只有一条工作流，没有「别的线程已占用」这回事。
-            GTRecipe found = findForType(type, charge, repeated, budget, null, relaxEu);
-            if (found != null) {
-                long now = machine.self().getOffsetTimer();
-                if (now - lastMergeLogAt >= 100L) {
-                    lastMergeLogAt = now;
-                    GTLModular.LOGGER.info("[gtlmodular] 单进度条模式：{} → 单批次 @{}｜{}（并行上限 {}）",
-                            repeated ? "全线程做同一配方" : "原生单配方",
-                            machine.self().getPos(), found.getId(), budget);
+            diag.startTableScan(type);
+
+            // ★ 0.3.533 修复：合并模式必须与独立线程开路径用同一套候选能力——
+            //   ① ME 样板缓存候选（料就在样板里的快路径）；
+            //   ② 整表候选（缓存为空、或缓存里的配方都缺料时的兜底）；
+            //   ③ 整表扫描带 cursor 轮转，避免只扫前 24 条导致后面的配方永远看不到。
+            //   旧实现「缓存非空就不再看整表 + 固定扫前 24 条」是"有料也不工作"的根因。
+            List<GTRecipe> meCandidates = owner.meCachedCandidates(type);
+            int start = 0;
+            int meLimit = Math.min(SCAN_BUDGET, meCandidates.size());
+            boolean hasRealInput = owner.hasRealItemOrFluidInput()
+                    || BatchSupport.hasWaitingMePattern(machine);
+
+            // 先扫 ME 缓存里的配方（从头，量小）。
+            for (int i = 0; i < meLimit; i++) {
+                GTRecipe raw = meCandidates.get(i);
+                if (raw == null) {
+                    continue;
                 }
-                diag.reject("单进度条配方已就绪（" + (repeated ? "per×N" : "per") + "）",
-                        null, null);
-                return found;
+                diag.addCandidate();
+                if (tryAcceptMerged(type, raw, repeated, seenIds, accepted)) {
+                    // 收下后继续，尽量把多种配方都合进来
+                }
+            }
+
+            // 再扫整表：缓存为空时必须扫；缓存有料不够时也要兜底扫。
+            // 没有任何实际输入也没有待推样板 ⇒ 整表扫描无意义，跳过（与独立线程路径一致）。
+            if (!hasRealInput) {
+                continue;
+            }
+            List<GTRecipe> table = recipesFor(type);
+            int total = table.size();
+            if (total == 0) {
+                continue;
+            }
+            TableScanState state = scanStates.computeIfAbsent(type, t -> new TableScanState());
+            start = state.cursor % total;
+            int limit = Math.min(SCAN_BUDGET * 2, total);
+            for (int i = 0; i < limit; i++) {
+                GTRecipe raw = table.get((start + i) % total);
+                if (raw == null) {
+                    continue;
+                }
+                diag.addCandidate();
+                tryAcceptMerged(type, raw, repeated, seenIds, accepted);
+            }
+            // 推进游标：多 tick 轮转覆盖整张表（即使本轮只扫了 SCAN_BUDGET*2 条）。
+            state.cursor = (start + limit) % total;
+        }
+
+        GTRecipe merged = RecipeMerger.merge(accepted);
+        if (merged == null) {
+            // ★ 0.3.539：把「最后一条候选被拒的原因 + 缺什么」带出来，否则日志只有一句
+            //   「没有可合并的配方」，分不清是料没到、门槛拒绝还是类型不匹配。
+            String why = diag.detail();
+            diag.reject("合并模式：没有可合并的配方｜" + why, null, null);
+            return null;
+        }
+        // 算超频：对合并后的整条配方走一次机器修改器。
+        GTRecipe selected = owner.modifyRecipe(merged);
+        // ★ 0.3.538：机器的 recipeModifier 是按「单条原始配方」写的（我们自己的超级大冰箱
+        //   也是：OverclockProfiles → 免费配方时间超频 → 热容 EU → 并行仓）。合并体把多条
+        //   配方的输入/时长累加后，并行仓/等级闸可能按「并行=0」返回 null ⇒ 整批不出活。
+        //   口径：从后往前退掉配方，直到机器修饰器接受最大的可行子集；仍全拒才真失败。
+        //   这样「能合几条合几条」，不会退回独立线程的多进度条行为。
+        if (selected == null && accepted.size() > 1) {
+            int tried = accepted.size();
+            while (selected == null && accepted.size() > 1) {
+                accepted.remove(accepted.size() - 1);
+                merged = RecipeMerger.merge(accepted);
+                if (merged == null) {
+                    break;
+                }
+                selected = owner.modifyRecipe(merged);
+            }
+            if (selected != null) {
+                GTLModular.LOGGER.warn("[gtlmodular] 合并模式：机器配方修饰器拒绝 {} 条合并体，"
+                                + "回退到 {} 条 @{}", tried, accepted.size(), machine.self().getPos());
             }
         }
-        return null;
+        if (selected == null) {
+            diag.reject("合并模式：合并配方修改器返回 null（含逐条回退）", null, null);
+            return null;
+        }
+        // ★ 0.3.540：合并模式漏了引擎自己的「精确并行」这一步！
+        //   独立线程开走 findForType：modifyRecipe → accurateParallel(parallelBudget)；
+        //   合并模式此前只走 modifyRecipe，于是单条合并批次的 recipe.parallels 只带机器
+        //   修改器给的并行，Jade 的「批处理/超频补偿 = 当前并行/并行仓原始值」直接少一半，
+        //   实际产出也少一半。补上同一口 accurateParallel；独立线程关时 parallelBudget()
+        //   本来就是 getParallel()×线程数，产能与开线程时守恒。
+        if (owner.usesStandardParallel()) {
+            Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
+                    machine.self(), selected, trait.parallelBudget(), false);
+            selected = par.getFirst();
+            if (selected == null) {
+                diag.reject("合并模式：并行计算返回 null", null, null);
+                return null;
+            }
+        }
+        if (!RecipeRunnerHelper.matchRecipeInput(machine, selected)) {
+            diag.reject("合并模式：合并后输入不足", null, null);
+            return null;
+        }
+        GTRecipe.ActionResult tickResult = selected.matchTickRecipe(machine);
+        if (!tickResult.isSuccess()) {
+            diag.reject("合并模式：每tick输入不足(EU等)", null,
+                    BatchSupport.reasonText(tickResult));
+            return null;
+        }
+        if (charge != null) {
+            if (!charge.check(selected) || !charge.commit()) {
+                charge.rollback();
+                diag.reject("合并模式：资源预留失败", null, null);
+                return null;
+            }
+        }
+        startsThisTick++;
+        long now = machine.self().getOffsetTimer();
+        if (now - lastMergeLogAt >= 100L) {
+            lastMergeLogAt = now;
+            GTLModular.LOGGER.info("[gtlmodular] 合并模式：合并 {} 条配方 → 单批次 @{}｜{}",
+                    accepted.size(), machine.self().getPos(), selected.getId());
+        }
+        diag.reject("合并配方已就绪（" + accepted.size() + " 条）", null, null);
+        trait.noteThreadOpened(merged, selected);
+        return selected;
     }
 
     private GTRecipe findForType(GTRecipeType type, @Nullable RecipeCharge charge,
                                  boolean repeated, int parallelBudget,
-                                 @Nullable ObjectSet<ResourceLocation> runningIds,
-                                 boolean relaxEuClamp) {
+                                 @Nullable ObjectSet<ResourceLocation> runningIds) {
         long now = machine.self().getOffsetTimer();
         TableScanState state = scanStates.computeIfAbsent(type, t -> new TableScanState());
         if (now < state.cooldownUntil) {
@@ -447,34 +507,12 @@ public final class BatchFinder {
                     diag.noteScanReject(type, raw, "配方修改器返回 null（去重/门槛拒绝）", null);
                     continue;
                 }
-                if (relaxEuClamp) {
-                    // ★ 0.3.545：GTO「所有线程做同一配方」——budget=per×N 喂一条配方。
-                    //   GTCEu 的 accurateParallel 用「单条配方电压上限」钳并行
-                    //   (maxVoltage/recipeEUt)，会把 per×N 压回一条线程的量；而这里 N 条
-                    //   线程各自拉满功率（GTO 文案「每个线程都能独立拉取机器最大功率」），
-                    //   该上限应放大 N 倍。用 EUt÷N 探针问按料/按输出能做的份数，
-                    //   再对原配方套 multiplier(p)，时长不变。
-                    IRecipeCapabilityHolder holder = machine.self() instanceof IRecipeCapabilityHolder h
-                            ? h : machine;
-                    GTRecipe probe = euDivided(modified, Math.max(1, parallelBudget / Math.max(1, trait.getParallel())));
-                    int byInputs = ParallelLogic.getMaxRecipeMultiplier(probe, holder, parallelBudget);
-                    if (byInputs <= 0) {
-                        diag.noteScanReject(type, raw, "全线程同配方：按料算并行返回 0", null);
-                        continue;
-                    }
-                    int byOutput = ParallelLogic.limitByOutputMerging(
-                            probe, holder, byInputs, machine::canVoidRecipeOutputs);
-                    int p = Math.max(1, Math.min(parallelBudget, byOutput));
-                    selected = modified.copy(ContentModifier.multiplier(p), false);
-                    selected.parallels = p;
-                } else {
-                    Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
-                            machine.self(), modified, parallelBudget, false);
-                    selected = par.getFirst();
-                    if (selected == null) {
-                        diag.noteScanReject(type, raw, "并行计算返回 null", null);
-                        continue;
-                    }
+                Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
+                        machine.self(), modified, parallelBudget, false);
+                selected = par.getFirst();
+                if (selected == null) {
+                    diag.noteScanReject(type, raw, "并行计算返回 null", null);
+                    continue;
                 }
                 if (!RecipeRunnerHelper.matchRecipeInput(machine, selected)) {
                     diag.noteScanReject(type, selected, "物品/流体不匹配(含ME样板仓)", null);
@@ -542,17 +580,6 @@ public final class BatchFinder {
         }
         startsThisTick++;
         trait.noteThreadOpened(raw, selected);
-        // ★ 0.3.547：开批诊断——限流打印本次开批时引擎在用的条数 / 槽位上限 / 并行 / 模式。
-        //   同一 tick 若真能连开，会看到「第1条、第2条…」连续几行；若始终第1条，
-        //   说明后续 openThread 查配方时料已被前一条扣走（供料速率限制，不是开源 bug）。
-        long now = machine.self().getOffsetTimer();
-        if (now - lastOpenDiagAt >= 40L) {
-            lastOpenDiagAt = now;
-            GTLModular.LOGGER.info("[gtlmodular] 开批诊断 @{}：第{}条/上限{}｜{}｜并行={}｜{}",
-                    machine.self().getPos(), engine.size() + 1, trait.slotCount(),
-                    selected.getId(), selected.parallels,
-                    trait.isIndependentThread() ? "独立线程" : "单进度条");
-        }
         return selected;
     }
 }
