@@ -44,7 +44,38 @@ final class RecipeMerger {
         if (recipes == null || recipes.isEmpty()) {
             return null;
         }
-        GTRecipe merged = GTRecipeBuilder.ofRaw().buildRawRecipe();
+        // ★ 0.3.535：必须用第一条参与配方的<b>真实 recipeType</b> 造合并体。
+        //   ofRaw() 用的是 GTRecipeTypes.DUMMY_RECIPES（就是 Jade/日志里的「假人 gtceu:dummy」），
+        //   modifyRecipe→fullModifyRecipe 的修改器链按 dummy 类型处理会返回 null
+        //   ⇒ 合并模式一直报「合并配方修改器返回 null」不出活（2026-11-28 日志实锤）。
+        //   构造器 GTRecipeBuilder(GTRecipe base, GTRecipeType type) 会继承 base 的
+        //   data / conditions / chanceLogic 等，只把 inputs/outputs 留空让我们重填。
+        GTRecipe first = null;
+        for (GTRecipe r : recipes) {
+            if (r != null) {
+                first = r;
+                break;
+            }
+        }
+        if (first == null || first.recipeType == null) {
+            return null;
+        }
+        GTRecipeBuilder builder = new GTRecipeBuilder(first, first.recipeType);
+        GTRecipe merged = builder.buildRawRecipe();
+        // ★ 0.3.538：GTCEu 的 buildRawRecipe() 无条件把 type.registryName 拼到 id 前面
+        //   （连 copy/constructor 路径也一样），所以 builder.id = first.id 仍会双前缀。
+        //   id 是可变字段，build 完直接写回第一条的原始 id。
+        merged.id = first.id;
+        // 构造器已把 first 的 inputs/outputs/tickInputs 复制进来；清空后统一走下面的累加循环，
+        // 否则第一条会被算两遍（输入翻倍 ⇒ 又变「合并后输入不足」）。
+        merged.inputs.clear();
+        merged.outputs.clear();
+        merged.tickInputs.clear();
+        merged.tickOutputs.clear();
+        // 条件/数据是逐条判定的（BatchFinder.tryAcceptMerged 的 acceptsCandidate），
+        // 合并体不该继承第一条的（否则第一条的温度/等级条件会卡住整条合并配方）。
+        merged.conditions.clear();
+        merged.data = new net.minecraft.nbt.CompoundTag();
         int duration = 0;
         long totalEu = 0L;
         boolean hasEu = false;
@@ -54,6 +85,9 @@ final class RecipeMerger {
             }
             mergeContents(merged.inputs, recipe.inputs);
             mergeContents(merged.outputs, recipe.outputs);
+            // ★ 0.3.541：每 tick 产物（常见是流体）也必须并进来，否则合并配方只留一次性产物，
+            //   Jade「一条配方所有产物」就会漏掉流体。单条进度条跑满合并时长，每 tick 都会产出这些。
+            mergeContents(merged.tickOutputs, recipe.tickOutputs);
             // ★ EU 不在这里累加：先跳过，最后按总电/总时长摊平成一条。
             mergeTickInputsSkippingEu(merged.tickInputs, recipe.tickInputs);
             // ★ 时长是「全部相加」，不是取最长：多条配方串行累加成一条进度条。

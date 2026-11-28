@@ -5,6 +5,7 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gregtechceu.gtceu.common.data.GTRecipeModifiers;
 import com.mojang.datafixers.util.Pair;
+import com.gtlmodular.GTLModular;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 import net.minecraft.resources.ResourceLocation;
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper;
@@ -48,6 +49,9 @@ public final class BatchFinder {
     private final CrossRecipeTrait trait;
 
     private int startsThisTick;
+
+    /** 合并模式日志节流：同一台机器每 100 tick 最多一行，避免刷屏。 */
+    private long lastMergeLogAt;
 
     private static final class TableScanState {
         int cursor;
@@ -153,6 +157,52 @@ public final class BatchFinder {
         return (long) IDLE_COOLDOWN_TICKS << (state.idlePasses - 1);
     }
 
+    /**
+     * 合并模式的一条候选准入：同配方去重 → 原料匹配 → 机器门槛 → 收进 {@code accepted}。
+     * ME 缓存扫描与整表扫描共用这一份，保证两条路的判定口径完全一致。
+     *
+     * @return 是否成功收下这条配方
+     */
+    private boolean tryAcceptMerged(GTRecipeType type, GTRecipe raw, boolean repeated,
+                                    @Nullable ObjectSet<ResourceLocation> seenIds,
+                                    List<GTRecipe> accepted) {
+        // ★ 0.3.535：只收真正属于本表的配方。ME 缓存候选里混着 gtceu:dummy（假人）
+        //   等别的表配方——它们能被 matchRecipeInput 判过，但合并进 raw 配方后 recipeType
+        //   变成 dummy ⇒ modifyRecipe 返回 null ⇒ 合并模式不出活（日志实锤）。
+        if (raw.getType() != type) {
+            diag.noteScanReject(type, raw, "合并：非本表配方（假人/跨表）", null);
+            return false;
+        }
+        // 同配方关：合并里同一种配方只收一份。
+        if (!repeated && raw.getId() != null && !seenIds.add(raw.getId())) {
+            return false;
+        }
+        if (!RecipeRunnerHelper.matchRecipeInput(machine, raw)) {
+            diag.noteScanReject(type, raw, "合并：原料不足", null);
+            return false;
+        }
+        if (!owner.acceptsCandidate(raw)) {
+            diag.noteScanReject(type, raw, "合并：机器准入门槛拒绝", null);
+            return false;
+        }
+        // ★ 0.3.534：合并会把每条配方的输入累加。若「所有已收 + 这条」的合并体
+        //   超出机器实际可用料，就必须停止再收——否则合并配方要 N 份料、机器只有 1 份，
+        //   最终 matchRecipeInput(selected) 失败 ⇒ 明明料够 1 条却报「合并后输入不足」不出活。
+        //   （独立线程开走 findForType 用原配方匹配，所以同一批料它能做、合并模式不能。）
+        accepted.add(raw);
+        // 只有一条时它的输入就是原配方输入（上面已验证匹配），不必再探测。
+        if (accepted.size() == 1) {
+            return true;
+        }
+        GTRecipe probe = RecipeMerger.merge(accepted);
+        if (probe != null && !RecipeRunnerHelper.matchRecipeInput(machine, probe)) {
+            accepted.remove(accepted.size() - 1);   // 回滚：这批料只够已收的那些
+            diag.noteScanReject(type, raw, "合并：累积输入已超出可用料（本条不并入）", null);
+            return false;
+        }
+        return true;
+    }
+
     /** GTO {@code lookupRecipe(@Nullable RecipeCharge)} 的入口。 */
     @Nullable
     public GTRecipe lookupRecipe(@Nullable RecipeCharge charge) {
@@ -232,49 +282,112 @@ public final class BatchFinder {
                 continue;
             }
             diag.startTableScan(type);
-            List<GTRecipe> candidates = owner.meCachedCandidates(type);
-            if (candidates.isEmpty()) {
-                if (!owner.hasRealItemOrFluidInput() && !BatchSupport.hasWaitingMePattern(machine)) {
-                    continue;
-                }
-                candidates = recipesFor(type);
-            }
-            int limit = Math.min(SCAN_BUDGET, candidates.size());
-            for (int i = 0; i < limit; i++) {
-                GTRecipe raw = candidates.get(i);
+
+            // ★ 0.3.533 修复：合并模式必须与独立线程开路径用同一套候选能力——
+            //   ① ME 样板缓存候选（料就在样板里的快路径）；
+            //   ② 整表候选（缓存为空、或缓存里的配方都缺料时的兜底）；
+            //   ③ 整表扫描带 cursor 轮转，避免只扫前 24 条导致后面的配方永远看不到。
+            //   旧实现「缓存非空就不再看整表 + 固定扫前 24 条」是"有料也不工作"的根因。
+            List<GTRecipe> meCandidates = owner.meCachedCandidates(type);
+            int start = 0;
+            int meLimit = Math.min(SCAN_BUDGET, meCandidates.size());
+            boolean hasRealInput = owner.hasRealItemOrFluidInput()
+                    || BatchSupport.hasWaitingMePattern(machine);
+
+            // 先扫 ME 缓存里的配方（从头，量小）。
+            for (int i = 0; i < meLimit; i++) {
+                GTRecipe raw = meCandidates.get(i);
                 if (raw == null) {
                     continue;
                 }
                 diag.addCandidate();
-                // 同配方关：合并里同一种配方只收一份。
-                if (!repeated && raw.getId() != null && !seenIds.add(raw.getId())) {
-                    continue;
+                if (tryAcceptMerged(type, raw, repeated, seenIds, accepted)) {
+                    // 收下后继续，尽量把多种配方都合进来
                 }
-                if (!RecipeRunnerHelper.matchRecipeInput(machine, raw)) {
-                    diag.noteScanReject(type, raw, "合并：原料不足", null);
-                    continue;
-                }
-                if (!owner.acceptsCandidate(raw)) {
-                    diag.noteScanReject(type, raw, "合并：机器准入门槛拒绝", null);
-                    continue;
-                }
-                accepted.add(raw);
             }
+
+            // 再扫整表：缓存为空时必须扫；缓存有料不够时也要兜底扫。
+            // 没有任何实际输入也没有待推样板 ⇒ 整表扫描无意义，跳过（与独立线程路径一致）。
+            if (!hasRealInput) {
+                continue;
+            }
+            List<GTRecipe> table = recipesFor(type);
+            int total = table.size();
+            if (total == 0) {
+                continue;
+            }
+            TableScanState state = scanStates.computeIfAbsent(type, t -> new TableScanState());
+            start = state.cursor % total;
+            int limit = Math.min(SCAN_BUDGET * 2, total);
+            for (int i = 0; i < limit; i++) {
+                GTRecipe raw = table.get((start + i) % total);
+                if (raw == null) {
+                    continue;
+                }
+                diag.addCandidate();
+                tryAcceptMerged(type, raw, repeated, seenIds, accepted);
+            }
+            // 推进游标：多 tick 轮转覆盖整张表（即使本轮只扫了 SCAN_BUDGET*2 条）。
+            state.cursor = (start + limit) % total;
         }
 
         GTRecipe merged = RecipeMerger.merge(accepted);
         if (merged == null) {
-            diag.reject("合并模式：没有可合并的配方", null, null);
+            // ★ 0.3.539：把「最后一条候选被拒的原因 + 缺什么」带出来，否则日志只有一句
+            //   「没有可合并的配方」，分不清是料没到、门槛拒绝还是类型不匹配。
+            String why = diag.detail();
+            diag.reject("合并模式：没有可合并的配方｜" + why, null, null);
             return null;
         }
         // 算超频：对合并后的整条配方走一次机器修改器。
         GTRecipe selected = owner.modifyRecipe(merged);
+        // ★ 0.3.538：机器的 recipeModifier 是按「单条原始配方」写的（我们自己的超级大冰箱
+        //   也是：OverclockProfiles → 免费配方时间超频 → 热容 EU → 并行仓）。合并体把多条
+        //   配方的输入/时长累加后，并行仓/等级闸可能按「并行=0」返回 null ⇒ 整批不出活。
+        //   口径：从后往前退掉配方，直到机器修饰器接受最大的可行子集；仍全拒才真失败。
+        //   这样「能合几条合几条」，不会退回独立线程的多进度条行为。
+        if (selected == null && accepted.size() > 1) {
+            int tried = accepted.size();
+            while (selected == null && accepted.size() > 1) {
+                accepted.remove(accepted.size() - 1);
+                merged = RecipeMerger.merge(accepted);
+                if (merged == null) {
+                    break;
+                }
+                selected = owner.modifyRecipe(merged);
+            }
+            if (selected != null) {
+                GTLModular.LOGGER.warn("[gtlmodular] 合并模式：机器配方修饰器拒绝 {} 条合并体，"
+                                + "回退到 {} 条 @{}", tried, accepted.size(), machine.self().getPos());
+            }
+        }
         if (selected == null) {
-            diag.reject("合并模式：合并配方修改器返回 null", null, null);
+            diag.reject("合并模式：合并配方修改器返回 null（含逐条回退）", null, null);
             return null;
+        }
+        // ★ 0.3.540：合并模式漏了引擎自己的「精确并行」这一步！
+        //   独立线程开走 findForType：modifyRecipe → accurateParallel(parallelBudget)；
+        //   合并模式此前只走 modifyRecipe，于是单条合并批次的 recipe.parallels 只带机器
+        //   修改器给的并行，Jade 的「批处理/超频补偿 = 当前并行/并行仓原始值」直接少一半，
+        //   实际产出也少一半。补上同一口 accurateParallel；独立线程关时 parallelBudget()
+        //   本来就是 getParallel()×线程数，产能与开线程时守恒。
+        if (owner.usesStandardParallel()) {
+            Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
+                    machine.self(), selected, trait.parallelBudget(), false);
+            selected = par.getFirst();
+            if (selected == null) {
+                diag.reject("合并模式：并行计算返回 null", null, null);
+                return null;
+            }
         }
         if (!RecipeRunnerHelper.matchRecipeInput(machine, selected)) {
             diag.reject("合并模式：合并后输入不足", null, null);
+            return null;
+        }
+        GTRecipe.ActionResult tickResult = selected.matchTickRecipe(machine);
+        if (!tickResult.isSuccess()) {
+            diag.reject("合并模式：每tick输入不足(EU等)", null,
+                    BatchSupport.reasonText(tickResult));
             return null;
         }
         if (charge != null) {
@@ -285,6 +398,12 @@ public final class BatchFinder {
             }
         }
         startsThisTick++;
+        long now = machine.self().getOffsetTimer();
+        if (now - lastMergeLogAt >= 100L) {
+            lastMergeLogAt = now;
+            GTLModular.LOGGER.info("[gtlmodular] 合并模式：合并 {} 条配方 → 单批次 @{}｜{}",
+                    accepted.size(), machine.self().getPos(), selected.getId());
+        }
         diag.reject("合并配方已就绪（" + accepted.size() + " 条）", null, null);
         trait.noteThreadOpened(merged, selected);
         return selected;

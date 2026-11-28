@@ -212,30 +212,38 @@ public final class NanochipRecipeOutputs {
             return list;
         }
         try {
-            List<Content> outs = recipe.getOutputContents(ItemRecipeCapability.CAP);
-            if (outs != null) {
-                for (Content c : outs) {
-                    if (c == null) {
-                        continue;
-                    }
-                    ItemStack stack = itemStackOfContent(c.content);
-                    if (stack == null || stack.isEmpty()) {
-                        continue;
-                    }
-                    ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                    long amount = producedAmountOfContent(c.content);
-                    if (id != null && amount > 0L) {
-                        // ★ 2026-11-08：把**真实 ItemStack**也带上（含 NBT）——
-                        //   只送注册名会让客户端 new ItemStack(item) 丢掉材质/NBT，
-                        //   图标与译名都可能变成「通用物品」那一版。
-                        list.add(new OutputView(id.toString(), amount, false, stack));
-                    }
-                }
-            }
+            // ★ 0.3.541：一次性产物 + 每 tick 产物都要列。合并模式常把流体产物放在
+            //   tickOutputs 里，只读 outputs 就会「只显示第 1 个产物」。
+            collectItems(list, recipe.getOutputContents(ItemRecipeCapability.CAP), 1L);
+            collectItems(list, recipe.getTickOutputContents(ItemRecipeCapability.CAP),
+                    Math.max(1L, recipe.duration));
         } catch (RuntimeException ignored) {
             // 配方被数据包换掉 / 未解析 ⇒ 当作取不到，绝不影响 Jade 写数据。
         }
         return list;
+    }
+
+    private static void collectItems(List<OutputView> list, List<Content> outs, long multiplier) {
+        if (outs == null) {
+            return;
+        }
+        for (Content c : outs) {
+            if (c == null) {
+                continue;
+            }
+            ItemStack stack = itemStackOfContent(c.content);
+            if (stack == null || stack.isEmpty()) {
+                continue;
+            }
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            long amount = scaled(producedAmountOfContent(c.content), multiplier);
+            if (id != null && amount > 0L) {
+                // ★ 2026-11-08：把**真实 ItemStack**也带上（含 NBT）——
+                //   只送注册名会让客户端 new ItemStack(item) 丢掉材质/NBT，
+                //   图标与译名都可能变成「通用物品」那一版。
+                list.add(new OutputView(id.toString(), amount, false, stack));
+            }
+        }
     }
 
     /** 一条配方的<b>全部流体产物</b>（注册名 + mB，已含并行）。 */
@@ -245,33 +253,48 @@ public final class NanochipRecipeOutputs {
             return list;
         }
         try {
-            List<Content> outs = recipe.getOutputContents(FluidRecipeCapability.CAP);
-            if (outs != null) {
-                for (Content c : outs) {
-                    if (c == null) {
-                        continue;
-                    }
-                    FluidIngredient ing = FluidRecipeCapability.CAP.of(c.content);
-                    if (ing == null) {
-                        continue;
-                    }
-                    long amount = ing.getAmount();
-                    FluidStack[] stacks = ing.getStacks();
-                    if (amount <= 0L || stacks == null || stacks.length == 0) {
-                        continue;
-                    }
-                    ResourceLocation id = BuiltInRegistries.FLUID.getKey(stacks[0].getFluid());
-                    if (id != null) {
-                        // ★ 2026-11-08：带上**真实 FluidStack**（含 tag）——
-                        //   只送注册名会丢掉流体的 NBT 变体/材质信息，贴图与译名都会走样。
-                        list.add(new OutputView(id.toString(), amount, true, stacks[0]));
-                    }
-                }
-            }
+            collectFluids(list, recipe.getOutputContents(FluidRecipeCapability.CAP), 1L);
+            collectFluids(list, recipe.getTickOutputContents(FluidRecipeCapability.CAP),
+                    Math.max(1L, recipe.duration));
         } catch (RuntimeException ignored) {
             // 同上：取不到就不显示，绝不影响主路径。
         }
         return list;
+    }
+
+    private static void collectFluids(List<OutputView> list, List<Content> outs, long multiplier) {
+        if (outs == null) {
+            return;
+        }
+        for (Content c : outs) {
+            if (c == null) {
+                continue;
+            }
+            FluidIngredient ing = FluidRecipeCapability.CAP.of(c.content);
+            if (ing == null) {
+                continue;
+            }
+            long amount = scaled(ing.getAmount(), multiplier);
+            FluidStack[] stacks = ing.getStacks();
+            if (amount <= 0L || stacks == null || stacks.length == 0) {
+                continue;
+            }
+            ResourceLocation id = BuiltInRegistries.FLUID.getKey(stacks[0].getFluid());
+            if (id != null) {
+                // ★ 2026-11-08：带上**真实 FluidStack**（含 tag）——
+                //   只送注册名会丢掉流体的 NBT 变体/材质信息，贴图与译名都会走样。
+                list.add(new OutputView(id.toString(), amount, true, stacks[0]));
+            }
+        }
+    }
+
+    /** 每 tick 产物按整批时长累计；溢出饱和，绝不回绕成负数。 */
+    private static long scaled(long amount, long multiplier) {
+        if (multiplier <= 1L || amount <= 0L) {
+            return amount;
+        }
+        long value = amount * multiplier;
+        return value < 0L ? Long.MAX_VALUE : value;
     }
 
     /**
