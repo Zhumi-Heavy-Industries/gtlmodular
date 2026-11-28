@@ -50,15 +50,6 @@ public final class BatchFinder {
 
     private int startsThisTick;
 
-    /** ★ 临时诊断（0.3.557，抓完即删）：开批成功时的 budget/真实并行/配方。 */
-    private int lastOpenParallel = -1;
-    private int lastOpenBudget = -1;
-    private String lastOpenRecipe = "?";
-    private long lastOpenLogAt = Long.MIN_VALUE;
-    private int lastRawParallels = -1;
-    private int lastModifiedParallels = -1;
-    private int lastSelectedParallels = -1;
-
     /** 合并模式日志节流：同一台机器每 100 tick 最多一行，避免刷屏。 */
     private long lastMergeLogAt;
 
@@ -490,6 +481,15 @@ public final class BatchFinder {
                 diag.noteScanReject(type, raw, "并行重复配方关闭：该配方已在别的线程", null);
                 continue;
             }
+            // ★ 0.3.560 料池账本预判（借鉴 ADD，只否决不判行，零误伤）：
+            //   在昂贵的 modifyRecipe/精确并行之前，先用 gtlcore 官方料池口径判断这条候选
+            //   在当前料池里是否连 1 份都做不了。是则直接跳过——这类候选本来也过不了下面的
+            //   matchRecipeInput，跳过不改变开批结果，只减少整表空扫开销。判不准一律放行。
+            if (com.gtlmodular.common.config.GTLModularConfig.isThreadingLedgerAlloc()
+                    && BatchLedger.canSkip(machine, raw)) {
+                diag.noteScanReject(type, raw, "料池账本预判：连1份都做不了，跳过空扫", null);
+                continue;
+            }
             if (!RecipeRunnerHelper.matchRecipeInput(machine, raw)) {
                 diag.noteScanReject(type, raw, "原料不足(含ME样板仓)", null);
                 continue;
@@ -516,18 +516,9 @@ public final class BatchFinder {
                     diag.noteScanReject(type, raw, "配方修改器返回 null（去重/门槛拒绝）", null);
                     continue;
                 }
-                // ★ 临时诊断（抓完即删）：追踪并行来源——raw/modified/selected 三步的 parallels。
-                lastRawParallels = raw.parallels;
-                lastModifiedParallels = modified.parallels;
                 Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
                         machine.self(), modified, parallelBudget, false);
-                lastOpenParallel = par.getSecond() == null ? -1 : par.getSecond();
-                lastOpenBudget = parallelBudget;
-                lastOpenRecipe = raw.getId() == null ? "?" : String.valueOf(raw.getId());
                 selected = par.getFirst();
-                if (selected != null) {
-                    lastSelectedParallels = selected.parallels;
-                }
                 if (selected == null) {
                     diag.noteScanReject(type, raw, "并行计算返回 null", null);
                     continue;
@@ -598,17 +589,6 @@ public final class BatchFinder {
         }
         startsThisTick++;
         trait.noteThreadOpened(raw, selected);
-        // ★ 临时诊断（0.3.557，抓完即删）：每 100 tick 打一次开批成功的 budget/并行/在跑条数。
-        long now = machine.self().getOffsetTimer();
-        if (lastOpenLogAt == Long.MIN_VALUE || now - lastOpenLogAt >= 100L) {
-            lastOpenLogAt = now;
-            GTLModular.LOGGER.info("[gtlmodular] 开批诊断 @{}：budget={} par二={} 在用={} slots={} "
-                            + "getP={} originP={} thread={} | raw.par={} mod.par={} sel.par={} 配方={}",
-                    machine.self().getPos(), lastOpenBudget, lastOpenParallel,
-                    engine.size(), trait.slotCount(),
-                    trait.getParallel(), trait.originParallel(), trait.getThread(),
-                    lastRawParallels, lastModifiedParallels, lastSelectedParallels, lastOpenRecipe);
-        }
         return selected;
     }
 }

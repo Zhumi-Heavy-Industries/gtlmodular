@@ -904,6 +904,22 @@ public final class GTLModularConfig {
                             "账目：余额随存档/拆机退回电网，绝不灌进能源仓。")
                     .define("threading.gridPrepay", true);
 
+    /** ★ 0.3.560：料池账本预判（借鉴 ADD 料池账簿，只否决不判行，零误伤）。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_LEDGER_ALLOC =
+            BUILDER.comment("跨配方线程引擎：料池账本预判（默认开，可回退）",
+                            "开：开批前用 gtlcore 官方料池口径(IParallelLogic)预判候选——",
+                            "    若某候选在当前料池里连 1 份都做不了，直接跳过，不再做",
+                            "    modifyRecipe/精确并行/matchRecipeInput 等昂贵计算。",
+                            "    只否决『料池明确 0 份』的候选，这类候选原本也过不了匹配，",
+                            "    不改变开批结果，只是减少整表空扫的开销。",
+                            "关：退回逐条 matchRecipeInput 的原逻辑。")
+                    .define("threading.ledgerAlloc", true);
+
+    /** 料池账本预判：true=开启候选快速预判；false=原逻辑。 */
+    public static boolean isThreadingLedgerAlloc() {
+        return THREADING_LEDGER_ALLOC.get();
+    }
+
     // ==================================================================
     // 大型化学反应釜 · 线圈加成（lcrCoil）
     //
