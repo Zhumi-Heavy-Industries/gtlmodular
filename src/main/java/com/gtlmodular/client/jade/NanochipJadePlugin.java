@@ -26,6 +26,8 @@ import snownee.jade.api.config.IPluginConfig;
  *   <li>{@link NanochipThreadedJadeProvider}（★ 2026-10-28 新增，服务端 + 客户端两侧）：
  *       纳米芯片组装复合体的<b>独立线程状态</b> —— 上限 / 在用条数 + 逐条线程的绿色进度条。
  *       它必须两侧都注册：服务端读线程表写 serverData，客户端只读 serverData 拼文本。</li>
+ *   <li>{@link PatternAssemblyWideStockJadeProvider}（★ 2026-11-28 新增，服务端 + 客户端两侧）：
+ *       猪咪样板总成宽表里的库存（AE 推来的料），按上游超级样板同款图标/配色列出。</li>
  * </ol>
  *
  * <p><b>为什么不复用 GTCEu 那行</b>（针对第 1 个 provider）：GTCEu 的 {@code StainedColorProvider}
@@ -52,6 +54,8 @@ public class NanochipJadePlugin implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(NanochipThreadedJadeProvider.INSTANCE, net.minecraft.world.level.block.entity.BlockEntity.class);
+        // ★ 2026-11-28：猪咪样板总成的宽表库存（AE 推来的料）也要走 serverData 才能显示。
+        registration.registerBlockDataProvider(PatternAssemblyWideStockJadeProvider.INSTANCE, net.minecraft.world.level.block.entity.BlockEntity.class);
     }
 
     @Override
@@ -59,6 +63,7 @@ public class NanochipJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(VacuumColorProvider.INSTANCE, Block.class);
         registration.registerBlockComponent(PortChannelProvider.INSTANCE, Block.class);
         registration.registerBlockComponent(NanochipThreadedJadeProvider.INSTANCE, Block.class);
+        registration.registerBlockComponent(PatternAssemblyWideStockJadeProvider.INSTANCE, Block.class);
     }
 
     /**

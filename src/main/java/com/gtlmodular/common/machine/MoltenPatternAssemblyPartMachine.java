@@ -907,6 +907,44 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     }
 
     /**
+     * Jade 显示用的<b>只读</b>宽表快照：把所有槽的 {@code wideInputs} 按 AEKey 合并。
+     *
+     * <p>为什么需要它：gtlcore 的 {@code MEPatternBufferProvider} 只读父类那两张 long 表
+     * （{@code getItemInventory}/{@code getFluidInventory}），而我们的料在宽表里 ⇒
+     * 上游 Jade 永远看到空库存、AE 推来的料不显示。由本模组自己的 Jade provider
+     * （{@code PatternAssemblyWideStockJadeProvider}）读这个方法补上那几行。
+     *
+     * <p><b>只读</b>：返回新表、新 Int128，不影响机器库存与存档；异常时交回空表，
+     * 绝不把 Jade 的查询打到机器上。
+     */
+    public Object2ObjectOpenHashMap<AEKey, Int128> gtlmodular$wideStockSnapshot() {
+        Object2ObjectOpenHashMap<AEKey, Int128> merged = new Object2ObjectOpenHashMap<>();
+        if (!WIDE_SLOT_STORAGE) {
+            return merged;
+        }
+        try {
+            for (int i = 0; i < getInternalSlotCount(); i++) {
+                var slot = getInternalSlot(i);
+                if (!(slot instanceof WidePatternBufferInternalSlot wide)) {
+                    continue;
+                }
+                for (var entry : wide.wideInputs().entrySet()) {
+                    AEKey key = entry.getKey();
+                    Int128 value = entry.getValue();
+                    if (key == null || value == null || value.compareTo(Int128.ZERO()) <= 0) {
+                        continue;
+                    }
+                    Int128 prev = merged.get(key);
+                    merged.put(key, prev == null ? value.copy() : Int128.sum(prev, value));
+                }
+            }
+        } catch (Throwable ignored) {
+            merged.clear();
+        }
+        return merged;
+    }
+
+    /**
      * 宽表槽：库存是 {@code Map<AEKey, Int128>}，把 gtlcore 里所有"读/写库存"的入口全部接管。
      *
      * <p>逐条对齐上游 {@code MESuperPatternBufferPartMachine$SuperPatternBufferInternalSlot}
