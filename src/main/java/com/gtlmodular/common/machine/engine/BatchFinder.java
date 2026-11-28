@@ -54,9 +54,15 @@ public final class BatchFinder {
 
     private int startsThisTick;
 
-    /** ★ 临时诊断（0.3.555，抓完即删）：最近一次开批拒绝文本。 */
+    /** ★ 临时诊断（0.3.555，抓完即删）：最近一次开批拒绝文本 + 真实并行读数。 */
+    private int probeLastBudget = -1;
+    private long probeLastP = -1L;
+    private String probeLastRecipe = "?";
+
     public String lastRejectDetail() {
-        return diag == null ? "diag=null" : diag.detail();
+        String base = diag == null ? "diag=null" : diag.detail();
+        return base + " ‖并行[budget=" + probeLastBudget + " p=" + probeLastP
+                + " 配方=" + probeLastRecipe + "]";
     }
 
     /** 合并模式日志节流：同一台机器每 100 tick 最多一行，避免刷屏。 */
@@ -151,6 +157,9 @@ public final class BatchFinder {
             IRecipeCapabilityHolder holder = machine.self() instanceof IRecipeCapabilityHolder h
                     ? h : machine;
             long p = IParallelLogic.getParallel(holder, modified, Math.max(1L, parallelBudget));
+            probeLastBudget = parallelBudget;
+            probeLastP = p;
+            probeLastRecipe = modified.getId() == null ? "?" : String.valueOf(modified.getId());
             if (p <= 0L) {
                 return null;
             }

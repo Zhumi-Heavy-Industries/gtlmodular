@@ -755,7 +755,7 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
             return trait.slotCount();
         }
 
-        /** ★ 临时诊断（0.3.555，抓完即删）：读 trait 的分摊后预算 + 线程档位。 */
+        /** ★ 临时诊断（0.3.555，抓完即删）：trait 实时预算。开批时刻预算见 lastRejectDetail。 */
         @Override
         public int probeParallelBudget() {
             return trait.parallelBudget();
