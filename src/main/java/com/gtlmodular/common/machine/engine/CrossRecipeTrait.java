@@ -198,16 +198,17 @@ public final class CrossRecipeTrait {
      * long 乘再钳到 int，避免倍率乘爆。
      */
     public int parallelBudget() {
-        int per = getParallel();
+        // ★ 0.3.558：改用 originParallel()（直接读并行仓 getCurrentParallel，即时值）而非
+        //   getParallel()（走 refresh 的 checkedTick 缓存，开批 tick 偶发读到旧值 1/16 ⇒ budget=1）。
+        //   Jade 面板的「并行 12800」读的就是 originParallel，两者口径统一。
+        long perLong = originParallel();
+        int per = (int) Math.min(Integer.MAX_VALUE, Math.max(1L, perLong));
         if (isIndependentThread()) {
-            // ★ 0.3.557（针对性修复）：并行仓总额按线程数分摊，让 16 条各拿 1/16，
-            //   都能同时开批（对齐 GTO「每线程独立配额」）。
-            //   根因：不分摊时第 1 条吃满 per 份、把 ME 瞬时料全预定，第 2 条无料 ⇒ 始终 1 条。
-            //   用 getThread()（每 tick 结构扫描的稳定缓存）而非 slotCount()，避免重复 refresh。
+            // 并行仓总额按线程数分摊，让 16 条各拿 1/16，都能同时开批（对齐 GTO「每线程独立配额」）。
             int threads = Math.max(1, getThread());
             return (int) Math.max(1L, per / (long) threads);
         }
-        long merged = (long) per * getThread();
+        long merged = perLong * getThread();
         return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, merged));
     }
 

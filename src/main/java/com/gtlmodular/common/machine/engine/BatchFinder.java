@@ -593,9 +593,11 @@ public final class BatchFinder {
         long now = machine.self().getOffsetTimer();
         if (lastOpenLogAt == Long.MIN_VALUE || now - lastOpenLogAt >= 100L) {
             lastOpenLogAt = now;
-            GTLModular.LOGGER.info("[gtlmodular] 开批诊断 @{}：budget={} 真实并行={} 在用条数={} slots={} 配方={}",
+            GTLModular.LOGGER.info("[gtlmodular] 开批诊断 @{}：budget={} 真实并行={} 在用条数={} slots={} "
+                            + "getParallel={} originParallel={} thread={} 配方={}",
                     machine.self().getPos(), lastOpenBudget, lastOpenParallel,
-                    engine.size(), trait.slotCount(), lastOpenRecipe);
+                    engine.size(), trait.slotCount(),
+                    trait.getParallel(), trait.originParallel(), trait.getThread(), lastOpenRecipe);
         }
         return selected;
     }
