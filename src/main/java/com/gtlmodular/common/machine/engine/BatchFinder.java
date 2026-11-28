@@ -55,6 +55,9 @@ public final class BatchFinder {
     private int lastOpenBudget = -1;
     private String lastOpenRecipe = "?";
     private long lastOpenLogAt = Long.MIN_VALUE;
+    private int lastRawParallels = -1;
+    private int lastModifiedParallels = -1;
+    private int lastSelectedParallels = -1;
 
     /** 合并模式日志节流：同一台机器每 100 tick 最多一行，避免刷屏。 */
     private long lastMergeLogAt;
@@ -513,12 +516,18 @@ public final class BatchFinder {
                     diag.noteScanReject(type, raw, "配方修改器返回 null（去重/门槛拒绝）", null);
                     continue;
                 }
+                // ★ 临时诊断（抓完即删）：追踪并行来源——raw/modified/selected 三步的 parallels。
+                lastRawParallels = raw.parallels;
+                lastModifiedParallels = modified.parallels;
                 Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
                         machine.self(), modified, parallelBudget, false);
                 lastOpenParallel = par.getSecond() == null ? -1 : par.getSecond();
                 lastOpenBudget = parallelBudget;
                 lastOpenRecipe = raw.getId() == null ? "?" : String.valueOf(raw.getId());
                 selected = par.getFirst();
+                if (selected != null) {
+                    lastSelectedParallels = selected.parallels;
+                }
                 if (selected == null) {
                     diag.noteScanReject(type, raw, "并行计算返回 null", null);
                     continue;
@@ -593,11 +602,12 @@ public final class BatchFinder {
         long now = machine.self().getOffsetTimer();
         if (lastOpenLogAt == Long.MIN_VALUE || now - lastOpenLogAt >= 100L) {
             lastOpenLogAt = now;
-            GTLModular.LOGGER.info("[gtlmodular] 开批诊断 @{}：budget={} 真实并行={} 在用条数={} slots={} "
-                            + "getParallel={} originParallel={} thread={} 配方={}",
+            GTLModular.LOGGER.info("[gtlmodular] 开批诊断 @{}：budget={} par二={} 在用={} slots={} "
+                            + "getP={} originP={} thread={} | raw.par={} mod.par={} sel.par={} 配方={}",
                     machine.self().getPos(), lastOpenBudget, lastOpenParallel,
                     engine.size(), trait.slotCount(),
-                    trait.getParallel(), trait.originParallel(), trait.getThread(), lastOpenRecipe);
+                    trait.getParallel(), trait.originParallel(), trait.getThread(),
+                    lastRawParallels, lastModifiedParallels, lastSelectedParallels, lastOpenRecipe);
         }
         return selected;
     }
