@@ -54,6 +54,11 @@ public final class BatchFinder {
 
     private int startsThisTick;
 
+    /** ★ 临时诊断（0.3.555，抓完即删）：最近一次开批拒绝文本。 */
+    public String lastRejectDetail() {
+        return diag == null ? "diag=null" : diag.detail();
+    }
+
     /** 合并模式日志节流：同一台机器每 100 tick 最多一行，避免刷屏。 */
     private long lastMergeLogAt;
 
