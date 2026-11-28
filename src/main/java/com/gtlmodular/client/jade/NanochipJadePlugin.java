@@ -54,8 +54,10 @@ public class NanochipJadePlugin implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(NanochipThreadedJadeProvider.INSTANCE, net.minecraft.world.level.block.entity.BlockEntity.class);
-        // ★ 2026-11-28：猪咪样板总成的宽表库存（AE 推来的料）也要走 serverData 才能显示。
-        registration.registerBlockDataProvider(PatternAssemblyWideStockJadeProvider.INSTANCE, net.minecraft.world.level.block.entity.BlockEntity.class);
+        // ★ 2026-11-28：猪咪样板总成的宽表库存改由机器 implements IWidePatternBuffer.widePending()
+        //   交给上游 gtladditions 的 WidePatternBufferJadeMixin 显示（与超级总成同款）。
+        //   本模组自己的 provider 停用，否则同一份库存会显示两遍；保留注册行便于回退。
+        // registration.registerBlockDataProvider(PatternAssemblyWideStockJadeProvider.INSTANCE, net.minecraft.world.level.block.entity.BlockEntity.class);
     }
 
     @Override
@@ -63,7 +65,8 @@ public class NanochipJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(VacuumColorProvider.INSTANCE, Block.class);
         registration.registerBlockComponent(PortChannelProvider.INSTANCE, Block.class);
         registration.registerBlockComponent(NanochipThreadedJadeProvider.INSTANCE, Block.class);
-        registration.registerBlockComponent(PatternAssemblyWideStockJadeProvider.INSTANCE, Block.class);
+        // 见 register()：宽表库存已交给上游 IWidePatternBuffer mixin，本 provider 停用避免重复。
+        // registration.registerBlockComponent(PatternAssemblyWideStockJadeProvider.INSTANCE, Block.class);
     }
 
     /**

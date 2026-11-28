@@ -904,6 +904,21 @@ public final class GTLModularConfig {
                             "账目：余额随存档/拆机退回电网，绝不灌进能源仓。")
                     .define("threading.gridPrepay", true);
 
+    /** ★ 0.3.553：并行计算口径 —— gtlcore IParallelLogic（按料/产物算，不受单条 EU 电压钳制）。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_GTL_PARALLEL =
+            BUILDER.comment("跨配方线程引擎：并行计算口径（gtlcore 按料算，默认开）",
+                            "开：并行份数按 gtlcore IParallelLogic 只由输入物品/流体与产出上限决定，",
+                            "    不受 GTCEu「单条电压上限 maxVoltage/recipeEUt」钳制 —— 高 EUt 配方",
+                            "    （如力场挤压零件工厂 EUt=491520）才能吃满并行预算、开满线程。",
+                            "    总电守恒由电网预付费(gridPrepay)保证：每条从电网独立拉满，与 GTO 同口径。",
+                            "关：回退 GTCEu 原生 accurateParallel（保留单条电压钳制）。")
+                    .define("threading.gtlParallel", true);
+
+    /** 并行口径：true=gtlcore 按料算（不受 EU 钳制）；false=GTCEu 原生。 */
+    public static boolean isThreadingGtlParallel() {
+        return THREADING_GTL_PARALLEL.get();
+    }
+
     // ==================================================================
     // 大型化学反应釜 · 线圈加成（lcrCoil）
     //

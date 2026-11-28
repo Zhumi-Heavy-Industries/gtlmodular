@@ -1,11 +1,15 @@
 package com.gtlmodular.common.machine.engine;
 
+import com.gregtechceu.gtceu.api.capability.recipe.IRecipeCapabilityHolder;
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
+import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
 import com.gregtechceu.gtceu.common.data.GTRecipeModifiers;
 import com.mojang.datafixers.util.Pair;
 import com.gtlmodular.GTLModular;
+import org.gtlcore.gtlcore.api.recipe.IGTRecipe;
+import org.gtlcore.gtlcore.api.recipe.IParallelLogic;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 import net.minecraft.resources.ResourceLocation;
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper;
@@ -123,6 +127,37 @@ public final class BatchFinder {
             return new CachedTable(branch, nodes, special, recipes);
         });
         return fresh.recipes;
+    }
+
+    /**
+     * ★ 0.3.553：统一的并行计算口。
+     *
+     * <p><b>为什么换口径</b>：GTCEu 原生 {@code accurateParallel} 用「单条电压上限
+     * {@code maxVoltage / recipeEUt}」钳并行——高 EUt 配方（力场挤压零件工厂 491520）比值≈1，
+     * 每条线程被压成 1 份，永远吃不到批处理。而熔岩模块等机器早已用 gtlcore
+     * {@code IParallelLogic.getParallel}（只按输入料/产出算，不查 EU 电压）——两边口径不一致。
+     * 电网预付费（gridPrepay，0.3.529）已保证「每条线程从电网独立拉满」⇒ 总电守恒，
+     * 与 GTO「每线程独立功率」同义，所以这里统一走 gtlcore 口径。
+     *
+     * <p>配置 {@code threading.gtlParallel} 关时回退原生，便于 A/B 对比 / 回退。
+     */
+    private GTRecipe applyParallel(GTRecipe modified, int parallelBudget) {
+        if (com.gtlmodular.common.config.GTLModularConfig.isThreadingGtlParallel()) {
+            IRecipeCapabilityHolder holder = machine.self() instanceof IRecipeCapabilityHolder h
+                    ? h : machine;
+            long p = IParallelLogic.getParallel(holder, modified, Math.max(1L, parallelBudget));
+            if (p <= 0L) {
+                return null;
+            }
+            GTRecipe result = p > 1L
+                    ? modified.copy(ContentModifier.multiplier((double) p), false)
+                    : modified;
+            IGTRecipe.of(result).setRealParallels(p);
+            return result;
+        }
+        Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
+                machine.self(), modified, parallelBudget, false);
+        return par.getFirst();
     }
 
     public BatchFinder(IRecipeLogicMachine machine, IBatchLogicOwner owner,
@@ -372,9 +407,7 @@ public final class BatchFinder {
         //   实际产出也少一半。补上同一口 accurateParallel；独立线程关时 parallelBudget()
         //   本来就是 getParallel()×线程数，产能与开线程时守恒。
         if (owner.usesStandardParallel()) {
-            Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
-                    machine.self(), selected, trait.parallelBudget(), false);
-            selected = par.getFirst();
+            selected = applyParallel(selected, trait.parallelBudget());
             if (selected == null) {
                 diag.reject("合并模式：并行计算返回 null", null, null);
                 return null;
@@ -507,9 +540,7 @@ public final class BatchFinder {
                     diag.noteScanReject(type, raw, "配方修改器返回 null（去重/门槛拒绝）", null);
                     continue;
                 }
-                Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
-                        machine.self(), modified, parallelBudget, false);
-                selected = par.getFirst();
+                selected = applyParallel(modified, parallelBudget);
                 if (selected == null) {
                     diag.noteScanReject(type, raw, "并行计算返回 null", null);
                     continue;

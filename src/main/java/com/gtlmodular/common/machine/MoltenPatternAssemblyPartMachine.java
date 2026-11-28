@@ -130,7 +130,8 @@ import java.util.WeakHashMap;
  * </ol>
  * 识别不出来时（例如两种模式输出完全相同）退回手动选的模式，界面上的「配方模式」页仍然可用。
  */
-public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine {
+public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
+        implements com.gtladd.gtladditions.api.machine.IWidePatternBuffer {
 
     /** 每页样板数：16 列 × 8 行 = 128。 */
     public static final int PATTERNS_PER_ROW = 16;
@@ -944,6 +945,33 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return merged;
     }
 
+    // ---- IWidePatternBuffer（让上游 gtladditions 的 WidePatternBufferJadeMixin 接手 Jade 显示）----
+
+    /**
+     * 上游 Jade mixin 读的「待显示宽表库存」= 我们所有槽 {@code wideInputs} 的合并快照。
+     *
+     * <p>上游 {@code WideBufferDisplay} 把这份表按 AEKey 画成图标+紫色数字/流体名，
+     * 与超级总成同款；这样 AE 推来的料不再需要本模组自己的 provider 补显示。
+     */
+    @Override
+    public Object2ObjectOpenHashMap<AEKey, Int128> widePending() {
+        return gtlmodular$wideStockSnapshot();
+    }
+
+    @Override
+    public com.gtladd.gtladditions.api.machine.IWidePatternSlot wideSlot(int index) {
+        if (!WIDE_SLOT_STORAGE || index < 0 || index >= getInternalSlotCount()) {
+            return null;
+        }
+        var slot = getInternalSlot(index);
+        return slot instanceof WidePatternBufferInternalSlot wide ? wide : null;
+    }
+
+    @Override
+    public int wideSlotCount() {
+        return WIDE_SLOT_STORAGE ? getInternalSlotCount() : 0;
+    }
+
     /**
      * 宽表槽：库存是 {@code Map<AEKey, Int128>}，把 gtlcore 里所有"读/写库存"的入口全部接管。
      *
@@ -951,7 +979,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * 的覆写集合；语义注释写在每个方法上。
      */
     public class WidePatternBufferInternalSlot
-            extends MEPatternBufferPartMachine.PatternBufferInternalSlot {
+            extends MEPatternBufferPartMachine.PatternBufferInternalSlot
+            implements com.gtladd.gtladditions.api.machine.IWidePatternSlot {
 
         /** 本槽库存（物品 + 流体混存，键是 AEKey，量是 Int128）。 */
         private final Object2ObjectOpenHashMap<AEKey, Int128> wideInputs = new Object2ObjectOpenHashMap<>();
@@ -961,8 +990,29 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         }
 
         /** 给退款/诊断用的只读视图（**不要**外部改它）。 */
-        public Object2ObjectMap<AEKey, Int128> wideInputs() {
+        @Override
+        public Object2ObjectOpenHashMap<AEKey, Int128> wideInputs() {
             return wideInputs;
+        }
+
+        // ---- IWidePatternSlot（上游 Jade mixin 通过 IWidePatternBuffer.wideSlot() 读）----
+
+        /** 本槽能否接收这批 AE 推料：沿用宽表是否有容量上限的同款判据。 */
+        @Override
+        public boolean canPushWide(KeyCounter[] inputHolder) {
+            return true;   // 宽表用 Int128、无每槽条数上限；实际匹配仍由 pushPattern 的样板处理
+        }
+
+        /** 催化剂物品：复用 gtlcore 本槽的能力表读数。 */
+        @Override
+        public it.unimi.dsi.fastutil.objects.Object2LongMap<AEItemKey> catalystItems() {
+            return getItemCatalystInventory();
+        }
+
+        /** 催化剂流体：复用 gtlcore 本槽的能力表读数。 */
+        @Override
+        public it.unimi.dsi.fastutil.objects.Object2LongMap<AEFluidKey> catalystFluids() {
+            return getFluidCatalystInventory();
         }
 
         private boolean hasWideInputsOf(Class<?> kind) {
