@@ -40,10 +40,10 @@ import java.util.List;
  *             （{@code Predicates.heatingCoils()}）保持不变。</li>
  *       </ul></li>
  *   <li><b>超频 / 并行 / 激光 / 线程</b>：完美超频
- *       （{@link OverclockingLogic#PERFECT_OVERCLOCK_SUBTICK}）+ 并行仓（并行由独立线程引擎乘一次，
+ *       （{@link OverclockingLogic#PERFECT_OVERCLOCK_SUBTICK}）+ 并行仓（并行由跨配方线程引擎乘一次，
  *       注册时<b>不</b>挂 {@code PARALLEL_HATCH} 修改器，避免重复相乘）+ 结构 B 位接受物品/流体/
  *       能源/激光仓 + <b>1 个线程仓</b>（{@code gtlmodular:thread_hatch_<tier>}）。
- *       线程数由线程仓当前设定值给出，机器走独立线程引擎
+ *       线程数由线程仓当前设定值给出，机器走跨配方线程引擎
  *       （{@link HyperdimensionalPlasmaFusionCoreMachine}），一台机器同时推进 N 条配方。</li>
  *   <li><b>外观</b>：控制器外壳 = {@code gtlcore:block/casings/dimensionally_transcendent_casing}，
  *       正面覆层 = {@code gtceu:block/multiblock/dimensionally_transcendent_plasma_forge}
@@ -105,7 +105,7 @@ public final class HpfcMachines {
                 .allowExtendedFacing(false)
                 .recipeTypes(types.toArray(new GTRecipeType[0]))
                 .tooltips(tooltips())
-                // ★ 2026-11-02：并行改由独立线程引擎统一乘一次（机器类 usesParallelHatch()=true），
+                // ★ 2026-11-02：并行改由跨配方线程引擎统一乘一次（机器类 usesParallelHatch()=true），
                 //   这里**不再**挂 GTRecipeModifiers.PARALLEL_HATCH —— 否则「修改器 × 引擎」会重复放大。
                 .recipeModifier(GTRecipeModifiers.ELECTRIC_OVERCLOCK.apply(
                         OverclockingLogic.PERFECT_OVERCLOCK_SUBTICK))
@@ -127,7 +127,7 @@ public final class HpfcMachines {
                 .register();
 
         GTLModular.LOGGER.info("[gtlmodular] 已注册高维等离子聚变核心：{}（63×83×47 / {} 张配方表 / "
-                        + "独立线程引擎：线程数由线程仓给出，无线程仓 1 条 / 两表统一 ebf_temp≤线圈温度，"
+                        + "跨配方线程引擎：线程数由线程仓给出，无线程仓 1 条 / 两表统一 ebf_temp≤线圈温度，"
                         + "超级热熔线圈按 32000K）",
                 HYPERDIMENSIONAL_PLASMA_FUSION_CORE.getId(), types.size());
     }

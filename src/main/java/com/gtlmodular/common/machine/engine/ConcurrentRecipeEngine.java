@@ -89,10 +89,6 @@ public final class ConcurrentRecipeEngine {
      */
     private long openCooldownUntil = Long.MIN_VALUE;
 
-    /** ★ 0.3.549 开源诊断节流：每 100 tick 一行；首打标志避免 Long.MIN_VALUE 溢出漏打。 */
-    private long lastSlotDiagAt = Long.MIN_VALUE;
-    private boolean slotDiagOnce = false;
-
     /** 断档冷却 tick 数（短，避免断档后新料晚一个窗口才被看到）。 */
     private static final int OPEN_COOLDOWN_TICKS = 5;
 
@@ -156,18 +152,6 @@ public final class ConcurrentRecipeEngine {
         } catch (Throwable ignored) {
             // 取不到时钟就当作一直在冷却外（退回旧的每 tick 尝试，功能不丢）
             now = Long.MAX_VALUE;
-        }
-        // ★ 0.3.549 诊断：无条件每 5 秒一行（溢出安全），打印槽位上限 / 当前在用 /
-        //   是否在冷却 —— 区分「slots=1（线程仓没被识别）」与「冷却卡住开不出批」。
-        if (!slotDiagOnce || (now != Long.MAX_VALUE && now - lastSlotDiagAt >= 100L)) {
-            slotDiagOnce = true;
-            lastSlotDiagAt = now;
-            com.gtlmodular.GTLModular.LOGGER.info(
-                    "[gtlmodular] 开源诊断 @{}：slots={} 在用={} 冷却剩余={} 独立={}",
-                    host.machine() == null ? "?" : host.machine().self().getPos(),
-                    slots, threads.size(),
-                    (now == Long.MAX_VALUE ? 0 : Math.max(0L, openCooldownUntil - now)),
-                    host.slots());
         }
         if (threads.size() < slots && now >= openCooldownUntil) {
             boolean openedAny = false;

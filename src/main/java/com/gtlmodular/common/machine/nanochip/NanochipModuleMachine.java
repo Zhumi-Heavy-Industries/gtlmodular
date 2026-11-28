@@ -1423,12 +1423,12 @@ public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        // ★ 2026-11-09：模块也接同一套独立线程引擎。线程仓装在 NAC 主机上 ⇒ 线程数现读主机；
+        // ★ 2026-11-09：模块也接同一套跨配方线程引擎。线程仓装在 NAC 主机上 ⇒ 线程数现读主机；
         //   没仓时由 engineRequiresThreadHatch() 的闸门交回下面的 ModuleRecipeLogic（行为与改动前一致）。
         return new ModuleThreadedLogic(this);
     }
 
-    // ================= 独立线程引擎（★ 2026-11-09：主机装了线程仓 ⇒ 模块也有对应的线程） =================
+    // ================= 跨配方线程引擎（★ 2026-11-09：主机装了线程仓 ⇒ 模块也有对应的线程） =================
 
     /** 没装线程仓时的固定线程基线（1 条 = 改动前的单配方口径）。 */
     @Override

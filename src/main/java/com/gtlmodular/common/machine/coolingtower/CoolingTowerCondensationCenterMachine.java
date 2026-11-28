@@ -50,7 +50,7 @@ import java.util.List;
  *
  * <h2>线程 / 并行</h2>
  * <ul>
- *   <li>装线程仓 ⇒ 本模组独立线程引擎 {@link ThreadedRecipeLogic}，线程数 = 线程仓当前设定值；</li>
+ *   <li>装线程仓 ⇒ 本模组跨配方线程引擎 {@link ThreadedRecipeLogic}，线程数 = 线程仓当前设定值；</li>
  *   <li>不装线程仓 ⇒ 原版 GTCEu {@link RecipeLogic}（不是 gtladditions 的多配方逻辑）；</li>
  *   <li>并行仓：单批次并行 = 并行仓当前并行；并行仓 = 0 时按无并行跑
  *       （0.3.374 修复：以前会返回 null 导致「没配方」）。</li>
@@ -95,7 +95,7 @@ public class CoolingTowerCondensationCenterMachine
     }
 
     // ------------------------------------------------------------------
-    // 独立线程引擎 / 原版回退
+    // 跨配方线程引擎 / 原版回退
     // ------------------------------------------------------------------
 
     @Override
@@ -104,7 +104,7 @@ public class CoolingTowerCondensationCenterMachine
         return new ThreadedRecipeLogic(this);
     }
 
-    /** 装线程仓才由独立线程引擎接管；没装 ⇒ 交回原版 RecipeLogic（见 {@link #createEngineFallbackLogic()}）。 */
+    /** 装线程仓才由跨配方线程引擎接管；没装 ⇒ 交回原版 RecipeLogic（见 {@link #createEngineFallbackLogic()}）。 */
     @Override
     public boolean engineRequiresThreadHatch() {
         return true;
@@ -214,7 +214,7 @@ public class CoolingTowerCondensationCenterMachine
         if (!isFormed()) {
             return;
         }
-        // 「同时处理至多 N 个配方」= 独立线程引擎的线程数（线程仓现读；没仓 = 1）
+        // 「同时处理至多 N 个配方」= 跨配方线程引擎的线程数（线程仓现读；没仓 = 1）
         textList.add(Component.translatable("gtlmodular.multiblock.parallel", effectiveThreads())
                 .withStyle(ChatFormatting.GRAY));
         textList.add(Component.translatable("gtlmodular.cooling_tower_condensation_center.heat_capacitor",
@@ -290,7 +290,7 @@ public class CoolingTowerCondensationCenterMachine
 
         @Override
         public void updateTickSubscription() {
-            // 由独立线程引擎统一驱动，这里必须是空实现。
+            // 由跨配方线程引擎统一驱动，这里必须是空实现。
         }
     }
 }

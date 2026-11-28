@@ -4,7 +4,7 @@ import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gtlmodular.GTLModular;
 
 /**
- * 通用独立线程引擎 · <b>停滞看门狗</b>。
+ * 跨配方线程引擎 · <b>停滞看门狗</b>。
  *
  * <p>玩家报「部件组装机第一次下单会卡、调一个电路就不卡」：换模式/换电路会
  * {@code resetRecipeLogic()} 把批次清掉，于是机器恢复；但旧日志里看不出批次是卡在

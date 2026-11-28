@@ -28,7 +28,7 @@ import java.util.Set;
  *   <li><b>线程仓（多线程配方并行）</b>：结构 B 位接受本模组的
  *       {@code gtlmodular:thread_hatch_<tier>}（UV=4 … MAX=256 线程，界面里 1~上限可调）。
  *       成形后遍历 {@link #getParts()}，把每个 {@link IThreadHatchPart#getThreads()}
- *       求和作为<b>跨配方线程数</b>（没有线程仓时 = 1），交给本模组独立线程引擎
+ *       求和作为<b>跨配方线程数</b>（没有线程仓时 = 1），交给本模组跨配方线程引擎
  *       {@link ThreadedRecipeLogic} ⇒ <b>一台机器同时推进 N 条配方</b>，
  *       每条配方各有各的 progress / duration。与 GTO 的
  *       {@code GTOPredicates.autoThreadLaserAbilities(...)} + {@code CoilCrossRecipeMultiblockMachine}
@@ -96,7 +96,7 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
         super(holder);
     }
 
-    /** 换成独立线程引擎（多配方并发）。 */
+    /** 换成跨配方线程引擎（多配方并发）。 */
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
         return new ThreadedRecipeLogic(this);

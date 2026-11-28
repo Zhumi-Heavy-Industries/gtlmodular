@@ -43,7 +43,7 @@ import com.gtlmodular.common.machine.thread.IThreadHatchPart;
  *       装了并行仓后 {@code 并行 = 并行仓数 × 2^((线圈温度-1800)/900)}，
  *       乘积钳到 int 上限 21 亿（{@link #MAX_PARALLEL}）。
  *       Jade 的「同时处理至多 N 个配方」与引擎的并行额度共用这一套口径。</li>
- *   <li><b>多条配方并发</b>：走本模组独立线程引擎 {@link ThreadedRecipeLogic}；
+ *   <li><b>多条配方并发</b>：走本模组跨配方线程引擎 {@link ThreadedRecipeLogic}；
  *       <b>2026-11-01（0.3.281）起线程数 = 结构里 GTO 线程仓的线程数之和</b>，
  *       没有线程仓时 = 1，见 {@link #baseThreads()}。</li>
  *   <li><b>线程仓交互（0.3.282，0.3.285 收敛界面行，0.3.286 去无线前置）</b>：与 GTO 一致 ——

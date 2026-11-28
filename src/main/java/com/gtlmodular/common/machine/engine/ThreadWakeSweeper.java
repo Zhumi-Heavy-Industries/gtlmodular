@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * ★ 2026-11-08：<b>通用独立线程引擎 · 唤醒巡检器</b>。
+ * ★ 2026-11-08：<b>跨配方线程引擎 · 唤醒巡检器</b>。
  *
  * <h2>为什么需要它</h2>
  * 线程引擎改成 GTO 式「按需订阅」后（见 {@link ThreadedRecipeLogic#updateTickSubscription()}），

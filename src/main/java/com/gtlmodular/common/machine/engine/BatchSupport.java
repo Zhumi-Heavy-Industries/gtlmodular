@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 通用独立线程引擎的<b>只读探测／文本</b>小工具。
+ * 跨配方线程引擎的<b>只读探测／文本</b>小工具。
  *
  * <p>抽出来的目的与参考实现（gtl_extend 的 {@code CommonUtils}）一致：这些方法只读世界、
  * 不参与调度、不写任何字段，集中在一处后 {@link BatchFinder}／{@link BatchDiagnostics}／

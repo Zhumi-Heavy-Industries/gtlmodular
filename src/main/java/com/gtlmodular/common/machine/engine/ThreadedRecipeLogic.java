@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * ★ <b>独立线程引擎 · 机器侧接法</b>：把 {@link ConcurrentRecipeEngine} 接到 GTCEu 的
+ * ★ <b>跨配方线程引擎 · 机器侧接法</b>：把 {@link ConcurrentRecipeEngine} 接到 GTCEu 的
  * {@link RecipeLogic} 上，让一台机器<b>同时推进多条配方</b>。
  *
  * <h2>本类只做四件事（其余按职责拆到同包的小类里）</h2>

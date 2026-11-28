@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li><b>两条独立线程</b> —— 同一台机器同时推进 2 条<b>不同</b>配方，
- *       由本模组的独立线程引擎 {@link ThreadedRecipeLogic} 调度；</li>
+ *       由本模组的跨配方线程引擎 {@link ThreadedRecipeLogic} 调度；</li>
  *   <li><b>天生自带并行 1024</b> —— {@link #parallelMultiplier()} 固定 1024，
  *       且 {@link #usesParallelHatch()} 返回 {@code false} ⇒ 结构里即使放了并行仓也不乘；</li>
  *   <li><b>不能装激光仓</b> —— 结构谓词里不开放 {@code INPUT_LASER}（见 SmallPcbFactoryStructures）；</li>

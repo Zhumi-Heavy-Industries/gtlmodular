@@ -34,7 +34,7 @@ import java.util.function.Supplier;
  *   <li>2 级：本体 + ASSEMBLY 扩展 29×6×13，8 线程，{@code CATier ≤ UV}，允许激光仓。</li>
  * </ul>
  *
- * <p>线程仍走本模组的独立线程引擎 {@link ThreadedRecipeLogic}；并行倍率固定 1，
+ * <p>线程仍走本模组的跨配方线程引擎 {@link ThreadedRecipeLogic}；并行倍率固定 1，
  * 真正的并行数取结构里的标准并行仓。
  *
  * <p>等级闸放在 {@link #fullModifyRecipe}：返回 {@code null} ⇒ 引擎在收批前跳过这条候选。

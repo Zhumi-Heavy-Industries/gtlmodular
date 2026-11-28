@@ -1900,7 +1900,7 @@ MultiTypeLookupHost {
     }
 
     /**
-     * 统一使用通用独立线程引擎。
+     * 统一使用跨配方线程引擎。
      *
      * <p>NAC 不再维护专用派活类（已删除）；所有机器共用
      * {@link com.gtlmodular.common.machine.engine.ThreadedRecipeLogic} 与

@@ -85,7 +85,7 @@ public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlas
         return getAdditionalThread();
     }
 
-    // ---------- 独立线程引擎（★ 2026-11-05）----------
+    // ---------- 跨配方线程引擎（★ 2026-11-05）----------
 
     /**
      * 每条线程自己的并行数 = 结构并行仓的当前并行（不带线程数乘法）。

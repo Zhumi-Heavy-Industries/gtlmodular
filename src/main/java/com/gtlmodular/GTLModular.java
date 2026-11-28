@@ -52,7 +52,7 @@ public final class GTLModular {
         // 同时订阅 GTM 的机器注册窗口（GTCEuAPI.RegisterEvent<RL, MachineDefinition>）。
         GTLModularMachines.registerEventListeners(modBus);
 
-        // ★ 2026-11-08：通用独立线程引擎的「唤醒巡检器」——服务端每 N tick 一次（Phase.END），
+        // ★ 2026-11-08：跨配方线程引擎的「唤醒巡检器」——服务端每 N tick 一次（Phase.END），
         //   只给“退订了但按规则该订阅”的机器补订阅，不推进任何批次；见 ThreadWakeSweeper 类注释。
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
                 com.gtlmodular.common.machine.engine.ThreadWakeSweeper::onServerTick);

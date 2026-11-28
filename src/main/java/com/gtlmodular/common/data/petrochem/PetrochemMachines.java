@@ -107,7 +107,7 @@ public final class PetrochemMachines {
                 .rotationState(RotationState.NON_Y_AXIS)
                 .tier(GTValues.UEV)
                 .recipeType(recipeType)
-                // 不挂 GTRecipeModifiers.PARALLEL_HATCH：本机由独立线程引擎接管，
+                // 不挂 GTRecipeModifiers.PARALLEL_HATCH：本机由跨配方线程引擎接管，
                 // 并行在引擎 lookupRecipe() 里按「线圈并行 × 并行仓」算一次（与木化工厂同口径）。
                 .recipeModifier((machine, recipe, params, result) ->
                         OverclockProfiles.apply(machine, recipe, params, result))

@@ -7,7 +7,7 @@ import com.gtlmodular.GTLModular;
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper;
 
 /**
- * 通用独立线程引擎 · <b>批次与机器的交接</b>。
+ * 跨配方线程引擎 · <b>批次与机器的交接</b>。
  *
  * <p>引擎（{@link ConcurrentRecipeEngine}）只认 {@link ConcurrentRecipeEngine.Host} 的六个问题；
  * 本类回答其中三个「会碰世界」的：开批次时原子扣料、每 tick 输入、收尾出料。

@@ -18,7 +18,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * ★ 2026-11-10：<b>通用独立线程引擎 · EU 能源缓冲（每 N tick 才调一次能源仓；优先从电网扣）</b>。
+ * ★ 2026-11-10：<b>跨配方线程引擎 · EU 能源缓冲（每 N tick 才调一次能源仓；优先从电网扣）</b>。
  *
  * <h2>两条取电顺序（队长口径）</h2>
  * <ol>

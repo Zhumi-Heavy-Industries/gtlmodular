@@ -849,7 +849,7 @@ public final class GTLModularConfig {
                     .defineInRange("nyarlathotepFx.drawDistance", 384, 64, 1024);
 
     // ==================================================================
-    // 通用独立线程引擎 · 调度（threading）
+    // 跨配方线程引擎 · 调度（threading）
     //
     // ★ 2026-11-08：GTO 式按需订阅。机器没批次、没料、没 ME 样板仓时退订；
     //   来料 / AE 推样板 / 换配方表 / 结构成形时重订；巡检器每 N tick 兜底补订阅。
@@ -859,7 +859,7 @@ public final class GTLModularConfig {
 
     /** 按需订阅总开关（默认开）。 */
     private static final ForgeConfigSpec.BooleanValue THREADING_DEMAND_SUBSCRIBE =
-            BUILDER.comment("通用独立线程引擎：按需订阅（默认开）",
+            BUILDER.comment("跨配方线程引擎：按需订阅（默认开）",
                             "开：机器没批次、没物品/流体输入、没 ME 样板仓时退订，空闲机器不占 tick；",
                             "关：回到旧版“永久订阅”，每台机器每 tick 都进 serverTick（兼容/排查用）。")
                     .define("threading.demandSubscribe", true);
@@ -873,7 +873,7 @@ public final class GTLModularConfig {
 
     /** ★ 2026-11-10：EU 能源缓冲总开关（默认开）。 */
     private static final ForgeConfigSpec.BooleanValue THREADING_ENERGY_BUFFER =
-            BUILDER.comment("通用独立线程引擎：EU 能源缓冲（默认开）",
+            BUILDER.comment("跨配方线程引擎：EU 能源缓冲（默认开）",
                             "开：配方每 tick 要的电先由内部缓存支付，每 N tick 才向能源仓批量补一次；",
                             "关：回到逐 tick 直接穿能源仓能力链（旧行为，排查用）。")
                     .define("threading.energyBuffer", true);
@@ -887,7 +887,7 @@ public final class GTLModularConfig {
 
     /** ★ 2026-11-10：能源缓冲「优先从无线电网抽电」（默认开）。 */
     private static final ForgeConfigSpec.BooleanValue THREADING_GRID_POWER =
-            BUILDER.comment("通用独立线程引擎：优先从无线电网抽电（默认开）",
+            BUILDER.comment("跨配方线程引擎：优先从无线电网抽电（默认开）",
                             "开：机器放置者名下有无线电网余额时，能源缓冲先扣电网（每 N tick 批量扣一次），能源仓兜底；",
                             "关：只从机器自己的能源仓取电（旧行为）。",
                             "电网身份 = 放置者 UUID（IMachineLife.onMachinePlaced 记录，随机器存档）。")
@@ -895,7 +895,7 @@ public final class GTLModularConfig {
 
     /** ★ 0.3.529：独立线程开时「一次性从电网拉全程总电」预付（追平 GTO 每线程独立拉满功率）。 */
     private static final ForgeConfigSpec.BooleanValue THREADING_GRID_PREPAY =
-            BUILDER.comment("通用独立线程引擎：电网预付费（追平 GTO 吞吐，默认开）",
+            BUILDER.comment("跨配方线程引擎：电网预付费（追平 GTO 吞吐，默认开）",
                             "开：独立线程开时，开每条线程就一次性把该批全程总电（EU/t×时长）从无线电网",
                             "    扣进内部缓存，之后每 tick 从缓存付——绕开机器功率上限，N 条线程能同时",
                             "    满功率跑（等价 GTO「每个线程都能独立拉取机器最大功率」）。需 gridPower 开且",

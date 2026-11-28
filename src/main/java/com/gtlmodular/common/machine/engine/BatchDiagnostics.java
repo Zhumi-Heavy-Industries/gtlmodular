@@ -22,7 +22,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 通用独立线程引擎 · <b>诊断</b>。
+ * 跨配方线程引擎 · <b>诊断</b>。
  *
  * <p>把原 {@link ThreadedRecipeLogic} 里散落的「为什么没配方」诊断状态与文本全部收在这里：
  * 最近一次真实拒绝原因、逐条扫描明细、缺料探测、产物摘要。调度（{@link BatchFinder}）与

@@ -334,7 +334,7 @@ public class MoltenStripperModuleMachine extends MoltenModuleMachineBase<MoltenS
         return Ints.saturatedCast(getRealParallel());
     }
 
-    // ---------- 独立线程引擎（★ 2026-11-05）----------
+    // ---------- 跨配方线程引擎（★ 2026-11-05）----------
 
     /**
      * 每条线程的并行数 = 本机基础并行公式（不含线程仓增量）。

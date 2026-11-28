@@ -4117,7 +4117,7 @@ public final class HpfcStructures {
         //    gtladditions 都没有对应方块），照旧跳过。**线程仓 2026-11-02 已接**：
         //    本模组 `gtlmodular:thread_hatch_<tier>`（UV=4 … MAX=256）挂在与 GTO 同名的自定义
         //    PartAbility[thread_hatch] 下，一条谓词即可收全部 7 档；控制器侧由
-        //    HyperdimensionalPlasmaFusionCoreMachine#baseThreads() 求和驱动独立线程引擎。
+        //    HyperdimensionalPlasmaFusionCoreMachine#baseThreads() 求和驱动跨配方线程引擎。
         TraceabilityPredicate hatchableCasing = blocksOf("gtlcore", "dimensionally_transcendent_casing")
                 .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1).setPreviewCount(1))
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))

@@ -71,7 +71,7 @@ import java.util.function.BiPredicate;
 public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<M>>
         extends CoilWorkableElectricMultipleRecipesMachine
         implements IModularMachineModule<MoltenModuleHostMachine, M>, IMachineLife,
-        // ★ 2026-11-25：并入通用独立线程引擎的机器侧契约 —— BatchFinder 靠它读线程仓与并行倍率
+        // ★ 2026-11-25：并入跨配方线程引擎的机器侧契约 —— BatchFinder 靠它读线程仓与并行倍率
         IThreadedRecipeMachine,
         // ★ 2026-11-09：必须显式实现这个 gtladditions 接口 —— 否则本类的
         //   MoltenModuleRecipeLogic（extends gtlcore MultipleRecipesLogic）在构造时，
@@ -106,7 +106,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
     }
 
     /**
-     * 独立线程引擎的可读状态（服务端每 20 tick 重算，同步给客户端）：
+     * 跨配方线程引擎的可读状态（服务端每 20 tick 重算，同步给客户端）：
      * 第一行 = 「上限 N · 在用 K」，其后每行 = 一条在跑批次的「配方 + 进度」。
      * 没装线程仓 / 没进引擎时为空串（界面不显示，与旧版逐字一致）。
      */
@@ -177,7 +177,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         return new MoltenModuleRecipeLogic(this, EBF_CHECK);
     }
 
-    // ---------- 线程仓 / 独立线程引擎（装仓才启用；没装 = 旧合并机制）----------
+    // ---------- 线程仓 / 跨配方线程引擎（装仓才启用；没装 = 旧合并机制）----------
 
     /** 结构里线程仓的当前设定值之和（没装 / 未成形 ⇒ 0；结构里本模组线程仓限 1 个）。 */
     public int threadHatchThreads() {
@@ -204,7 +204,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
     }
 
     /**
-     * 独立线程引擎的线程数（&le;0 ⇒ 不启用，继续走 gtlcore 的「合并成一条配方」机制）。
+     * 跨配方线程引擎的线程数（&le;0 ⇒ 不启用，继续走 gtlcore 的「合并成一条配方」机制）。
      *
      * <p>★ 2026-11-07：<b>装线程仓就直接用，模块类不再逐个适配</b> ——
      * 线程数 = 仓的当前设定值；没装仓 ⇒ 0（走旧合并机制）。
@@ -330,7 +330,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
      * <ul>
      *   <li><b>旧路径</b>（没装线程仓，{@code module.engineActive() == false}）：完全保留
      *       gtlcore {@link MultipleRecipesLogic} 的「一次把所有能跑的配方合并成一条、共用一个进度」；</li>
-     *   <li><b>独立线程引擎</b>（装了线程仓）：改由 {@link ConcurrentRecipeEngine} 调度，
+     *   <li><b>跨配方线程引擎</b>（装了线程仓）：改由 {@link ConcurrentRecipeEngine} 调度，
      *       <b>每条线程一条批次、各有各的进度/时长</b>，线程数 = {@code module.engineThreads()}；
      *       两条线程仓开关在这里生效（「并行重复配方」= 逐线程去重，「独立线程」= 每线程独立额度）。</li>
      * </ul>
@@ -815,7 +815,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
     }
 
     /**
-     * 独立线程引擎状态行（装线程仓时才有内容）。
+     * 跨配方线程引擎状态行（装线程仓时才有内容）。
      *
      * <p>状态串由服务端在 {@code MoltenModuleRecipeLogic#updateEngineSummary()} 里重算并
      * {@code @DescSynced} 同步过来；客户端直接读同步值 —— 批次表本身不参与网络同步，

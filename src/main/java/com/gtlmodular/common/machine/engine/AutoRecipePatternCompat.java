@@ -16,7 +16,7 @@ import java.util.WeakHashMap;
  *
  * <p>这个部件不是库存式样板仓：它会按控制器当前配方类型自动展开 AE 样板，
  * 但把展开结果放在自己的 {@code recipePatterns/availablePatterns} 里，
- * 不一定马上写进普通样板槽的库存缓存。独立线程引擎如果只走
+ * 不一定马上写进普通样板槽的库存缓存。跨配方线程引擎如果只走
  * {@code getMEPatternRecipeHandleParts() → getCachedGTRecipe()}，就会看到 0 条候选。
  *
  * <p>这里把它的展开结果读成 {@link GTRecipe}，作为候选来源补齐；

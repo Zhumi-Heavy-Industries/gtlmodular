@@ -46,7 +46,7 @@ import java.util.List;
  * 换模块立即生效：判定时记下的槽位坐标在运行时实时回读，不需要拆结构。
  *
  * <p><b>线程仓（0.3.291 起结构限装 1 个）</b>：★ 2026-11-05 玩家口径 ——
- * <b>装了线程仓，独立线程引擎的线程数就完全等于仓的当前设定值</b>（仓设 4 = 4 条），
+ * <b>装了线程仓，跨配方线程引擎的线程数就完全等于仓的当前设定值</b>（仓设 4 = 4 条），
  * 不再叠加/压制动力模块线程。动力模块仍决定结构能否成形、以及
  * <b>没装线程仓时</b>旧合并路径的跨配方线程预算（MK1 = {@value #GTLCORE_THREADS}，每级 ×4）。
  * 旧口径（动力模块 + min(仓, 动力模块) 压制）只保留在没装仓的合并路径里。
@@ -332,7 +332,7 @@ public class MoltenSpaceOreModuleMachine extends MoltenBlastModuleMachine {
         return (int) Math.min(256, Math.min(Integer.MAX_VALUE, (long) GTLCORE_THREADS + getAdditionalThread()));
     }
 
-    // ---------- 独立线程引擎（★ 2026-11-05）----------
+    // ---------- 跨配方线程引擎（★ 2026-11-05）----------
 
     /**
      * 每条线程的并行数 = 结构并行仓的当前并行（与模块 A 同口径）。
@@ -420,7 +420,7 @@ public class MoltenSpaceOreModuleMachine extends MoltenBlastModuleMachine {
             }
         }
         // 跨配方线程行：
-        //   · 装了线程仓 ⇒ 独立线程引擎的线程数就是仓的设定值（2026-11-05 玩家口径）；
+        //   · 装了线程仓 ⇒ 跨配方线程引擎的线程数就是仓的设定值（2026-11-05 玩家口径）；
         //   · 没装线程仓 ⇒ 旧合并路径仍按「动力模块线程」走。
         int hatchThreads = rawThreadHatchThreads();
         int shownThreads = hatchThreads > 0 ? hatchThreads : totalThreads();
