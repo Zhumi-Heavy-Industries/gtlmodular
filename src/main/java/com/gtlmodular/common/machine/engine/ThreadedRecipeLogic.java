@@ -15,8 +15,10 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
+import org.gtlcore.gtlcore.api.recipe.RecipeResult;
 import org.gtlcore.gtlcore.api.machine.trait.MEPatternRecipeHandlePart;
 import org.gtlcore.gtlcore.api.machine.trait.MEPart.IMEPatternPartMachine;
 
@@ -350,6 +352,8 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
         idleTableFollow.tick(machine, engine.size());
         // ④ 展示回写：把第 0 条批次的进度写进基类的同步字段（GUI/Jade/TOP 由此看到进度条）
         writeDisplay();
+        // ★ 0.3.561：显示屏状态回写（配方失败原因/工作状态 → IRecipeStatus，core 面板/Jade 读它）
+        writeStatus();
         // ★ 2026-11-08（按需订阅）：本 tick 收尾时，空表 + 无料 + 没被强制 ⇒ 退订。
         maybeIdleUnsubscribe();
     }
@@ -414,6 +418,39 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
             if (!isIdle()) {
                 setStatus(Status.IDLE);
             }
+        }
+    }
+
+    /**
+     * ★ 0.3.561 显示屏状态回写（对齐 gtlcore {@code IRecipeStatus}）：
+     * core 的机器信息面板/Jade 从 {@code RecipeResult.getRecipeStatus()/getWorkingStatus()} 读
+     * 「配方失败原因 / 工作状态」。引擎走自己的线程路径、从不调 setter ⇒ 面板这两栏一直是空的。
+     *
+     * <p>映射（保守，避免刷屏）：
+     * <ul>
+     *   <li>有批次在跑 ⇒ workingStatus = SUCCESS（面板显示"正常"）；</li>
+     *   <li>空表且诊断有真实失败原因（非"还没试"/"有配方可跑"）⇒ recipeStatus = FAIL(原因文本)；</li>
+     *   <li>其余 ⇒ 不写，保留原值，不干扰 core/其它逻辑。</li>
+     * </ul>
+     * 全部走官方 {@link RecipeResult#of} / {@link RecipeResult#ofWorking}（内部检测 IRecipeStatus）。
+     */
+    private void writeStatus() {
+        if (!com.gtlmodular.common.config.GTLModularConfig.isThreadingStatusDisplay()) {
+            return;
+        }
+        try {
+            if (engine.size() > 0) {
+                RecipeResult.ofWorking(machine, RecipeResult.SUCCESS);
+                return;
+            }
+            String reason = diag.lastRejectReason();
+            if (reason == null || reason.isEmpty()
+                    || reason.equals("（还没试）") || reason.equals("有配方可跑")) {
+                return;
+            }
+            RecipeResult.of(machine, RecipeResult.fail(Component.literal(reason)));
+        } catch (Throwable ignored) {
+            // 显示层不能影响生产：任何异常都吞掉。
         }
     }
 

@@ -920,6 +920,32 @@ public final class GTLModularConfig {
         return THREADING_LEDGER_ALLOC.get();
     }
 
+    /** ★ 0.3.561：把 gtlcore 的 ILockRecipe（配方锁定按钮）接入线程引擎开批路径。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_RECIPE_LOCK =
+            BUILDER.comment("跨配方线程引擎：尊重配方锁定按钮（默认开，可回退）",
+                            "开：玩家点『锁定配方』后，线程引擎只跑锁定的那条配方，",
+                            "    对齐 gtlcore 原逻辑（MultipleRecipesLogic）的行为。",
+                            "关：忽略锁定状态，引擎照常扫全部配方（0.3.560 及以前的行为）。")
+                    .define("threading.recipeLock", true);
+
+    /** 配方锁定接入：true=引擎开批遵守 ILockRecipe；false=忽略。 */
+    public static boolean isThreadingRecipeLock() {
+        return THREADING_RECIPE_LOCK.get();
+    }
+
+    /** ★ 0.3.561：把开批失败原因回写 IRecipeStatus，供机器面板/Jade 显示屏显示。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_STATUS_DISPLAY =
+            BUILDER.comment("跨配方线程引擎：显示屏状态回写（默认开，可回退）",
+                            "开：把引擎的开批失败原因/工作状态写进 gtlcore IRecipeStatus，",
+                            "    机器信息面板/Jade 才能显示『原料不足/等待』等状态。",
+                            "关：不回写，面板状态为空（0.3.560 及以前的行为）。")
+                    .define("threading.statusDisplay", true);
+
+    /** 显示屏状态回写：true=回写 IRecipeStatus；false=不回写。 */
+    public static boolean isThreadingStatusDisplay() {
+        return THREADING_STATUS_DISPLAY.get();
+    }
+
     // ==================================================================
     // 大型化学反应釜 · 线圈加成（lcrCoil）
     //

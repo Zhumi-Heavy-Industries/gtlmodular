@@ -218,6 +218,21 @@ public final class BatchFinder {
         trait.refreshParallelStats();   // ★ 0.3.514：刷新 GTO 三个并行读数
         boolean repeated = trait.isRepeatedRecipes();
 
+        // ★ 0.3.561 配方锁定适配（对齐 gtlcore MultipleRecipesLogic.lookupRecipeIterator）：
+        //   锁定开启且已记住配方时，若这条配方已做不了（缺料/条件不满足）⇒ 整机停机等待，
+        //   不转去跑别的配方——这正是玩家点「锁定配方」按钮的语义。
+        if (com.gtlmodular.common.config.GTLModularConfig.isThreadingRecipeLock()) {
+            GTRecipe locked = LockRecipeSupport.lockedRecipe(owner.asRecipeLogic());
+            if (locked != null) {
+                // 锁定配方已有线程在跑 ⇒ 不因瞬时缺料停机（见 LockRecipeSupport.stillValid 注释）。
+                boolean runningNow = locked.getId() != null && trait.runningRecipeIds().contains(locked.getId());
+                if (!LockRecipeSupport.stillValid(machine, owner.asRecipeLogic(), locked, runningNow)) {
+                    diag.reject("配方锁定：锁定的配方当前做不了，停机等待（不改跑其它配方）", locked, null);
+                    return null;
+                }
+            }
+        }
+
         // ★ 0.3.524：独立线程关 ⇒ 合并模式——扫出所有能跑的配方，合成一条、单进度条。
         //   判定等级 → 合并配方 → 算超频（对用户截图口径的实现）。
         if (!trait.isIndependentThread()) {
@@ -476,6 +491,12 @@ public final class BatchFinder {
             int idx = fromMeCache ? i : (start + i) % candidates.size();
             GTRecipe raw = candidates.get(idx);
             diag.addCandidate();
+            // ★ 0.3.561 配方锁定：锁定开启且已记住配方时，只放行那一条（跨表轮转时其它表全被过滤）。
+            if (com.gtlmodular.common.config.GTLModularConfig.isThreadingRecipeLock()
+                    && !LockRecipeSupport.isAllowed(owner.asRecipeLogic(), raw)) {
+                diag.noteScanReject(type, raw, "配方锁定：非锁定配方，跳过", null);
+                continue;
+            }
             if (!repeated && raw != null && raw.getId() != null
                     && runningIds != null && runningIds.contains(raw.getId())) {
                 diag.noteScanReject(type, raw, "并行重复配方关闭：该配方已在别的线程", null);
@@ -589,6 +610,11 @@ public final class BatchFinder {
         }
         startsThisTick++;
         trait.noteThreadOpened(raw, selected);
+        // ★ 0.3.561 配方锁定：锁定开启但还没记住配方时，把这条成功开批的原始配方记下来，
+        //   后续开批只跑它（对齐 core「第一次通过的配方成为锁定配方」）。
+        if (com.gtlmodular.common.config.GTLModularConfig.isThreadingRecipeLock()) {
+            LockRecipeSupport.remember(owner.asRecipeLogic(), raw);
+        }
         return selected;
     }
 }

@@ -210,6 +210,14 @@ public final class BatchDiagnostics {
         scanRejectsByType.remove(type);
     }
 
+    /**
+     * ★ 0.3.561：最近一次开批的判定结果文本（供 IRecipeStatus 显示屏回写）。
+     * {@code "有配方可跑"}=成功；其它=失败原因；{@link #NOT_TRIED}=本轮还没试过。
+     */
+    public String lastRejectReason() {
+        return diagReject;
+    }
+
     /** 诊断行正文：真实原因 +（输入不匹配时）配方 id + 缺物品还是缺流体。 */
     String detail() {
         StringBuilder sb = new StringBuilder(diagReject == null ? "?" : diagReject);
