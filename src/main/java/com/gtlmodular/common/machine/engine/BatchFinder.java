@@ -1,15 +1,11 @@
 package com.gtlmodular.common.machine.engine;
 
-import com.gregtechceu.gtceu.api.capability.recipe.IRecipeCapabilityHolder;
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
-import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
 import com.gregtechceu.gtceu.common.data.GTRecipeModifiers;
 import com.mojang.datafixers.util.Pair;
 import com.gtlmodular.GTLModular;
-import org.gtlcore.gtlcore.api.recipe.IGTRecipe;
-import org.gtlcore.gtlcore.api.recipe.IParallelLogic;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 import net.minecraft.resources.ResourceLocation;
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper;
@@ -32,8 +28,8 @@ import java.util.Map;
  *   <li>候选来源：ME 样板仓缓存优先；没有缓存才退回整表分片轮扫；</li>
  *   <li>原配方只读输入匹配（不够就不必 copy/超频/精确并行）；</li>
  *   <li>机器准入门槛 + 配方修改器；</li>
- *   <li>额度 = {@link CrossRecipeTrait#parallelBudget()}：独立线程开 = 并行仓总额÷线程数
- *       （0.3.554 每线程独立配额，避免第1条吃光料），关 = 并行仓总额（GTO「单线程大并行」，产能守恒）；</li>
+ *   <li>额度 = {@link CrossRecipeTrait#parallelBudget()}：独立线程开 = 每线程并行，
+ *       关 = 每线程并行 × 线程数（GTO「单线程大并行」，产能守恒）；</li>
  *   <li>精确并行后的输入、每 tick 输入、配方条件三重匹配；</li>
  *   <li>{@link RecipeCharge#check(GTRecipe)} → {@link RecipeCharge#commit()}。</li>
  * </ol>
@@ -54,16 +50,11 @@ public final class BatchFinder {
 
     private int startsThisTick;
 
-    /** ★ 临时诊断（0.3.555，抓完即删）：最近一次开批拒绝文本 + 真实并行读数。 */
-    private int probeLastBudget = -1;
-    private long probeLastP = -1L;
-    private String probeLastRecipe = "?";
-
-    public String lastRejectDetail() {
-        String base = diag == null ? "diag=null" : diag.detail();
-        return base + " ‖并行[budget=" + probeLastBudget + " p=" + probeLastP
-                + " 配方=" + probeLastRecipe + "]";
-    }
+    /** ★ 临时诊断（0.3.557，抓完即删）：开批成功时的 budget/真实并行/配方。 */
+    private int lastOpenParallel = -1;
+    private int lastOpenBudget = -1;
+    private String lastOpenRecipe = "?";
+    private long lastOpenLogAt = Long.MIN_VALUE;
 
     /** 合并模式日志节流：同一台机器每 100 tick 最多一行，避免刷屏。 */
     private long lastMergeLogAt;
@@ -138,40 +129,6 @@ public final class BatchFinder {
             return new CachedTable(branch, nodes, special, recipes);
         });
         return fresh.recipes;
-    }
-
-    /**
-     * ★ 0.3.553：统一的并行计算口。
-     *
-     * <p><b>为什么换口径</b>：GTCEu 原生 {@code accurateParallel} 用「单条电压上限
-     * {@code maxVoltage / recipeEUt}」钳并行——高 EUt 配方（力场挤压零件工厂 491520）比值≈1，
-     * 每条线程被压成 1 份，永远吃不到批处理。而熔岩模块等机器早已用 gtlcore
-     * {@code IParallelLogic.getParallel}（只按输入料/产出算，不查 EU 电压）——两边口径不一致。
-     * 电网预付费（gridPrepay，0.3.529）已保证「每条线程从电网独立拉满」⇒ 总电守恒，
-     * 与 GTO「每线程独立功率」同义，所以这里统一走 gtlcore 口径。
-     *
-     * <p>配置 {@code threading.gtlParallel} 关时回退原生，便于 A/B 对比 / 回退。
-     */
-    private GTRecipe applyParallel(GTRecipe modified, int parallelBudget) {
-        if (com.gtlmodular.common.config.GTLModularConfig.isThreadingGtlParallel()) {
-            IRecipeCapabilityHolder holder = machine.self() instanceof IRecipeCapabilityHolder h
-                    ? h : machine;
-            long p = IParallelLogic.getParallel(holder, modified, Math.max(1L, parallelBudget));
-            probeLastBudget = parallelBudget;
-            probeLastP = p;
-            probeLastRecipe = modified.getId() == null ? "?" : String.valueOf(modified.getId());
-            if (p <= 0L) {
-                return null;
-            }
-            GTRecipe result = p > 1L
-                    ? modified.copy(ContentModifier.multiplier((double) p), false)
-                    : modified;
-            IGTRecipe.of(result).setRealParallels(p);
-            return result;
-        }
-        Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
-                machine.self(), modified, parallelBudget, false);
-        return par.getFirst();
     }
 
     public BatchFinder(IRecipeLogicMachine machine, IBatchLogicOwner owner,
@@ -421,7 +378,9 @@ public final class BatchFinder {
         //   实际产出也少一半。补上同一口 accurateParallel；独立线程关时 parallelBudget()
         //   本来就是 getParallel()×线程数，产能与开线程时守恒。
         if (owner.usesStandardParallel()) {
-            selected = applyParallel(selected, trait.parallelBudget());
+            Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
+                    machine.self(), selected, trait.parallelBudget(), false);
+            selected = par.getFirst();
             if (selected == null) {
                 diag.reject("合并模式：并行计算返回 null", null, null);
                 return null;
@@ -554,7 +513,12 @@ public final class BatchFinder {
                     diag.noteScanReject(type, raw, "配方修改器返回 null（去重/门槛拒绝）", null);
                     continue;
                 }
-                selected = applyParallel(modified, parallelBudget);
+                Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
+                        machine.self(), modified, parallelBudget, false);
+                lastOpenParallel = par.getSecond() == null ? -1 : par.getSecond();
+                lastOpenBudget = parallelBudget;
+                lastOpenRecipe = raw.getId() == null ? "?" : String.valueOf(raw.getId());
+                selected = par.getFirst();
                 if (selected == null) {
                     diag.noteScanReject(type, raw, "并行计算返回 null", null);
                     continue;
@@ -625,6 +589,14 @@ public final class BatchFinder {
         }
         startsThisTick++;
         trait.noteThreadOpened(raw, selected);
+        // ★ 临时诊断（0.3.557，抓完即删）：每 100 tick 打一次开批成功的 budget/并行/在跑条数。
+        long now = machine.self().getOffsetTimer();
+        if (lastOpenLogAt == Long.MIN_VALUE || now - lastOpenLogAt >= 100L) {
+            lastOpenLogAt = now;
+            GTLModular.LOGGER.info("[gtlmodular] 开批诊断 @{}：budget={} 真实并行={} 在用条数={} slots={} 配方={}",
+                    machine.self().getPos(), lastOpenBudget, lastOpenParallel,
+                    engine.size(), trait.slotCount(), lastOpenRecipe);
+        }
         return selected;
     }
 }

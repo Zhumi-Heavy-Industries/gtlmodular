@@ -904,35 +904,6 @@ public final class GTLModularConfig {
                             "账目：余额随存档/拆机退回电网，绝不灌进能源仓。")
                     .define("threading.gridPrepay", true);
 
-    /** ★ 0.3.553：并行计算口径 —— gtlcore IParallelLogic（按料/产物算，不受单条 EU 电压钳制）。 */
-    private static final ForgeConfigSpec.BooleanValue THREADING_GTL_PARALLEL =
-            BUILDER.comment("跨配方线程引擎：并行计算口径（gtlcore 按料算，默认开）",
-                            "开：并行份数按 gtlcore IParallelLogic 只由输入物品/流体与产出上限决定，",
-                            "    不受 GTCEu「单条电压上限 maxVoltage/recipeEUt」钳制 —— 高 EUt 配方",
-                            "    （如力场挤压零件工厂 EUt=491520）才能吃满并行预算、开满线程。",
-                            "    总电守恒由电网预付费(gridPrepay)保证：每条从电网独立拉满，与 GTO 同口径。",
-                            "关：回退 GTCEu 原生 accurateParallel（保留单条电压钳制）。")
-                    .define("threading.gtlParallel", true);
-
-    /** 并行口径：true=gtlcore 按料算（不受 EU 钳制）；false=GTCEu 原生。 */
-    public static boolean isThreadingGtlParallel() {
-        return THREADING_GTL_PARALLEL.get();
-    }
-
-    /** ★ 0.3.554：并行额度按线程数分摊——每条线程只拿总额/N，避免第1条吃光全部料。 */
-    private static final ForgeConfigSpec.BooleanValue THREADING_PARALLEL_SHARE =
-            BUILDER.comment("跨配方线程引擎：并行额度按线程数分摊（默认开）",
-                            "开：独立线程开时，每条线程的并行上限 = 并行仓总额 ÷ 线程数。",
-                            "    这样第1条不会把 ME 里当前的料全吃进自己的并行，",
-                            "    16 条线程能各拿 1/16 额度同时开批（对齐 GTO「每线程独立配额」）。",
-                            "关：每条线程全额并行（第1条吃满 ⇒ 后续线程缺料 ⇒ 始终只有1条）。")
-                    .define("threading.parallelShare", true);
-
-    /** 并行分摊：true=每条拿总额/线程数；false=每条拿全额。 */
-    public static boolean isThreadingParallelShare() {
-        return THREADING_PARALLEL_SHARE.get();
-    }
-
     // ==================================================================
     // 大型化学反应釜 · 线圈加成（lcrCoil）
     //

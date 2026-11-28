@@ -755,22 +755,6 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
             return trait.slotCount();
         }
 
-        /** ★ 临时诊断（0.3.555，抓完即删）：trait 实时预算。开批时刻预算见 lastRejectDetail。 */
-        @Override
-        public int probeParallelBudget() {
-            return trait.parallelBudget();
-        }
-
-        /** ★ 临时诊断（0.3.555，抓完即删）：最近一次开批拒绝原因。 */
-        @Override
-        public String probeLastReject() {
-            try {
-                return finder == null ? "finder=null" : String.valueOf(finder.lastRejectDetail());
-            } catch (Throwable t) {
-                return "取诊断失败:" + t.getMessage();
-            }
-        }
-
         /**
          * GTO 式开线程：{@link CrossRecipeTrait#lookupRecipe(RecipeCharge)} 内部完成
          * check → commit，返回已经扣好料的配方；这里只包成一条 {@link Thread}。

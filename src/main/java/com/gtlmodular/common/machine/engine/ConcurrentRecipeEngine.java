@@ -64,16 +64,6 @@ public final class ConcurrentRecipeEngine {
 
         /** 线程收尾：afterWorking / postWorking / 出料。 */
         void finishOutputs(Thread thread);
-
-        /** ★ 临时诊断：单条线程的并行预算（0.3.555，抓完即删）。 */
-        default int probeParallelBudget() {
-            return -1;
-        }
-
-        /** ★ 临时诊断：最近一次开批拒绝原因（0.3.555，抓完即删）。 */
-        default String probeLastReject() {
-            return "?";
-        }
     }
 
     /** 存档键（追加键，老存档没有就回落为空线程表）。 */
@@ -101,9 +91,6 @@ public final class ConcurrentRecipeEngine {
 
     /** 断档冷却 tick 数（短，避免断档后新料晚一个窗口才被看到）。 */
     private static final int OPEN_COOLDOWN_TICKS = 5;
-
-    /** ★ 临时只读诊断（0.3.555，抓完即删）：每 100 tick 一行，查「slots 够但开不出第2条」。 */
-    private long lastOpenProbeAt = Long.MIN_VALUE;
 
     public int size() {
         return threads.size();
@@ -179,25 +166,6 @@ public final class ConcurrentRecipeEngine {
             // 没开出来且有空位 ⇒ 断档：冷却一小段，等放料/ME 推样板（pokeOpen）叫醒。
             if (!openedAny && threads.size() < slots && now != Long.MAX_VALUE) {
                 openCooldownUntil = now + OPEN_COOLDOWN_TICKS;
-            }
-
-            // ★ 临时只读诊断（0.3.555，抓完即删）：有空位但本轮没开出来时，每 100 tick 打一行。
-            if (!openedAny && threads.size() < slots && now != Long.MAX_VALUE
-                    && (lastOpenProbeAt == Long.MIN_VALUE || now - lastOpenProbeAt >= 100L)) {
-                lastOpenProbeAt = now;
-                int probeSlots = slots;
-                int probeUsed = threads.size();
-                try {
-                    com.gtlmodular.GTLModular.LOGGER.info(
-                            "[gtlmodular] 开批探针 @{}：slots={} 在用={} 本轮开成=false budget={} 最近拒绝={}",
-                            host.machine() == null ? "?" : host.machine().self().getPos(),
-                            probeSlots, probeUsed,
-                            host.probeParallelBudget(),
-                            host.probeLastReject());
-                } catch (Throwable t) {
-                    com.gtlmodular.GTLModular.LOGGER.info("[gtlmodular] 开批探针 @?：slots={} 在用={} (取诊断失败 {})",
-                            probeSlots, probeUsed, t.getMessage());
-                }
             }
         }
     }
