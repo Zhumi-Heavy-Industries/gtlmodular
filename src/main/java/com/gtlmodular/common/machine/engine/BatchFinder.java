@@ -58,6 +58,9 @@ public final class BatchFinder {
     /** 合并模式日志节流：同一台机器每 100 tick 最多一行，避免刷屏。 */
     private long lastMergeLogAt;
 
+    /** 开批诊断节流：同一台机器每 40 tick 最多一行，避免刷屏。 */
+    private long lastOpenDiagAt;
+
     private static final class TableScanState {
         int cursor;
         long cooldownUntil;
@@ -268,7 +271,7 @@ public final class BatchFinder {
         GTRecipeType[] types = machine.getRecipeTypes();
         boolean allTypes = owner.crossTableScan() && types != null && types.length > 1;
         if (!allTypes) {
-            return findForType(current, charge, repeated, parallelBudget, runningIds, trait.getParallel());
+            return findForType(current, charge, repeated, parallelBudget, runningIds, false);
         }
         int n = types.length;
         int startIdx = lastSuccessfulTypeIdx % n;
@@ -277,7 +280,7 @@ public final class BatchFinder {
         for (int i = 0; i < n; i++) {
             int idx = (startIdx + i) % n;
             diag.forgetScannedThisCall();
-            GTRecipe recipe = findForType(types[idx], charge, repeated, parallelBudget, runningIds, trait.getParallel());
+            GTRecipe recipe = findForType(types[idx], charge, repeated, parallelBudget, runningIds, false);
             if (recipe != null) {
                 lastSuccessfulTypeIdx = idx;
                 return recipe;
@@ -328,9 +331,7 @@ public final class BatchFinder {
                 continue;
             }
             // runningIds 传 null：关独立线程只有一条工作流，没有「别的线程已占用」这回事。
-            // 关独立+开同配方：探针除数 = N（放宽 N 倍）；关独立+关同配方：0 = 原生钳制。
-            int div = relaxEu ? Math.max(1, budget / Math.max(1, trait.getParallel())) : 0;
-            GTRecipe found = findForType(type, charge, repeated, budget, null, div);
+            GTRecipe found = findForType(type, charge, repeated, budget, null, relaxEu);
             if (found != null) {
                 long now = machine.self().getOffsetTimer();
                 if (now - lastMergeLogAt >= 100L) {
@@ -350,7 +351,7 @@ public final class BatchFinder {
     private GTRecipe findForType(GTRecipeType type, @Nullable RecipeCharge charge,
                                  boolean repeated, int parallelBudget,
                                  @Nullable ObjectSet<ResourceLocation> runningIds,
-                                 int euDivisor) {
+                                 boolean relaxEuClamp) {
         long now = machine.self().getOffsetTimer();
         TableScanState state = scanStates.computeIfAbsent(type, t -> new TableScanState());
         if (now < state.cooldownUntil) {
@@ -446,21 +447,16 @@ public final class BatchFinder {
                     diag.noteScanReject(type, raw, "配方修改器返回 null（去重/门槛拒绝）", null);
                     continue;
                 }
-                if (euDivisor > 0) {
-                    // ★ 0.3.546：GTO「每条线程独立拉满功率」——GTCEu accurateParallel 用
-                    //   「单条配方电压上限」(maxVoltage/recipeEUt) 钳并行，配方已被超频到
-                    //   逼近电压上限 ⇒ 比值≈1 ⇒ 每条线程被压成 1 份、并行永远满不了，
-                    //   于是不触发「第 1 条满 ⇒ 开第 2 条」（开独立线程卡在 1 条的根因）。
-                    //   GTO 文案：「每个线程都能独立拉取机器最大功率的电量」「每种配方至多
-                    //   %2$s 个」——并行仓给的是每条额度，该电压上限不该套在多线程上。
-                    //   euDivisor>0 时用 EUt÷euDivisor 探针把上限放宽 euDivisor 倍：
-                    //   ① 开独立线程 divisor=per ⇒ 每条吃满自己的并行额度；
-                    //   ② 关独立+开同配方 divisor=N ⇒ 一条吃满 per×N；
-                    //   ③ 关独立+关同配方 divisor=0 ⇒ 走原生钳制（等同没装线程仓）。
-                    //   再按料/输出求并行 p，对原配方（EUt 未缩）套 multiplier(p)，时长不变。
+                if (relaxEuClamp) {
+                    // ★ 0.3.545：GTO「所有线程做同一配方」——budget=per×N 喂一条配方。
+                    //   GTCEu 的 accurateParallel 用「单条配方电压上限」钳并行
+                    //   (maxVoltage/recipeEUt)，会把 per×N 压回一条线程的量；而这里 N 条
+                    //   线程各自拉满功率（GTO 文案「每个线程都能独立拉取机器最大功率」），
+                    //   该上限应放大 N 倍。用 EUt÷N 探针问按料/按输出能做的份数，
+                    //   再对原配方套 multiplier(p)，时长不变。
                     IRecipeCapabilityHolder holder = machine.self() instanceof IRecipeCapabilityHolder h
                             ? h : machine;
-                    GTRecipe probe = euDivided(modified, euDivisor);
+                    GTRecipe probe = euDivided(modified, Math.max(1, parallelBudget / Math.max(1, trait.getParallel())));
                     int byInputs = ParallelLogic.getMaxRecipeMultiplier(probe, holder, parallelBudget);
                     if (byInputs <= 0) {
                         diag.noteScanReject(type, raw, "全线程同配方：按料算并行返回 0", null);
@@ -546,6 +542,17 @@ public final class BatchFinder {
         }
         startsThisTick++;
         trait.noteThreadOpened(raw, selected);
+        // ★ 0.3.547：开批诊断——限流打印本次开批时引擎在用的条数 / 槽位上限 / 并行 / 模式。
+        //   同一 tick 若真能连开，会看到「第1条、第2条…」连续几行；若始终第1条，
+        //   说明后续 openThread 查配方时料已被前一条扣走（供料速率限制，不是开源 bug）。
+        long now = machine.self().getOffsetTimer();
+        if (now - lastOpenDiagAt >= 40L) {
+            lastOpenDiagAt = now;
+            GTLModular.LOGGER.info("[gtlmodular] 开批诊断 @{}：第{}条/上限{}｜{}｜并行={}｜{}",
+                    machine.self().getPos(), engine.size() + 1, trait.slotCount(),
+                    selected.getId(), selected.parallels,
+                    trait.isIndependentThread() ? "独立线程" : "单进度条");
+        }
         return selected;
     }
 }
