@@ -20,9 +20,22 @@ final class BatchWatchdog {
     /** 批次停滞多久（tick）打一次 WARN；同一条机器最多每 200 tick 一行。 */
     static final int STUCK_WARN_TICKS = 200;
 
-    /** 上次进度总和 / 对应 tick（用于停滞检测）。 */
-    private int lastProgressSum = -1;
-    private long lastProgressSumTick = Long.MIN_VALUE;
+    /**
+     * ★ 0.3.542：按「线程唯一 id + 该线程进度」计时，不再看全局进度总和。
+     *
+     * <p>旧实现的 lastProgressSum 在批次完成/换新批后回到 0，但 lastProgressSumTick
+     * 只在「总和变化」时刷新。短批次（1t/31t）连续完成时，日志里的第 0 条已经是
+     * 新批次的 progress 0，却仍然拿着几十上百 tick 前的旧时间戳 ⇒ 打出
+     * 「已 N tick 没进度、进度 0/31、每tick输入=够」的误报；实测这些批次都在
+     * ~1.5 秒内正常完成（11:23:08 WARN → 11:23:09 完成）。
+     *
+     * <p>{@link Thread#id} 是进程内唯一槽位号：换批/换配方必然变化；同批推进
+     * progress 也会变化。两者任一变化都重置计时，只有同一批次进度纹丝不动
+     * 超过 {@link #STUCK_WARN_TICKS} 才是真停滞。
+     */
+    private int watchedThreadId = -1;
+    private int watchedProgress = -1;
+    private long watchedSinceTick = Long.MIN_VALUE;
     private long lastStuckWarnTick = Long.MIN_VALUE;
 
     /**
@@ -31,37 +44,37 @@ final class BatchWatchdog {
      * <p>调用点必须与旧实现一致：在 {@link ConcurrentRecipeEngine#tick} 之后、展示回写之前。
      */
     void tick(ConcurrentRecipeEngine engine, IRecipeLogicMachine machine) {
-        int progressNow = progressSum(engine);
         long nowTick = machine.self().getOffsetTimer();
-        if (progressNow != lastProgressSum) {
-            lastProgressSum = progressNow;
-            lastProgressSumTick = nowTick;
-        } else if (engine.size() > 0 && lastProgressSumTick != Long.MIN_VALUE
-                && nowTick - lastProgressSumTick >= STUCK_WARN_TICKS
+        if (engine.size() == 0) {
+            watchedThreadId = -1;
+            watchedProgress = -1;
+            watchedSinceTick = Long.MIN_VALUE;
+            return;
+        }
+        Thread primary = engine.get(0);
+        if (primary.id != watchedThreadId || primary.progress != watchedProgress) {
+            // 换批次 / 批次推进：重新计时，绝不把上一批的等待时间算到这一批头上
+            watchedThreadId = primary.id;
+            watchedProgress = primary.progress;
+            watchedSinceTick = nowTick;
+            return;
+        }
+        long stalled = nowTick - watchedSinceTick;
+        if (stalled >= STUCK_WARN_TICKS
                 && (lastStuckWarnTick == Long.MIN_VALUE || nowTick - lastStuckWarnTick >= STUCK_WARN_TICKS)) {
             lastStuckWarnTick = nowTick;
-            Thread primary = engine.get(0);
             boolean tickInputOk;
             try {
                 tickInputOk = primary.recipe.matchTickRecipe(machine).isSuccess();
             } catch (Throwable t) {
                 tickInputOk = false;
             }
-            GTLModular.LOGGER.warn("[gtlmodular] 线程引擎批次停滞 @{}：{} 条批次已 {} tick 没有进度；"
-                            + "第0条 {} 进度 {}/{}，每tick输入={}。"
+            GTLModular.LOGGER.warn("[gtlmodular] 线程引擎批次停滞 @{}：{} 条批次；"
+                            + "第0条 {} 进度 {}/{} 已 {} tick 未推进，每tick输入={}。"
                             + "（换模式/换电路会 resetRecipeLogic 清空批次，已扣料不退）",
-                    machine.self().getPos(), engine.size(), nowTick - lastProgressSumTick,
-                    primary.recipe.getId(), primary.progress, primary.duration,
+                    machine.self().getPos(), engine.size(),
+                    primary.recipe.getId(), primary.progress, primary.duration, stalled,
                     tickInputOk ? "够" : "不足");
         }
-    }
-
-    /** 当前所有批次进度之和（停滞检测用）。 */
-    private static int progressSum(ConcurrentRecipeEngine engine) {
-        int sum = 0;
-        for (int i = 0; i < engine.size(); i++) {
-            sum += engine.get(i).progress;
-        }
-        return sum;
     }
 }
