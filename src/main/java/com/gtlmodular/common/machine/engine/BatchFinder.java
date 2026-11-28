@@ -1,9 +1,13 @@
 package com.gtlmodular.common.machine.engine;
 
+import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability;
+import com.gregtechceu.gtceu.api.capability.recipe.IRecipeCapabilityHolder;
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
+import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
+import com.gregtechceu.gtceu.api.recipe.modifier.ParallelLogic;
 import com.gregtechceu.gtceu.common.data.GTRecipeModifiers;
 import com.mojang.datafixers.util.Pair;
 import com.gtlmodular.GTLModular;
@@ -156,6 +160,36 @@ public final class BatchFinder {
     private static long idleCooldown(TableScanState state) {
         state.idlePasses = Math.min(4, state.idlePasses + 1);
         return (long) IDLE_COOLDOWN_TICKS << (state.idlePasses - 1);
+    }
+
+    /**
+     * 造一份「每 tick EUt ÷ divisor」的探针配方，仅供合并模式问 GTCEu「按料/按输出能
+     * 做几份」用。EU 能力 {@code getMaxParallelRatio = maxVoltage / recipeEUt} 是单条
+     * 配方电压上限；合并批的电由电网按 tick 供给（等价 N 条线程各自拉满），不该套它。
+     * 把 EUt 缩 N 倍就让这道钳制相应放宽 N 倍，而料/流体/输出能力仍按原样收缩。
+     *
+     * <p>只深拷贝并改写 tickInputs 的 EU 项；原配方（含 EUt）绝不动，并行算完后由
+     * 调用方对原配方套 {@code multiplier(p)} 还原正确的总 EUt。
+     */
+    private static GTRecipe euDivided(GTRecipe src, int divisor) {
+        GTRecipe probe = src.copy();
+        java.util.List<Content> eu = probe.tickInputs.get(EURecipeCapability.CAP);
+        if (eu == null || eu.isEmpty()) {
+            return probe;
+        }
+        java.util.List<Content> scaled = new ArrayList<>(eu.size());
+        for (Content c : eu) {
+            Object inner = c.content;
+            if (inner instanceof Number number) {
+                long divided = Math.max(1L, number.longValue() / (long) divisor);
+                scaled.add(new Content(divided, c.chance, c.maxChance,
+                        c.tierChanceBoost, c.slotName, c.uiName));
+            } else {
+                scaled.add(c);
+            }
+        }
+        probe.tickInputs.put(EURecipeCapability.CAP, scaled);
+        return probe;
     }
 
     /**
@@ -366,43 +400,52 @@ public final class BatchFinder {
             diag.reject("合并模式：合并配方修改器返回 null（含逐条回退）", null, null);
             return null;
         }
-        // ★ 0.3.540：合并模式漏了引擎自己的「精确并行」这一步！
-        //   独立线程开走 findForType：modifyRecipe → accurateParallel(parallelBudget)；
-        //   合并模式此前只走 modifyRecipe，于是单条合并批次的 recipe.parallels 只带机器
-        //   修改器给的并行，Jade 的「批处理/超频补偿 = 当前并行/并行仓原始值」直接少一半，
-        //   实际产出也少一半。补上同一口 accurateParallel；独立线程关时 parallelBudget()
-        //   本来就是 getParallel()×线程数，产能与开线程时守恒。
-        // ★ 0.3.543：并行按「单条线程」的额度算，与独立线程开路径（findForType 用
-        //   trait.parallelBudget()——独立开时它就是 getParallel()）逐字对齐；线程数 N
-        //   在下一段显式放大。旧写法在这里直接喂 parallelBudget()=per×N，
-        //   看似一步到位，实际被 EUt 比值钳住只兑现 1 条线程。
-        if (owner.usesStandardParallel()) {
-            Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
-                    machine.self(), selected, trait.getParallel(), false);
-            selected = par.getFirst();
-            if (selected == null) {
-                diag.reject("合并模式：并行计算返回 null", null, null);
-                return null;
-            }
-        }
-        // ★ 0.3.543：<b>合并批必须兑现「N 条独立线程」的产能</b>。
+        // ★ 0.3.544：<b>合并批的产能上限 = 合并前 N 条独立线程的产能总和</b>，按料自然收缩。
         //
-        //   0.3.540 只补了 accurateParallel，但 GTCEu 的 ParallelLogic.getMaxParallelRatio
-        //   把并行上限钳成 {@code maxVoltage / recipeEUt}（EUt 能力）——这个上限与传入的
-        //   parallelBudget 无关：配方已被 modifyRecipe 超频到接近机器电压上限，
-        //   EUt 比值≈1 ⇒ 无论预算是 per 还是 per×N，最终并行都被压回「一条线程」的量。
-        //   实测表现：独立线程开 16 条各出 102.4K，关闭后合并批仍只出 102.4K。
+        //   口径（用户 2026-11-28 定稿）：关独立线程 = 把线程仓给的 N 条配额并成一条；
+        //   合并后的单批次「上限」就是那 N 条独立线程各自跑同一配方时的合计产能——
+        //   4 条线程 ⇒ 上限 4×，N 由线程仓现读，不是固定 16。料够就跑到上限，料不够
+        //   就按料收缩（是上限，不是无条件 ×N）。所以并行额度必须用
+        //   {@link CrossRecipeTrait#parallelBudget()} = 每线程并行 × N，这正是 GTCEu
+        //   {@code accurateParallel(recipe, budget)} 的 budget 语义（内部按料/输出收缩）。
         //
-        //   修法：上一段 accurateParallel 只按「单条线程」额度（getParallel()）算，
-        //   这里再把整条批次按线程数 N 放大：输入/产物/每tick输入/每tick产物/ parallels
-        //   全部 ×N、时长不变 —— 等价于 N 条线程同时跑同一份配方，产出与耗电都与
-        //   「N 条独立线程合计」守恒。EUt 每 tick ×N 由能量缓冲/电网按 tick 供给
-        //   （EnergyBufferHandler.handleRecipeInner 会按需从电网补差），与开线程路径同口径。
+        //   为什么不能直接喂 budget 了事：GTCEu 的 EU 能力
+        //   {@code getMaxParallelRatio = maxVoltage / recipeEUt} 用的是<b>单条配方</b>电压
+        //   上限。开独立线程时是 N 个独立 Batch 各被钳一次、合计 N 份；合并批只有 1 个
+        //   Batch，被钳成 1 份——这就是 0.3.540 只出一条线程量的根因。而合并批的电本就
+        //   由能量缓冲从电网按 tick 供给（{@link EnergyBufferHandler#handleRecipeInner}），
+        //   等价 N 条线程各自拉满功率，不该套这条单配方电压钳制。
+        //
+        //   修法：造一个 EUt÷N 的探针配方去问 GTCEu「按料/按输出能给多少并行」
+        //   （{@link ParallelLogic#getMaxRecipeMultiplier} + {@link ParallelLogic#limitByOutputMerging}，
+        //   与 accurateParallel 内部同款调用），得到在这个上限下真实能做的份数 p；
+        //   再对<b>原配方</b>（EUt 未缩）套 {@code multiplier(p)}、写回 parallels=p。
+        //   这样：① 上限 = per×N；② 料不足时 p 自动收缩（不会整批拒收）；
+        //   ③ 每 tick EUt = 原单份 EUt × p，由电网供给，与 N 条独立线程合计同口径；
+        //   ④ 时长不变（并行份数不是串行时长）。
         int threads = Math.max(1, trait.getThread());
-        if (threads > 1) {
-            selected = selected.copy(ContentModifier.multiplier(threads), false);
-            selected.parallels = (int) Math.min(Integer.MAX_VALUE,
-                    Math.max(1L, (long) selected.parallels * threads));
+        if (owner.usesStandardParallel()) {
+            int budget = trait.parallelBudget();
+            int parallel = budget;
+            if (threads > 1) {
+                // holder 用机器本体（与独立线程 accurateParallel 同款），EU 钳制才会
+                // 按 IOverclockMachine/ITieredMachine 的电压上限算；配合 EUt÷N 探针
+                // 把这道单配方电压上限放宽 N 倍 = N 条线程各自的电压上限合计。
+                IRecipeCapabilityHolder holder = machine.self() instanceof IRecipeCapabilityHolder h
+                        ? h : machine;
+                GTRecipe probe = euDivided(selected, threads);
+                int byInputs = ParallelLogic.getMaxRecipeMultiplier(
+                        probe, holder, budget);
+                if (byInputs <= 0) {
+                    diag.reject("合并模式：按料算并行返回 0", null, null);
+                    return null;
+                }
+                int byOutput = ParallelLogic.limitByOutputMerging(
+                        probe, holder, byInputs, machine::canVoidRecipeOutputs);
+                parallel = Math.max(1, Math.min(budget, byOutput));
+            }
+            selected = selected.copy(ContentModifier.multiplier(parallel), false);
+            selected.parallels = parallel;
         }
         if (!RecipeRunnerHelper.matchRecipeInput(machine, selected)) {
             diag.reject("合并模式：合并后输入不足", null, null);
