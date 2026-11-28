@@ -89,6 +89,9 @@ public final class ConcurrentRecipeEngine {
      */
     private long openCooldownUntil = Long.MIN_VALUE;
 
+    /** ★ 0.3.549 开源诊断节流：每 100 tick 一行。 */
+    private long lastSlotDiagAt = Long.MIN_VALUE;
+
     /** 断档冷却 tick 数（短，避免断档后新料晚一个窗口才被看到）。 */
     private static final int OPEN_COOLDOWN_TICKS = 5;
 
@@ -155,13 +158,25 @@ public final class ConcurrentRecipeEngine {
         }
         if (threads.size() < slots && now >= openCooldownUntil) {
             boolean openedAny = false;
+            int attempts = 0;
+            int beforeOpen = threads.size();
             while (threads.size() < slots) {
                 Thread thread = host.openThread();
+                attempts++;
                 if (thread == null) {
                     break;
                 }
                 threads.add(thread);
                 openedAny = true;
+            }
+            // ★ 0.3.549 诊断：每 5 秒一行，打印槽位上限 / 开批前在用 / 本 tick 尝试次数 /
+            //   实际开成数 —— 区分「slots=1（线程仓没被识别）」与「openThread 断料返回 null」。
+            if (now - lastSlotDiagAt >= 100L) {
+                lastSlotDiagAt = now;
+                com.gtlmodular.GTLModular.LOGGER.info(
+                        "[gtlmodular] 开源诊断 @{}：slots={} 开批前在用={} 本tick尝试={} 开成={} 断档={}",
+                        host.machine() == null ? "?" : host.machine().self().getPos(),
+                        slots, beforeOpen, attempts, threads.size() - beforeOpen, !openedAny);
             }
             // 没开出来且有空位 ⇒ 断档：冷却一小段，等放料/ME 推样板（pokeOpen）叫醒。
             if (!openedAny && threads.size() < slots && now != Long.MAX_VALUE) {
