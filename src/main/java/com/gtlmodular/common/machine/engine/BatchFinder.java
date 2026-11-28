@@ -32,8 +32,8 @@ import java.util.Map;
  *   <li>候选来源：ME 样板仓缓存优先；没有缓存才退回整表分片轮扫；</li>
  *   <li>原配方只读输入匹配（不够就不必 copy/超频/精确并行）；</li>
  *   <li>机器准入门槛 + 配方修改器；</li>
- *   <li>额度 = {@link CrossRecipeTrait#parallelBudget()}：独立线程开 = 每线程并行，
- *       关 = 每线程并行 × 线程数（GTO「单线程大并行」，产能守恒）；</li>
+ *   <li>额度 = {@link CrossRecipeTrait#parallelBudget()}：独立线程开 = 并行仓总额÷线程数
+ *       （0.3.554 每线程独立配额，避免第1条吃光料），关 = 并行仓总额（GTO「单线程大并行」，产能守恒）；</li>
  *   <li>精确并行后的输入、每 tick 输入、配方条件三重匹配；</li>
  *   <li>{@link RecipeCharge#check(GTRecipe)} → {@link RecipeCharge#commit()}。</li>
  * </ol>

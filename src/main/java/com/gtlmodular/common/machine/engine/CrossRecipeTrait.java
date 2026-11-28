@@ -200,6 +200,13 @@ public final class CrossRecipeTrait {
     public int parallelBudget() {
         int per = getParallel();
         if (isIndependentThread()) {
+            // ★ 0.3.554：按线程数分摊——每条只拿总额/N，避免第1条把 ME 当前料全吃进并行、
+            //   后续线程缺料开不出来（力场工厂「上限16/在用1」的根因）。
+            //   refreshParallelStats 的 maxParallel = budget×slotCount 恰好守恒回并行仓总额。
+            if (com.gtlmodular.common.config.GTLModularConfig.isThreadingParallelShare()) {
+                int slots = Math.max(1, slotCount());
+                return (int) Math.max(1L, per / (long) slots);
+            }
             return per;
         }
         long merged = (long) per * getThread();

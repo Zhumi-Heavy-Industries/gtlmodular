@@ -919,6 +919,20 @@ public final class GTLModularConfig {
         return THREADING_GTL_PARALLEL.get();
     }
 
+    /** ★ 0.3.554：并行额度按线程数分摊——每条线程只拿总额/N，避免第1条吃光全部料。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_PARALLEL_SHARE =
+            BUILDER.comment("跨配方线程引擎：并行额度按线程数分摊（默认开）",
+                            "开：独立线程开时，每条线程的并行上限 = 并行仓总额 ÷ 线程数。",
+                            "    这样第1条不会把 ME 里当前的料全吃进自己的并行，",
+                            "    16 条线程能各拿 1/16 额度同时开批（对齐 GTO「每线程独立配额」）。",
+                            "关：每条线程全额并行（第1条吃满 ⇒ 后续线程缺料 ⇒ 始终只有1条）。")
+                    .define("threading.parallelShare", true);
+
+    /** 并行分摊：true=每条拿总额/线程数；false=每条拿全额。 */
+    public static boolean isThreadingParallelShare() {
+        return THREADING_PARALLEL_SHARE.get();
+    }
+
     // ==================================================================
     // 大型化学反应釜 · 线圈加成（lcrCoil）
     //
