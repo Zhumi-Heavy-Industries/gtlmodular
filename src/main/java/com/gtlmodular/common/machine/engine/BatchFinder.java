@@ -3,6 +3,7 @@ package com.gtlmodular.common.machine.engine;
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
+import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
 import com.gregtechceu.gtceu.common.data.GTRecipeModifiers;
 import com.mojang.datafixers.util.Pair;
 import com.gtlmodular.GTLModular;
@@ -371,14 +372,37 @@ public final class BatchFinder {
         //   修改器给的并行，Jade 的「批处理/超频补偿 = 当前并行/并行仓原始值」直接少一半，
         //   实际产出也少一半。补上同一口 accurateParallel；独立线程关时 parallelBudget()
         //   本来就是 getParallel()×线程数，产能与开线程时守恒。
+        // ★ 0.3.543：并行按「单条线程」的额度算，与独立线程开路径（findForType 用
+        //   trait.parallelBudget()——独立开时它就是 getParallel()）逐字对齐；线程数 N
+        //   在下一段显式放大。旧写法在这里直接喂 parallelBudget()=per×N，
+        //   看似一步到位，实际被 EUt 比值钳住只兑现 1 条线程。
         if (owner.usesStandardParallel()) {
             Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
-                    machine.self(), selected, trait.parallelBudget(), false);
+                    machine.self(), selected, trait.getParallel(), false);
             selected = par.getFirst();
             if (selected == null) {
                 diag.reject("合并模式：并行计算返回 null", null, null);
                 return null;
             }
+        }
+        // ★ 0.3.543：<b>合并批必须兑现「N 条独立线程」的产能</b>。
+        //
+        //   0.3.540 只补了 accurateParallel，但 GTCEu 的 ParallelLogic.getMaxParallelRatio
+        //   把并行上限钳成 {@code maxVoltage / recipeEUt}（EUt 能力）——这个上限与传入的
+        //   parallelBudget 无关：配方已被 modifyRecipe 超频到接近机器电压上限，
+        //   EUt 比值≈1 ⇒ 无论预算是 per 还是 per×N，最终并行都被压回「一条线程」的量。
+        //   实测表现：独立线程开 16 条各出 102.4K，关闭后合并批仍只出 102.4K。
+        //
+        //   修法：上一段 accurateParallel 只按「单条线程」额度（getParallel()）算，
+        //   这里再把整条批次按线程数 N 放大：输入/产物/每tick输入/每tick产物/ parallels
+        //   全部 ×N、时长不变 —— 等价于 N 条线程同时跑同一份配方，产出与耗电都与
+        //   「N 条独立线程合计」守恒。EUt 每 tick ×N 由能量缓冲/电网按 tick 供给
+        //   （EnergyBufferHandler.handleRecipeInner 会按需从电网补差），与开线程路径同口径。
+        int threads = Math.max(1, trait.getThread());
+        if (threads > 1) {
+            selected = selected.copy(ContentModifier.multiplier(threads), false);
+            selected.parallels = (int) Math.min(Integer.MAX_VALUE,
+                    Math.max(1L, (long) selected.parallels * threads));
         }
         if (!RecipeRunnerHelper.matchRecipeInput(machine, selected)) {
             diag.reject("合并模式：合并后输入不足", null, null);
