@@ -4084,19 +4084,24 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
         int active = controller.getActiveRecipeType();
         int target = findModeWithWaitingStock(types, active, now);
-        // 诊断日志：只在「状态摘要发生变化」时打印一条（原来每 5 秒刷一条，日志噪声大）。
-        // 摘要包含：当前模式 / 目标模式 / RecipeLogic 状态 / 样板与来料情况。
-        // ★ 0.3.4 追加「空转 tick + 当前模式样板/有料/未认配方」三维（同惰性机；**只诊断、不参与判据**），
-        //   让"为什么还没切"能一眼读出来：空转 < 600 tick 时本来就**不该**切。
-        String stock = describeAutoSwitchState();
-        long idleTicks = activeModeBusySince < 0L ? 0L : now - activeModeBusySince;
-        String signature = active + "|" + target + "|" + logic.getStatus() + "|" + stock + "|" + (idleTicks / 100);
-        if (!signature.equals(lastAutoSwitchSignature)) {
-            lastAutoSwitchSignature = signature;
-            GTLModular.LOGGER.info("[gtlmodular] 自动切模式检查: 当前={}/{} 状态={} 找到目标={} {} "
-                            + "空转={}tick（满 {}tick 才允许切走） 当前模式样板={} 其中有料={} 未认配方={}",
-                    active, types.size(), logic.getStatus(), target, stock, idleTicks,
-                    AUTO_SWITCH_STOCKLESS_TICKS, diagActivePatterns, diagActiveStock, diagActiveCold);
+        // ★ 0.3.563 日志降噪：这条「自动切模式检查」只服务于排障，受既有
+        //   patternAssembly.debugPatternLogs（默认关）统一管辖；默认不再刷屏。
+        //   另外签名里**绝不放入每 tick 都在变的空转 tick**——旧口径把 idleTicks/100 塞进签名，
+        //   于是任何一台空等料的机器每 100 tick 就必然换一次签名、每 5 秒吐一行，
+        //   即使模式/目标/状态/样板/来料一个字都没变。现在签名只由「真实状态」组成，
+        //   只在状态摘要变化时打一条；空转时长仍会显示在日志正文里（开 debug 时可见），
+        //   但不再驱动重复打印。
+        if (GTLModularConfig.isPatternDebugLogsEnabled()) {
+            String stock = describeAutoSwitchState();
+            long idleTicks = activeModeBusySince < 0L ? 0L : now - activeModeBusySince;
+            String signature = active + "|" + target + "|" + logic.getStatus() + "|" + stock;
+            if (!signature.equals(lastAutoSwitchSignature)) {
+                lastAutoSwitchSignature = signature;
+                GTLModular.LOGGER.info("[gtlmodular] 自动切模式检查: 当前={}/{} 状态={} 找到目标={} {} "
+                                + "空转={}tick（满 {}tick 才允许切走） 当前模式样板={} 其中有料={} 未认配方={}",
+                        active, types.size(), logic.getStatus(), target, stock, idleTicks,
+                        AUTO_SWITCH_STOCKLESS_TICKS, diagActivePatterns, diagActiveStock, diagActiveCold);
+            }
         }
         if (target < 0 || target == active) {
             return;

@@ -4608,18 +4608,20 @@ public class LazyPatternAssemblyPartMachine extends MEPatternBufferPartMachineBa
 
             int active = controller.getActiveRecipeType();
             int target = findModeWithWaitingStock(types, active, now);
-            // ★ 0.3.4：把「自动切模式检查」诊断也搬进惰性机（现役机本来就有这一行）。
-            //   只在与上次不同的口径下打一条 —— 这次「不会自动切换」之所以只能靠读代码反推，
-            //   就是因为惰性机这条路径之前**一条日志都没有**（只有真切换时才打）。
-            long idleTicks = activeModeBusySince < 0L ? 0L : now - activeModeBusySince;
-            String signature = active + "|" + target + "|" + logic.getStatus() + "|" + diagActivePatterns
-                    + "|" + diagActiveStock + "|" + diagActiveCold + "|" + (idleTicks / 100);
-            if (!signature.equals(lastAutoSwitchSignature)) {
-                lastAutoSwitchSignature = signature;
-                GTLModular.LOGGER.info(
-                        "[gtlmodular] 惰性猪咪自动切模式检查: 当前={}/{} 状态={} 找到目标={} 当前模式样板={} 其中有料={} 未认配方={} 空转={}tick（满 {}tick 才允许切走）",
-                        active, types.size(), logic.getStatus(), target, diagActivePatterns, diagActiveStock,
-                        diagActiveCold, idleTicks, AUTO_SWITCH_STOCKLESS_TICKS);
+            // ★ 0.3.563 日志降噪：与现役机同口径——这条纯诊断受
+            //   patternAssembly.debugPatternLogs（默认关）管辖，签名不再放 idleTicks/100，
+            //   否则空等料的机器每 100 tick 必然换签名、每 5 秒刷一行（状态其实没变）。
+            if (GTLModularConfig.isPatternDebugLogsEnabled()) {
+                long idleTicks = activeModeBusySince < 0L ? 0L : now - activeModeBusySince;
+                String signature = active + "|" + target + "|" + logic.getStatus() + "|" + diagActivePatterns
+                        + "|" + diagActiveStock + "|" + diagActiveCold;
+                if (!signature.equals(lastAutoSwitchSignature)) {
+                    lastAutoSwitchSignature = signature;
+                    GTLModular.LOGGER.info(
+                            "[gtlmodular] 惰性猪咪自动切模式检查: 当前={}/{} 状态={} 找到目标={} 当前模式样板={} 其中有料={} 未认配方={} 空转={}tick（满 {}tick 才允许切走）",
+                            active, types.size(), logic.getStatus(), target, diagActivePatterns, diagActiveStock,
+                            diagActiveCold, idleTicks, AUTO_SWITCH_STOCKLESS_TICKS);
+                }
             }
             if (target < 0 || target == active) {
                 // ★ -1 = 没有任何「类型已识别 + 槽里有料等着」的候选 ⇒ 原样保留（不回退、不抢占控制器）。

@@ -131,6 +131,28 @@ public class GTLModularAddon implements IGTAddon {
         com.gtlmodular.common.data.fieldforge.FieldExtruderPartsRecipes.addRecipes(provider);
     }
 
+    /**
+     * ★ 0.3.563 去重：GTCEu 的 {@code MaterialRecipeHandler}/{@code PartsRecipeHandler} 会为带
+     * {@code GENERATE_FRAME}/{@code GENERATE_PLATE} 的合金自动生成「框架 / 板 / 双层板」配方，
+     * 而我们 {@code data/gtlmodular/recipes/stellar} 里为同样三味合金又手写了同输入同产物的版本
+     * （只把 EUt/时长调成恒星链口径）。两条配方在 JEI 里看起来就是「两个同样的配方」，
+     * 普通装配机两条都能跑，但**按样板反查配方要求唯一命中的系统**（GTO/Enhancedcore 的
+     * 订单路由、样板编码等）会因为 2 条候选被判歧义而直接拒绝下单。
+     *
+     * <p>这里走 GTCEu 官方 addon 钩子 {@link IGTAddon#removeRecipes}（调用点在
+     * {@code GTRecipes.recipeRemoval()}，严格早于 {@code recipeAddition()}）把自动生成的那 9 条
+     * 挡掉，只留下我们手写、带调参的那一条 —— 物品形态和材料链一个都不动，仅消除同表重复。
+     */
+    @Override
+    public void removeRecipes(java.util.function.Consumer<net.minecraft.resources.ResourceLocation> consumer) {
+        for (String material : new String[] {"babbitt_alloy", "depleted_uranium_alloy", "trinaquadalloy"}) {
+            consumer.accept(GTCEu.id("assemble_" + material + "_frame"));
+            consumer.accept(GTCEu.id("bend_" + material + "_to_plate"));
+            consumer.accept(GTCEu.id("bend_" + material + "_plate_to_double_plate"));
+        }
+        GTLModular.LOGGER.info("[gtlmodular] 恒星链去重：已过滤 9 条 GTCEu 自动配方（框架/板/双层板 × 3 味合金），保留手写配方");
+    }
+
     @Override
     public String addonModId() {
         return GTLModular.MOD_ID;
