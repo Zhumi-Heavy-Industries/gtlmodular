@@ -1011,6 +1011,28 @@ public final class GTLModularConfig {
                             "只影响能否安装，不影响加速幅度。")
                     .define("accelerateHatch.anyMultiblock", true);
 
+    /**
+     * 可配置维护舱与加速舱同时装在结构里时，加速效果是否只取更优的一个（默认开）。
+     *
+     * <p>开：两舱倍率比较，只生效更快的（维护舱 0.2 与加速舱 24% 不再相乘成 0.048）；
+     * 关：恢复旧行为（两舱倍率相乘叠加）。改完即时生效，无需重启。
+     */
+    private static final ForgeConfigSpec.BooleanValue GAIN_HATCH_ARBITER =
+            BUILDER.comment("可配置维护舱与加速舱同装时只取加速效果更优的一个（默认开）",
+                            "Arbitrate configurable-maintenance hatch vs accelerate hatch: take the faster one (default true).",
+                            "开：两舱同装时比较时长倍率，只生效更快的那个，不叠加相乘；",
+                            "关：恢复旧行为——维护舱倍率 × 加速舱倍率 相乘。")
+                    .define("accelerateHatch.arbiter", true);
+
+    /** 双舱仲裁开关（即时读取，可 A/B 回退到叠加旧行为）。 */
+    public static boolean isGainHatchArbiter() {
+        try {
+            return GAIN_HATCH_ARBITER.get();
+        } catch (IllegalStateException notLoadedYet) {
+            return true;
+        }
+    }
+
     // ==================================================================
     // 超频仓 · 越界超频（MAX 之上）
     //   GTCEu 的档位函数对 > 2^31-1 的电压一律返回 14（MAX），

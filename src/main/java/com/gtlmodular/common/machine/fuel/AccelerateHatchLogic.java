@@ -106,12 +106,43 @@ public final class AccelerateHatchLogic {
         if (last != null && last == base) {
             return recipe;
         }
+
+        // ★ 双舱仲裁：可配置维护舱的 modifyRecipe 已在 fullModifyRecipe 阶段把
+        //   duration 乘过 maintFactor；这里若再乘加速舱倍率就是两舱叠加（0.2×0.24）。
+        //   同装时只保留加速效果更强（时长倍率更小）的一个。
+        float maintFactor = GainHatchArbiter.enabled() ? GainHatchArbiter.maintenanceFactor(machine) : 1.0f;
+        if (Float.compare(maintFactor, 1.0f) != 0) {
+            float accFactor = accelerationFactor(hatch, recipe);
+            if (accFactor >= maintFactor) {
+                // 维护舱更优（或相等）：撤销本方法，保留维护舱已乘好的 duration。
+                // 记下当前值用于幂等，避免 setupRecipe 重复调用时又走到这里。
+                rememberResult(machine, recipe, recipe.duration);
+                return recipe;
+            }
+            // 加速舱更优：把维护舱已乘的倍率除掉（还原到未加速时长），再套加速舱倍率，
+            // 保证最终只生效更快的一个，而不是两舱相乘。
+            recipe.duration = Math.max(1, Math.round(recipe.duration / maintFactor));
+        }
+
         GTRecipe result = AccelerateHatchPartMachine.applyTo(
                 recipe, hatch.getPercentage(), hatch.getTier());
         if (result == recipe) {
             rememberResult(machine, recipe, recipe.duration);
         }
         return result;
+    }
+
+    /**
+     * 加速舱对这条配方的<b>时长倍率</b>（= reduction/100），与 {@link AccelerateHatchPartMachine#applyTo}
+     * 的公式严格一致（含「仓低于配方时每级 -20%」惩罚），供仲裁比较用，不改配方。
+     */
+    private static float accelerationFactor(AccelerateHatchPartMachine hatch, GTRecipe recipe) {
+        int reduction = hatch.getPercentage();
+        int t = com.gregtechceu.gtceu.api.recipe.RecipeHelper.getRecipeEUtTier(recipe) - hatch.getTier();
+        if (t > 0) {
+            reduction = Math.min(100, reduction + 20 * t);
+        }
+        return reduction / 100.0f;
     }
 
     /** 机器 →（配方 id / 配方对象 → 上一次换算结果）。机器弱引用，不阻止回收。 */
