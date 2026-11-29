@@ -18,7 +18,7 @@ import java.util.Map;
 
 /**
  * 猪咪样板总成（现役机 {@code MoltenPatternAssemblyPartMachine} / 惰性机
- * {@code LazyPatternAssemblyPartMachine}）的<b>自动命名</b>：本仓自研实现，两台总成共用这一份，
+ * 自家总成的<b>自动命名</b>：本仓自研实现，各总成共用这一份，
  * 不再各自维护一份逐行照抄的副本。
  *
  * <h2>一句话规则</h2>

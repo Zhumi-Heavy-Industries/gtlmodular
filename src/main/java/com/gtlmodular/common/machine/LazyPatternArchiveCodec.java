@@ -26,9 +26,9 @@ import java.util.Set;
  *
  * <p>★ <b>片 C</b>：{@link #apply} 的机器参数已从具体类泛化成接口 {@link PatternArchiveTarget}
  * ⇒ <b>惰性机</b>（动态容量）与<b>现役机</b>（gtlcore 具体类，容量注册期固定）<b>共用这一套引擎</b>。
- * 两个适配器 {@link LazyPatternArchiveTarget} / {@link MoltenPatternArchiveTarget}
+ * 两个适配器 {@link PatternArchiveTarget} 的具体实现
  * 逐方法转调各自已有的实现；本类只认接口，不认识任何一台具体的机器。
- * 这一步<b>只加不删</b>：{@code apply(LazyPatternAssemblyPartMachine, ...)} 的两个旧签名保留为
+ * 这一步<b>只加不删</b>：旧的机器专属签名保留为
  * "包一层适配器"的兼容桥（惰性机那两个内部调用点一个字都不用改）。
  * 接口形状的来历与两个机种的差异见 {@link PatternArchiveTarget} 的类注释。
  *
@@ -57,7 +57,7 @@ import java.util.Set;
  *     "tag"（gtlcore copyToTag 的容器）与 "cut"（gtlcore cutToTag 的容器），其中的
  *     "name" / "patterns"[{pattern, cacheCount, catalystItems, catalystFluids}] 会被翻译成本档案格式。
  *     **写侧永远只写新键名** —— 不往 gtlcore 的键里塞我们的动态容量坐标系（两边槽位坐标系不同，
- *     见 LazyPatternAssemblyPartMachine 类 javadoc 的互通说明）。
+ *     见归档格式的版本兼容说明）。
  * </pre>
  *
  * <h3>版本兼容考虑</h3>
@@ -147,7 +147,7 @@ public final class LazyPatternArchiveCodec {
     private static final String LEGACY_CATALYST_ITEMS = "catalystItems";
     private static final String LEGACY_CATALYST_FLUIDS = "catalystFluids";
 
-    /** 催化剂子标签里那三个键（与 {@code LazyPatternAssemblyPartMachine} 的存档口径**逐字一致**）。 */
+    /** 催化剂子标签里那三个键（与自家总成的存档口径逐字一致）。 */
     private static final String C_ITEMS = "items";
     private static final String C_FLUIDS = "fluids";
     private static final String C_COUNT = "count";
@@ -301,7 +301,7 @@ public final class LazyPatternArchiveCodec {
             stack.getOrCreateTag().put(NBT_STAMP, stamp);
             return stamp.getInt(K_PATTERN_COUNT) > 0;
         } catch (Throwable failure) {
-            GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：写档案进物品失败（物品保持不变）原因={}",
+            GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：写档案进物品失败（物品保持不变）原因={}",
                     failure.toString());
             return false;
         }
@@ -356,7 +356,7 @@ public final class LazyPatternArchiveCodec {
             }
             return stamp;
         } catch (Throwable failure) {
-            GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：档案序列化失败 原因={}", failure.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：档案序列化失败 原因={}", failure.toString());
             return null;
         }
     }
@@ -395,7 +395,7 @@ public final class LazyPatternArchiveCodec {
             }
             return read(root);
         } catch (Throwable failure) {
-            GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：读档案失败（按空档处理）原因={}",
+            GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：读档案失败（按空档处理）原因={}",
                     failure.toString());
             return null;
         }
@@ -507,7 +507,7 @@ public final class LazyPatternArchiveCodec {
         if (!legacy) {
             int version = stamp.getInt(K_VERSION);
             if (version > VERSION) {
-                GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：档案版本 {} 比本程序支持的 {} 新 ⇒ 拒绝导入",
+                GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：档案版本 {} 比本程序支持的 {} 新 ⇒ 拒绝导入",
                         version, VERSION);
                 return null;
             }
@@ -577,7 +577,7 @@ public final class LazyPatternArchiveCodec {
             }
             payload.patternCount = payload.entries.size();
         } catch (Throwable failure) {
-            GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：解析档案失败（已解析的部分保留）原因={}",
+            GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：解析档案失败（已解析的部分保留）原因={}",
                     failure.toString());
         }
         return payload;
@@ -613,7 +613,7 @@ public final class LazyPatternArchiveCodec {
     /**
      * 把一份档案写进<b>目标样板仓</b>（默认 {@link PlaceMode#APPEND} = <b>追加</b>，绝不覆盖已有样板）。
      *
-     * <p>★ <b>片 C</b>：机器参数从 {@code LazyPatternAssemblyPartMachine} 泛化成
+     * <p>★ 机器参数从具体类泛化成
      * {@link PatternArchiveTarget} ⇒ 惰性机与现役机<b>共用这同一套引擎</b>
      * （"先算后写 / 装不下整体拒绝 / 绝不覆盖已有样板"只有一份实现，两个适配器各自转调）。
      *
@@ -649,27 +649,6 @@ public final class LazyPatternArchiveCodec {
     }
 
     /**
-     * ★ <b>片 C 兼容桥</b>（"惰性机文件一个字都不改"的那一半）：
-     * {@link LazyPatternAssemblyPartMachine} 自己的 {@code pasteFromTag} / {@code copyFromTag}
-     * 直接把它自己（{@code this}）传进来 —— 这里包一层 {@link LazyPatternArchiveTarget} 再走同一套引擎。
-     * 适配器是<b>逐方法一对一转发</b> ⇒ 语义与泛化之前<b>完全一致</b>。
-     */
-    public static ApplyResult apply(LazyPatternAssemblyPartMachine machine, Payload payload,
-                             boolean applySettings, boolean applyName) {
-        return apply(targetOf(machine), payload, applySettings, applyName, PlaceMode.APPEND);
-    }
-
-    /**
-     * ★ <b>片 C 兼容桥（带落位模式）</b>：同上 ——
-     * 惰性机的 {@code pasteFromTag} / {@code copyFromTag} 用的是这个五参签名，本方法让它们
-     * <b>一个字都不用改</b>。
-     */
-    public static ApplyResult apply(LazyPatternAssemblyPartMachine machine, Payload payload,
-                             boolean applySettings, boolean applyName, PlaceMode mode) {
-        return apply(targetOf(machine), payload, applySettings, applyName, mode);
-    }
-
-    /**
      * 同上，但显式指定落位模式（{@link PlaceMode}）。
      *
      * @param mode {@code null} 视为 {@link PlaceMode#APPEND}（默认 = 追加，绝不覆盖已有样板）
@@ -699,7 +678,7 @@ public final class LazyPatternArchiveCodec {
             Set<Integer> claimed = new HashSet<>();
             int skipped = 0;
             // 追加模式的起点 = 本机当前**已用最高槽 + 1**（空机 ⇒ 0）。
-            // 这就是既有 API {@link LazyPatternAssemblyPartMachine#highestUsedSlot()}（返回 -1 = 空仓）。
+            // 既有 API：highestUsedSlot()（返回 -1 = 空仓）。
             int cursor = placeMode == PlaceMode.APPEND
                     ? Math.max(0, machine.highestUsedSlot() + 1) : 0;
             for (Entry entry : ordered) {
@@ -774,7 +753,7 @@ public final class LazyPatternArchiveCodec {
                 // 这是纯粹的兜底 —— 宁可少写一条（记失败），也绝不覆盖玩家已有的样板。
                 if (isSlotOccupied(machine, placement.slot, machine.capacity())) {
                     failed++;
-                    GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：第 {} 槽在写入前已非空 ⇒ 跳过该条"
+                    GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：第 {} 槽在写入前已非空 ⇒ 跳过该条"
                                     + "（绝不覆盖）pos={}", placement.slot + 1, machine.pos());
                     continue;
                 }
@@ -784,7 +763,7 @@ public final class LazyPatternArchiveCodec {
                     written++;
                 } catch (Throwable failure) {
                     failed++;
-                    GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：第 {} 槽样板写入失败（该槽保持原样）pos={} 原因={}",
+                    GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：第 {} 槽样板写入失败（该槽保持原样）pos={} 原因={}",
                             placement.slot + 1, machine.pos(), failure.toString());
                 }
             }
@@ -826,7 +805,7 @@ public final class LazyPatternArchiveCodec {
                 try {
                     machine.afterBulkChange();
                 } catch (Throwable failure) {
-                    GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：粘贴后的收尾失败"
+                    GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：粘贴后的收尾失败"
                                     + "（样板已写好，缓存最迟由下一 tick 的签名轮询兜住）pos={} 原因={}",
                             machine.pos(), failure.toString());
                 }
@@ -848,15 +827,10 @@ public final class LazyPatternArchiveCodec {
                     written, metadata, failed, neededFinal, skipped);
         } catch (Throwable failure) {
             // 整段兜底：动存档真数据的路径绝不许外抛
-            GTLModular.LOGGER.warn("[gtlmodular] 惰性猪咪归档：粘贴异常（已中止）pos={} 原因={}",
+            GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：粘贴异常（已中止）pos={} 原因={}",
                     machine == null ? "?" : machine.pos(), failure.toString());
             return ApplyResult.fail("gtlmodular.pattern_assembly.archive.result.error");
         }
-    }
-
-    /** ★ 片 C 兼容桥：把惰性机包成 {@link PatternArchiveTarget}（{@code null} 原样传下去）。 */
-    private static PatternArchiveTarget targetOf(LazyPatternAssemblyPartMachine machine) {
-        return machine == null ? null : new LazyPatternArchiveTarget(machine);
     }
 
     /** 规划结果的一条：档案里的那一条 → 目标机上的那个槽。 */

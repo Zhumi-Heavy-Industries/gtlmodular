@@ -404,7 +404,7 @@ public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
      * <ul>
      *   <li><b>键名 = {@code hostPosition}</b>（LDLib 托管字段机制用<b>字段名</b>做键；与
      *       {@code ItemStackTransfer} 的 {@code patternInventory.Items} 同一规则，
-     *       见 {@code LazyPatternAssemblyPartMachine:298-303}）；</li>
+     *       见既有同类实现）；</li>
      *   <li><b>形态 = {@code CompoundTag {X:int, Y:int, Z:int}}</b>（原版
      *       {@code NbtUtils.writeBlockPos} 布局，也正是上面那份 Anvil 证据的形态）
      *       —— LDLib 对 {@code BlockPos} 走 {@code syncdata/accessor/PositionAccessor}

@@ -5,7 +5,7 @@ package com.gtlmodular.common.machine;
  *
  * <h3>它存在的唯一理由</h3>
  * 查找侧收窄（{@link MoltenPatternAssemblyPartMachine#LOOKUP_SIDE_SLOT_NARROWING}、
- * {@link LazyPatternAssemblyPartMachine#LOOKUP_SIDE_SLOT_NARROWING}）把「参与本轮配方查找/匹配的槽」
+ * 同名既有机制）把「参与本轮配方查找/匹配的槽」
  * 收成<b>一个</b>模式 —— 它的判据是控制器的 {@code getActiveRecipeType()}（<b>单值</b>）。
  *
  * <p>而复合型主机（{@code NanochipAssemblyComplexMachine}）在<b>同一轮</b>里会遍历

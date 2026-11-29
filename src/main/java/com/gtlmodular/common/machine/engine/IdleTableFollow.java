@@ -5,7 +5,6 @@ import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gtlmodular.GTLModular;
-import com.gtlmodular.common.machine.LazyPatternAssemblyPartMachine;
 import com.gtlmodular.common.machine.MoltenPatternAssemblyPartMachine;
 
 /**
@@ -27,10 +26,9 @@ import com.gtlmodular.common.machine.MoltenPatternAssemblyPartMachine;
  *           见 {@code MERecipePatternHelper:62-81}；它对 {@code getMultiRecipeType} 的反射钩子
  *           只接受<b>一个</b> GTRecipeType，表达不了两张表）⇒ 非激活表的样板<b>根本不会展开</b>，
  *           也就没有料可推。</td></tr>
- *   <tr><td>本模组猪咪 / 超级猪咪 / 惰性猪咪</td>
- *       <td><b>要</b>，但它们<b>自己会切</b>（{@code MoltenPatternAssemblyPartMachine#autoSwitchTick}、
- *           {@code LazyPatternAssemblyPartMachine#autoSwitchTick}）⇒ 本类对它们<b>完全让位</b>，
- *           绝不抢。</td></tr>
+ *   <tr><td>本模组猪咪 / 超级猪咪</td>
+ *       <td><b>要</b>，但它们<b>自己会切</b>（{@code MoltenPatternAssemblyPartMachine#autoSwitchTick}）
+ *           ⇒ 本类对它们<b>完全让位</b>，绝不抢。</td></tr>
  * </table>
  *
  * <h2>本类做什么</h2>
@@ -125,8 +123,7 @@ final class IdleTableFollow {
         for (IMultiPart part : controller.getParts()) {
             // 猪咪在场：它有自己的「自动切模式」全套（含手动择时 / 引擎有批次不切 / SUPB 停手），
             // 本类必须让位，否则两边同时对 activeRecipeType 下手。
-            if (part instanceof MoltenPatternAssemblyPartMachine
-                    || part instanceof LazyPatternAssemblyPartMachine) {
+            if (part instanceof MoltenPatternAssemblyPartMachine) {
                 return false;
             }
             if (part instanceof org.gtlcore.gtlcore.api.machine.trait.MEPart.IMEPatternPartMachine) {

@@ -295,28 +295,22 @@ datagen 用 `runData`（`:55-67`，输出到 `src/generated/resources/`）——
 - **不要顺手把默认关的打开**。例：`NAC_OUTPUT_AMOUNT_TO_CEILING`
   （`NanochipParallelFit.java:255`）一开，若出料侧不是 **ME 扩展输出仓**，
   `matchRecipeOutput` 会判"放不下" ⇒ 二分收敛到 0 ⇒ **机器静默不开工**（不刷屏、不崩，就是不干活）。
-  `ALLOW_MODE_SWITCH_WITH_RUNNING_BATCHES`（`LazyPatternAssemblyPartMachine.java:3450`）
+  `ALLOW_MODE_SWITCH_WITH_RUNNING_BATCHES`（`MoltenPatternAssemblyPartMachine.java`）
   改回 `true` 会让换模式**丢掉整张批次表且不退料**。
 - **改完必须 `javap` 核实例 jar 里的常量值** —— javac 会把 `static final` 内联进每个使用点，
   "我改了源码" 到 "它生效了" 之间隔着**重编 + 落位**两道门（B28）。
 - 当前所有默认关的开关**逐条状态与后果**见
   [04_已知问题与待办.md](E:\大鲸鱼工作区\_deliver\接手文档\04_已知问题与待办.md) §11。
 
-### 6.3 ★ 两台样板总成必须同改
+### 6.3 ★ 样板总成现在只有一份实现
 
-`MoltenPatternAssemblyPartMachine`（**猪咪**）与 `LazyPatternAssemblyPartMachine`（**惰性猪咪**）
-是**同一套能力的两个实现**（惰性版多了"惰性建槽 + 一次性批量扩容"）。
-二者共享大量同源逻辑与同款开关（`LOOKUP_SIDE_SLOT_NARROWING`、
-`ALLOW_MODE_SWITCH_WITH_RUNNING_BATCHES`、`KEEP_FOREIGN_SLOT_RECIPE_CACHE_ON_MODE_SWITCH`、
-`FILTER_CACHED_RECIPES_BY_AVAILABLE_TYPE_ON_READ`、`DIRECT_SLOT_RECIPE_SUPPLY_REQUIRES_TYPE_INDEX` …）。
+`MoltenPatternAssemblyPartMachine`（**猪咪**，含超级版）是本模组唯一的样板总成实现。
+原来的旁路试验机「惰性猪咪样板总成」（`gtlmodular:lazy_me_pattern_assembly`）已于
+2026-11-29 从代码、注册、语言文件与文档中**整条移除**，不再维护第二份同源逻辑。
 
-**只改一台 = 两台行为分叉**，而且分叉只在玩家用另一台时才暴露。
-改样板总成侧的任何东西，**先在两个文件里各 `grep` 一次同名符号**。
-
-> ⚠ 已知分叉（2026-11-21，有意为之）：`库存催化剂 / 免塞催化剂`与`槽级电路自愈`目前只接在
-> **现役机（`MoltenPatternAssemblyPartMachine`，含超级版）**上；惰性机有独立的催化剂仓
-> 与内部槽实现，本版**未接入**（行为保持原样）。要接入另排期，见
-> [docs/说明-20261121-样板总成免塞催化剂与电路自愈.md](docs/说明-20261121-样板总成免塞催化剂与电路自愈.md) §4。
+同款开关（`LOOKUP_SIDE_SLOT_NARROWING`、`ALLOW_MODE_SWITCH_WITH_RUNNING_BATCHES`、
+`KEEP_FOREIGN_SLOT_RECIPE_CACHE_ON_MODE_SWITCH`、`FILTER_CACHED_RECIPES_BY_AVAILABLE_TYPE_ON_READ`、
+`DIRECT_SLOT_RECIPE_SUPPLY_REQUIRES_TYPE_INDEX` …）现在只需要改这一处。
 
 ### 6.4（附）同 modId 只允许一个 jar
 

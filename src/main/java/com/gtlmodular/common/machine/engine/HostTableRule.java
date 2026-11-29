@@ -18,7 +18,7 @@ import java.util.List;
  *
  * <h2>根因（两处机器类里的硬编码）</h2>
  * 类型识别采用「两遍扫描」：第一遍跳过主机表、第二遍只看主机表。而两台总成
- * （{@code LazyPatternAssemblyPartMachine} / {@code MoltenPatternAssemblyPartMachine}）
+ * （{@code MoltenPatternAssemblyPartMachine} 等）
  * 都把「主机表」硬编码成<b>纳芯片的 {@code NanochipRecipeTypes.ASSEMBLY_COMPLEX}</b>：
  * <pre>
  * boolean isHostTable = type == NanochipRecipeTypes.ASSEMBLY_COMPLEX;

@@ -232,7 +232,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private static final int AUTO_SWITCH_STOCKLESS_TICKS = 600;
 
     // ==================== ★【① 冷槽重识别】"重置缓存 + 读取缓存"的自愈闭环 ====================
-    // 与惰性机（LazyPatternAssemblyPartMachine）的同名机制逐条对齐；两台的开关各自独立，
+    // 以下机制与既有同类实现逐条对齐，开关各自独立，
     // 因为两台的识别缓存与清缓存实现**不是同一个东西**（见 clearSlotRecipeCache 的注释）。
 
     /**
@@ -490,7 +490,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     // ================= 惰性建槽（A 档第一步：容量可控 + 按需增长；父类与对外行为不变）=================
     // 依据：_census\惰性建槽_移植评估.md（现状=未移植；A 档=分阶段第一步）。
-    // 常量照抄惰性机 LazyPatternAssemblyPartMachine:230/241/244（RESERVE/INITIAL_CAPACITY/MIN_GROW_STEP）。
+    // 容量常量：RESERVE / INITIAL_CAPACITY / MIN_GROW_STEP。
     // 纪律（照抄惰性机的三条，见 Lazy…:889 / :1012-1047 / :845-849）：
     //   · **只增不减** —— 任何入口都不许缩容（缩容会静默丢样板 ✗）；
     //   · 起步容量**不得小于**「已用最高槽 + RESERVE」⇒ 读档必须回填（否则截断丢样板 ✗）；
@@ -647,7 +647,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * 扫出「最高已用槽」，把容量一次性拉到 {@code 最高已用槽 + 1 + RESERVE}，
      * 保证起步容量小于存档内容时**绝不截断**已有样板。
      *
-     * <p>惰性机同款纪律：{@code LazyPatternAssemblyPartMachine:845-849}、{@code :1100-1123}。
+     * <p>同类纪律：按需扩容、一次性批量扩容。
      */
     private void backfillCapacityAfterLoad() {
         if (!LAZY_CAPACITY_ENABLED) {
@@ -1275,9 +1275,10 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * </ol>
      *
      * <p><b>存档</b>：键名 {@code buffer}（与上游同名），读档恢复。推送上限
-     * {@code outputTransferLimit} 也一起存（默认 64，范围 1~1024）。
+     * {@code outputTransferLimit} 也一起存（默认 512，范围 1~1024；0.3.566 起从 64 上调，
+     * 但每次取值以 {@code GTLModularConfig} 的全局值为准）。
      */
-    public static final int DEFAULT_OUTPUT_TRANSFER_LIMIT = 64;
+    public static final int DEFAULT_OUTPUT_TRANSFER_LIMIT = 512;
     public static final int MIN_OUTPUT_TRANSFER_LIMIT = 1;
     public static final int MAX_OUTPUT_TRANSFER_LIMIT = 1024;
 
@@ -1521,7 +1522,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * （从本机当前已用最高槽的下一格开始往后延伸、绝不覆盖）；{@code true} = <b>按原槽对齐</b>
      * （按档案里的槽下标落位，目标槽已被占用则<b>跳过</b>）。
      *
-     * <p>与惰性机同名同语义同默认值（{@code LazyPatternAssemblyPartMachine#archiveAlignSlots}）：
+     * <p>同名同语义同默认值的既有设置：
      * 只带 LDLib 的 {@code @DescSynced}（客户端要显示按钮文字）、<b>不落盘</b>
      * ⇒ 换机器/重开档回到默认"追加"最安全。
      */
@@ -1584,7 +1585,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         this.tier = tier;
         int uiWidth = Math.max(PATTERNS_PER_ROW * 18 + 16, 106);
         // ★ 0.3.25（方案 A）：高度改成**与惰性机同款的公式**（原来是本机独有的固定 172）。
-        //   惰性机（LazyPatternAssemblyPartMachine.createUIWidget）：rows = max(1, min(ROWS_PER_PAGE,
+        //   UI 行数：rows = max(1, min(ROWS_PER_PAGE,
         //   ceil(容量/PATTERNS_PER_ROW)))、高度 = rows*18 + 36。本机容量恒 = 页数 × PER_PAGE（≥ 128）
         //   ⇒ ceil(容量/16) ≥ 8 ⇒ rows 恒被夹到 ROWS_PER_PAGE = 10 ⇒ 两条公式在本机上**等价于**
         //   8*18 + 36 = 180（比原来的 ROWS_PER_PAGE*18+28 = 172 高 8px）。
@@ -2012,8 +2013,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     /**
      * ★ 0.3.310：<b>本总成是否已经"绑定 / 拨动"过模式</b> —— 供<b>另一种总成类</b>做兄弟统计
-     * （包内可见；{@code MoltenPatternAssemblyPartMachine} 与 {@code LazyPatternAssemblyPartMachine}
-     * 在同一控制器下共享同一张模式表，谁都不能把对方算漏）。
+     * （包内可见；同一控制器下的多个总成共享同一张模式表，谁都不能把对方算漏）。
      *
      * <p>判据就是两个既有字段：{@code boundModeType != null}（落盘的绑定，含读档恢复的）或
      * {@code modeCursorTouched == true}（玩家亲手拨过 / 自动轮流绑过）。
@@ -2027,9 +2027,6 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart part) {
         if (part instanceof MoltenPatternAssemblyPartMachine molten) {
             return molten.isModePinnedForAutoRotation();
-        }
-        if (part instanceof LazyPatternAssemblyPartMachine lazy) {
-            return lazy.isModePinnedForAutoRotation();
         }
         return false;
     }
@@ -2125,8 +2122,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 if (part == this) {
                     continue;
                 }
-                if (part instanceof MoltenPatternAssemblyPartMachine
-                        || part instanceof LazyPatternAssemblyPartMachine) {
+                if (part instanceof MoltenPatternAssemblyPartMachine) {
                     peers.add(part);
                 }
             }
@@ -2203,7 +2199,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //        `return`，这条兜底让"AE 样板表过期"始终有人负责置位。
         //   仍然坚持的纪律：**绝不**在"每个槽变化一次"的路径上直接 `refreshPatternsNow()` ——
         //   批量粘贴 640 张会变成 640 次"AE 同步重读全部样板"= O(n²) 卡死
-        //   （惰性机 0.3.5 踩过，见 `LazyPatternAssemblyPartMachine.java:3498–3500` 的同款纪律）。
+        //   （历史上同类问题踩过坑，保留这条保守纪律）。
         //   真正的消费只有一个地方：每 tick 的 `autoSwitchTickInner()`（合并成一次）。
         //   `needPatternSync` 是基类 `MEPatternBufferPartMachineBase` 的 **protected** 字段
         //   ⇒ 子类直接读写，**没有新造第二套机制**。
@@ -3246,7 +3242,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *       ⇒ 与本模组既有的一排默认开开关（{@code LOOKUP_SIDE_SLOT_NARROWING}、NAC 侧那几个）口径一致。</li>
      * </ol>
      * <b>一行回退</b>：把本行置 {@code false} ⇒ 立刻全关（两台总成各一行，见下）。
-     * ⚠️ 两台总成（本类 与 {@link LazyPatternAssemblyPartMachine}）的这个开关<b>口径必须一致</b>
+     * ⚠️ 这个开关的<b>口径必须与同类机制一致</b>
      * （都默认开；与 {@code LOOKUP_SIDE_SLOT_NARROWING} 那条"两台必须同时改"的纪律同源）。
      */
     public static boolean DIRECT_SLOT_RECIPE_SUPPLY = true;
@@ -5769,7 +5765,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     // 催化剂三键与惰性机的 NBT_CATALYST_ITEMS/FLUIDS/COUNT 完全相同（"items"/"fluids"/"count"）。
     // 设置类五键用的是**惰性机的落盘键名**（`gtlmodular$lazy_*`）—— 因为档案里那个
     // `gtlmodular$archive_settings` 子标签的格式定义**已经在惰性机那边发布了**
-    // （LazyPatternAssemblyPartMachine.java:621-625），惰性机的读侧只认这五个键名；
+    // 读侧只认这五个键名；
     // 现役机若改用自己的键名（`gtlmodular$pattern_scale`…），
     // "现役机 → 惰性机"这条迁移路就会**静默丢掉全部设置**。
     // ★ 这是"档案内部的格式键"，不是任何机器的落盘键名（本机自己的 5 个落盘键是
@@ -5785,7 +5781,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private static final String MOLTEN_KEY_FOA_MODE = "gtlmodular$foa_mode";
     private static final String MOLTEN_KEY_FOA_MULTIPLIER = "gtlmodular$foa_multiplier";
     private static final String MOLTEN_KEY_OUTPUT_MODE = "gtlmodular$output_mode";
-    /** 逐槽催化剂的三个子键（与 LazyPatternAssemblyPartMachine 的 NBT_CATALYST_* 逐字一致）。 */
+    /** 逐槽催化剂的三个子键。 */
     private static final String ARCHIVE_KEY_CATALYST_ITEMS = "items";
     private static final String ARCHIVE_KEY_CATALYST_FLUIDS = "fluids";
     private static final String ARCHIVE_KEY_CATALYST_COUNT = "count";
@@ -5921,8 +5917,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *
      * <p><b>为什么用 {@code getPatternInventory().setStackInSlot} 而不是
      * {@code getTerminalPatternInventory().setItemDirect}（gtlcore 自己 pasteFromTag 用的那个）</b>：
-     * 现场取证（{@code LazyPatternAssemblyPartMachine.java:320-327} 对
-     * {@code MEPatternBufferPartMachine$1.setItemDirect} 的判读）—— 后者会显式补
+     * 现场取证（{@code MEPatternBufferPartMachine$1.setItemDirect} 的判读）—— 后者会显式补
      * {@code patternInventory.onContentsChanged(slot)} + {@code onPatternChange(slot)}，
      * 而本类的 {@code onPatternChange} 覆写会 {@code invalidateRewriteCache()}
      * → {@code refreshPatternsNow()}（AE 当场重读全部样板）⇒ <b>逐槽调 = 640 次 AE 刷新</b>、
@@ -6437,7 +6432,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * 该「文档与代码不一致」已登记为既存事实（{@code _census/收窄与多类型_冲突分析.md} §⑦-3）。
      * 现按代码订正为「默认开启」；<b>本行代码一个字未动</b>（仍是 {@code true}），
      * 回退方式依旧是把它置 {@code false} ✓。
-     * ⚠️ 两台总成（本类 与 {@link LazyPatternAssemblyPartMachine}）的这个开关<b>必须同时改</b>，
+     * ⚠️ 这个开关的<b>口径必须与同类机制一致</b>，
      * 否则两机行为不一致（{@code _census/逐槽隔离_查找侧_实施记录.md:790} 的既有纪律）。
      *
      * <p><b>当初为什么建议默认关</b>：方案 §4 步骤 4 与 §7-R5 建议「第一版默认关、先观察一轮」——
@@ -6691,7 +6686,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * {@code getActiveAndUnCachedSlotsLimitContentsMap()} 的来源（{@code _javap_simple_handlerbase.txt:48-105}，
      * 调用在 {@code :63}），后者被**配平/维持（upkeep）扫描**消费（{@code _javap_simple_upkeep_after.txt:299-312}），
      * 而这条链的终点就是 gtlcore {@code GTRecipeLookupMixin} 构造的「按槽索引的原料树」
-     * —— 本仓库既有注释已写明（{@code LazyPatternAssemblyPartMachine.java:1413-1416}）⇒ 这条链就是查找侧本身 ✓。
+     * —— 既有注释已写明 ⇒ 这条链就是查找侧本身 ✓。
      */
     @Override
     protected int[] getActiveAndUnCachedSlots() {
@@ -6746,14 +6741,14 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   `ManagedFieldUtils.createKey` 只在带 @Persisted 时才把 isPersist 置真
         //   ⇒ 托管机制既不写世界存档、也不写掉落物 ⇒ 重启/重进世界后回默认值（功能 #6）。
         //   【键名】用本机自己的 `gtlmodular$` 前缀、**不带 lazy_**（惰性机同名键是
-        //   `gtlmodular$lazy_pattern_scale`…，`LazyPatternAssemblyPartMachine.java:621-625`）。
+        //   `gtlmodular$lazy_pattern_scale`…）。
         //   已 grep 全仓确认这 5 个键名此前无人使用 ⇒ 与本方法既有键（`gtlmodular$slot_recipe_type_sparse`
         //   / `gtlmodular$manual_slot_types`）以及归档键（`gtlmodular$archive_*`）都不撞车。
         //   【forDrop 口径】**掉落也写**（设置类字段）——依据三条：
         //     ① 本方法既有约定：两个既有键组都**没有**任何 forDrop 分支；
         //     ② gtlcore 具体类 `saveCustomPersistedData`（_census/_gto_wildcard/javap_gtlcore/
         //        GTL_Buffer_full.txt:684-757）同样忽略 forDrop；
-        //     ③ 惰性机同款注释（LazyPatternAssemblyPartMachine.java:222-225 + :3726-3728）：
+        //     ③ 既有同款注释：
         //        「这五个都是**设置类**字段（不带任何物品/流体内容，抄不掉东西）⇒ 与 customName 同口径，
         //          **掉落时也写**（机器被拎起来再放下不该丢倍率）」，只有「按槽下标对齐的内容」才不写。
         tag.putInt("gtlmodular$pattern_scale", patternScale);
@@ -6991,7 +6986,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   ① 一律 `contains` 守卫（带类型）—— 老存档没有这些键 ⇒ **保持字段初值（默认）**，绝不改默认值：
         //      patternScale/patternDivScale=1、isOutputMode=true、foaMode=false、foaMultiplier=15（:345-362）；
         //   ② 一律夹到合法区间：倍率/除率 1..100、神锻倍率 1..30（与惰性机读侧同口径，
-        //      LazyPatternAssemblyPartMachine.java:3825-3840）；
+        //      既有取证）；
         //   ③ 整体 try/catch(Throwable) 吞掉：一段设置坏掉绝不许把整台机器读挂；
         //   ④ **只读赋值、不调 setter**：本机三个 setter 末尾都调 `invalidateRewriteCache()`
         //      → `notifyPatternsChanged()` → `refreshPatternsNow()`（reCalculatePatternSlotMap +
@@ -8028,7 +8023,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     //    它们承载的每一个控件都被搬进 ModeScaleConfigurator（见上面那个类的类注释与 createConfigurator
     //    里逐行的绑定说明：乘法/除法倍率 + 重新应用 + 神锻电源开关 + 神锻状态文字 + 神锻倍率 1..30）。
     //  · 删除前已 grep 全工程：这两个类名在 molten 里只有"定义处 + ScaleConfigurator 里那一处嵌入调用"
-    //    （本文件内 ✓）；LazyPatternAssemblyPartMachine 有**同名但各自独立**的嵌套类，不受影响 ✓。
+    //    （本文件内 ✓）；嵌套类各自独立，不受影响 ✓。
     //  · 文案键一个都没删：scale.* / foa.* 仍在用（分组标题、说明行、悬停、神锻开关的
     //    .enabled/.disabled）⇒ 语言文件里既有键的语义保持原样 ✓
 
@@ -9192,7 +9187,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         /** ★ 0.3.37：按队长要求收窄（240 → 172）—— 内容最宽只到 156（两列 74 按钮），右边全是空白。 */
         private static final int PAGE_WIDTH = 172;
         /**
-         * ★ 0.3.25 回滚：<b>改回 134（与惰性机 {@code LazyPatternAssemblyPartMachine} 的归档页同版式）</b>
+         * ★ 0.3.25 回滚：<b>改回 134（既有归档页版式）</b>
          * —— 上一轮（0.3.24）把它压到 118，已被队长实机证明<b>无效</b>。
          *
          * <h4>为什么"压页高"这条路是错的（现读字节码，不是推断）</h4>
@@ -9357,8 +9352,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
             // ---- 第五 / 六 / 七行：只读展示（本机读的是活仓，工具读的是手上那份 NBT）----
             //   ★ 0.3.25：随 PAGE_HEIGHT 回滚到 134，本三行也回到与惰性机归档页逐字相同的
-            //   86 / 100 / 114（惰性机：LazyPatternAssemblyPartMachine 的
-            //   `new LabelWidget(4, 86/100/114, ...)`；0.3.24 曾为 118 的页高把它们改成
+            //   86 / 100 / 114（`new LabelWidget(4, 86/100/114, ...)`；0.3.24 曾为 118 的页高把它们改成
             //   84/96/108，那次改动随本轮回滚一并作废）。
             group.addWidget(new LabelWidget(4, 64, this::machineLineText));
             group.addWidget(new LabelWidget(4, 100, this::toolLineText));

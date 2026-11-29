@@ -2,7 +2,6 @@ package com.gtlmodular.common.data;
 
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.api.module.ModuleKind;
-import com.gtlmodular.common.machine.LazyPatternAssemblyPartMachine;
 import com.gtlmodular.common.machine.MoltenModuleHostMachine;
 import com.gtlmodular.common.machine.MoltenBlastModuleMachine;
 import com.gtlmodular.common.machine.MoltenModuleMachineBase;
@@ -119,19 +118,6 @@ public final class GTLModularMachines {
     public static MachineDefinition SUPER_PATTERN_ASSEMBLY;
 
     /**
-     * ★ 2026-09-26（P0 旁路试验）<b>惰性猪咪样板总成</b>：全新方块 id
-     * {@code gtlmodular:lazy_me_pattern_assembly}，继承 gtlcore <b>抽象基类</b>
-     * {@code MEPatternBufferPartMachineBase}（不是具体类），做「按需建槽」。
-     *
-     * <p><b>现有 {@code *_me_pattern_assembly} 一个字都没改</b>——本机只用于验证惰性实现，
-     * 测试通过后才会考虑替换现役 26 台（见 {@code _自研猪咪兼容清单.md} 第九节队长裁决）。
-     * 实现见 {@link LazyPatternAssemblyPartMachine}。
-     */
-    public static MachineDefinition LAZY_PATTERN_ASSEMBLY;
-    /** 惰性版电压等级：与现有最低一档对齐（MV = 2）。 */
-    public static final int LAZY_PATTERN_ASSEMBLY_TIER = PATTERN_ASSEMBLY_MIN_TIER;
-
-    /**
      * ★ 2026-09-22 晚 <b>退役</b>：本模组自制的「ME通配符样板总成」已删除注册。
      *
      * <p>原因（队长裁决）：真正需要的那条路走不通，而整合包里本来就有现成实现 ——
@@ -181,8 +167,6 @@ public final class GTLModularMachines {
         registerModuleHost();
         registerPatternAssemblies();
         registerSuperPatternAssembly();
-        // ★ 2026-09-26（P0）：惰性猪咪样板总成 —— 新方块 id，旁路试验，不动现有机器
-        registerLazyPatternAssembly();
         // 带合并的 ME 输出总成（从 0.3.139-engine 线补回，避免旧存档里的方块变问号）
         registerBufferedOutputAssembly();
         // ★ 2026-09-22 晚：自制通配符样板总成已退役（见上方注释）——改用第三方 mod
@@ -426,39 +410,6 @@ public final class GTLModularMachines {
             return new com.gregtechceu.gtceu.client.renderer.machine.OverlayTieredMachineRenderer(
                     SUPER_PATTERN_ASSEMBLY_TIER, overlay);
         }
-    }
-
-    /**
-     * ★ 2026-09-26（P0 旁路试验）<b>惰性猪咪样板总成</b>：新方块 id
-     * {@code gtlmodular:lazy_me_pattern_assembly}（MV 档 tier=2），显示名「惰性猪咪样板总成」。
-     *
-     * <p>与现役猪咪完全<b>平级并存</b>：abilities / 渲染方式与现有猪咪一致，
-     * 但仓室换成 {@link LazyPatternAssemblyPartMachine}（继承 gtlcore 抽象基类、按需建槽）。
-     * 现有 {@code *_me_pattern_assembly} 的注册、类与行为<b>一个字都没改</b>。
-     */
-    private static void registerLazyPatternAssembly() {
-        int tier = LAZY_PATTERN_ASSEMBLY_TIER;
-        // 硬上限沿用现有 MV 档的槽数（1 页 = 128）；实际容量是惰性的（已用 + 预留）。
-        int maxSlots = MoltenPatternAssemblyPartMachine.slotsForTier(tier);
-        LAZY_PATTERN_ASSEMBLY = REGISTRATE.machine("lazy_me_pattern_assembly",
-                        holder -> new LazyPatternAssemblyPartMachine(holder, tier, maxSlots))
-                .rotationState(RotationState.ALL)
-                // 与现有猪咪一致：四个 IO 能力
-                .abilities(PartAbility.IMPORT_ITEMS, PartAbility.EXPORT_ITEMS,
-                        PartAbility.IMPORT_FLUIDS, PartAbility.EXPORT_FLUIDS)
-                .tier(tier)
-                // 渲染方式复用现有猪咪（ME 样板总成覆盖层 + 对应电压外壳）
-                .renderer(() -> new com.gregtechceu.gtceu.client.renderer.machine.OverlayTieredMachineRenderer(
-                        tier, new ResourceLocation("gtceu", "block/machine/part/me_pattern_buffer")))
-                .langValue("惰性猪咪样板总成")
-                .tooltips(
-                        Component.translatable("gtlmodular.lazy_pattern_assembly.tooltip.0"),
-                        Component.translatable("gtlmodular.lazy_pattern_assembly.tooltip.1"),
-                        Component.translatable("gtlmodular.lazy_pattern_assembly.tooltip.2"),
-                        Component.translatable("gtlmodular.lazy_pattern_assembly.tooltip.3"))
-                .register();
-        GTLModular.LOGGER.info("[gtlmodular] 已注册惰性猪咪样板总成: id={} tier={} 槽位硬上限={}（常态容量=已用+{}）",
-                "lazy_me_pattern_assembly", tier, maxSlots, LazyPatternAssemblyPartMachine.RESERVE);
     }
 
     /** M5 主控制器：地心涌动能量转换枢纽（整栋大楼成形 + 大范围模块挂载）。 */

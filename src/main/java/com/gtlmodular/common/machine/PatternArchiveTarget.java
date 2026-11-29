@@ -6,13 +6,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * <b>片 C：样板仓「归档」引擎的机器侧接口（惰性猪咪样板总成 与 现役猪咪样板总成 共用同一套引擎）。</b>
+ * <b>样板仓「归档」引擎的机器侧接口（自家总成与 gtlcore 原版共用同一套引擎）。</b>
  *
  * <p>为什么必须有它：归档引擎 {@link LazyPatternArchiveCodec#apply} 的三条硬承诺
  * （<b>先算后写</b> / <b>装不下整体拒绝</b> / <b>绝不覆盖已有样板</b>）是"动玩家存档真数据"的唯一防线，
  * 这套判断只允许有<b>一份</b>实现。而两台机器的坐标系与容量语义不同：
  * <ul>
- *   <li><b>惰性机</b>（{@link LazyPatternAssemblyPartMachine}）：容量<b>动态</b>（32/48/…，只增不减），
+ *   <li><b>现役机</b>：容量由档位固定。
  *       有"预留空位"概念（{@code RESERVE}=2），有"批量一次扩容"入口，收尾走
  *       {@code onPatternInventoryChanged()}；</li>
  *   <li><b>现役机</b>（{@link MoltenPatternAssemblyPartMachine}，继承 gtlcore 具体类
@@ -23,7 +23,7 @@ import net.minecraft.world.item.ItemStack;
  * </ul>
  *
  * <p>⇒ 本接口把"引擎需要问机器 / 需要让机器做"的那几件事抽出来，两台机器各写一个
- * <b>适配器</b>（{@link LazyPatternArchiveTarget} / {@link MoltenPatternArchiveTarget}）转调各自
+ * <b>适配器</b>（{@link MoltenPatternArchiveTarget} / {@link VanillaPatternArchiveTarget}）转调各自
  * <b>已经有</b>的方法；<b>引擎方法体几乎一字不改</b>（只把机器参数从具体类换成这个接口）。
  *
  * <h3>纪律（每个方法都必须守住）</h3>
@@ -63,7 +63,7 @@ public interface PatternArchiveTarget {
     int maxCapacity();
 
     /**
-     * 预留空位（惰性机 = {@code LazyPatternAssemblyPartMachine.RESERVE} = 2；现役机 = <b>0</b>）。
+     * 预留空位（现役机 = <b>0</b>）。
      *
      * <p>现役机没有"预留"概念 ⇒ 返回 0 时 {@code needed = 最高目标槽 + 1}，
      * 语义正好是"要装到这格就得有这么多槽"，正是我们要的。
@@ -90,7 +90,7 @@ public interface PatternArchiveTarget {
      * （⇒ 少写一条，绝不覆盖玩家已有的样板）；吞成 {@code EMPTY} 会反过来把那一槽当成空槽去写。
      *
      * <p><b>绝不许</b>在这里实体化槽位、建催化剂仓、扩容或写档（惰性机对应的懒实体化纪律见
-     * {@code LazyPatternAssemblyPartMachine#getInternalSlot(int)} 的注释）。
+     * 机器自己的槽访问器注释）。
      */
     ItemStack patternAt(int slot);
 

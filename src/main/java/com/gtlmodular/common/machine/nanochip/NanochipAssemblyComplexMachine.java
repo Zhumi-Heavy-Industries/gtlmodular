@@ -1960,7 +1960,7 @@ MultiTypeLookupHost {
      *
      * <p>而样板总成侧的查找侧收窄
      * （{@link com.gtlmodular.common.machine.MoltenPatternAssemblyPartMachine#LOOKUP_SIDE_SLOT_NARROWING}、
-     * {@link com.gtlmodular.common.machine.LazyPatternAssemblyPartMachine#LOOKUP_SIDE_SLOT_NARROWING}）
+     * 同名既有机制）
      * 是按 {@code getActiveRecipeType()}（<b>单值</b>）收的 ⇒ 会把这个集合里「非激活类型」的<b>冷</b>样板槽
      * 摘出查找面 ⇒ 冷槽永远拿不到第一次匹配 ⇒ <b>该类冷样板永久饥饿</b> ✗。
      *
