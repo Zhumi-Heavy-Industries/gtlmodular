@@ -123,16 +123,15 @@ public final class GTLModularConfig {
                     .define("patternAssembly.autoRecipeModeSwitch", true);
 
     private static final ForgeConfigSpec.IntValue PATTERN_OUTPUT_TRANSFER_LIMIT =
-            BUILDER.comment("猪咪样板总成 / 超级总成：产物回 ME 网络时「每种产物每轮最多推多少个」（默认 512，范围 1~1024）",
-                            "默认 512：上游 gtladditions 超级样板总成出厂值是 64（字节码 bipush 64），但实测",
-                            "UV 16384 并行一次做出上千~上万个同种产物时，64/轮 + gtlcore 每 3 tick 一轮只能",
-                            "回网约 426 个/秒，积压要几十秒才清完，玩家体感「加工秒完、输出极慢」。",
-                            "512 = 8 倍吞吐（约 3400 个/秒），开箱即用；想保守可自行调回 64。",
-                            "症状对照：面板/网络里数量「间歇性跳 N 个」= 本项上限；每轮间隔另由",
-                            "gtlcore.yaml 的 MEPatternOutputMin/Max 决定。",
+            BUILDER.comment("猪咪样板总成 / 超级总成：产物回 ME 网络时「每轮最多调用多少次插入」（默认 512，范围 1~1024）",
+                            "★ 语义（0.3.567 修正，照上游 gtladditions 超级样板总成字节码）：这是**每轮插入调用次数**上限，",
+                            "  不是「每键推多少个」。每次调用把某个产物的**全部量**交给 AE，网络收多少插多少，",
+                            "  插不完在同一产物上继续插到清零。所以默认 512 时单种产物一轮就能回网成千上万个。",
+                            "旧版（0.3.566 及以前）误解为「每键每轮 512 个」，导致 16384 并行时输出极慢 —— 已修。",
+                            "每轮间隔由 gtlcore.yaml 的 MEPatternOutputMin/Max 决定（本实例 3 tick）。",
                             "★ 本项是**全局权威值**：每次取值与读档都会用它覆盖方块存档里的旧上限，",
                             "  所以已经放下的老总成也会跟着改（无需拆机重放）；调完在游戏内配置界面保存即生效。",
-                            "提得太高（如 1024）会让单次插入量变大、ME 网络压力上升；建议小步调整并观察。")
+                            "一般无需改动；调低只会限制单轮能处理的产物**种类数**（512 种足够多）。")
                     .defineInRange("patternAssembly.outputTransferLimit", 512, 1, 1024);
 
     private static final ForgeConfigSpec.BooleanValue PATTERN_DEBUG_LOGS =

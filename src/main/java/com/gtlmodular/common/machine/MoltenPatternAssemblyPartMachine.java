@@ -1269,7 +1269,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *   <li>产物池 = {@code Map<AEKey, Int128>}（物品流体混存）；</li>
      *   <li>配方收尾时把产物<b>加进池</b>（不直接碰网络）；</li>
      *   <li>我们自己的 {@code PendingOutputTicker} 每 tick 调
-     *       {@link WideAmounts#flushToNetwork}，<b>逐键每次最多 {@code outputTransferLimit}</b>，
+     *       {@link WideAmounts#flushToNetwork}，<b>每轮最多 {@code outputTransferLimit} 次插入调用</b>
+     *       （0.3.567 修正：是调用次数、不是每键数量；每次插该键全部量、AE 收多少插多少），
      *       推不动的留在池里下一轮继续（绝不丢）；</li>
      *   <li>换样板退款也进这个池（退款与产物走同一条出口，顺序稳定）。</li>
      * </ol>
@@ -1385,7 +1386,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             if (grid == null) {
                 return false;
             }
-            return !WideAmounts.flushToNetwork(pending(), grid, actionSource, getOutputTransferLimit());
+            WideAmounts.flushToNetwork(pending(), grid, actionSource, getOutputTransferLimit());
+            return pending().isEmpty();   // 推完判定看池子，不看 flush 返回值（后者表示「本轮是否推进了插入」）
         } catch (Throwable ignored) {
             return false;
         }

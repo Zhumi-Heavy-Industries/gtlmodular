@@ -185,57 +185,81 @@ public final class WideAmounts {
     // ------------------------------------------------------------------ 刷网
 
     /**
-     * 把宽表里的一部分量推回 ME 网络（<b>逐键每次最多 {@code limitPerKey}</b>）。
+     * 把产物池推回 ME 网络 —— <b>逐条照上游 gtladditions
+     * {@code WideBufferTools.flushToNetwork} 的字节码语义</b>（0.3.567 修正）。
      *
-     * <p>用 gtlcore 的 {@link AEUtils#reFunds} 做真正的插入：它会把自己塞不进去的量<b>留在传入的表里</b>、
-     * 塞进去的键则从表里删掉。因此这里必须<b>先快照"打算推多少"</b>（{@code wanted}），
-     * 推完再按「快照 − 表里剩的」算实际推走量 —— <b>绝不能按"剩下的项"反推</b>：
-     * 推成功被删掉的键根本不出现，那样会把它们的量当成"没推"而重复推一次（产物翻倍）。
+     * <h3>★ 0.3.567：修掉一个把吞吐压到 1/512 的实现错误</h3>
+     * <p>旧版把 {@code limit} 当成「每键每轮最多推多少个」（{@code Math.min(have, limit)}），
+     * 再套 gtlcore 的 {@link AEUtils#reFunds}（内部又硬编码 64 次操作）—— 于是单种产物
+     * 每轮只走 {@code limit} 个；配合 3 tick 一轮，默认 64 时仅约 426 个/秒，即便调到 512
+     * 也才 3400 个/秒，16384 并行一次产出上万个时玩家体感「加工秒完、输出极慢」。
+     *
+     * <p>上游字节码的真实语义是：
+     * <ol>
+     *   <li>{@code limit} = <b>每轮 {@code poweredInsert} 的调用次数上限</b>
+     *       （字节码 {@code operationsBatched < clamp(limit)}，每次调用后 {@code iinc}），
+     *       <b>不是</b>每键推多少；</li>
+     *   <li>每次插入传的是<b>该键的全部量</b>（{@code Int128.longValue()}），AE 收多少插多少；</li>
+     *   <li>一个键插不完会在<b>同一键上反复调用</b>直到清零或触到次数上限，不换下一个键；</li>
+     *   <li>连续 {@code 5} 次插入返回 0 ⇒ 提前收手（网络满/能量不足时避免空转）；</li>
+     *   <li>键清零后从表里删掉。</li>
+     * </ol>
+     * 所以默认 64 就能一轮推走上万个（只要 AE 收得下），不再有「每键 512」的天花板。
      *
      * @return 是否还有剩余没推完（true = 下轮继续）
      */
     public static boolean flushToNetwork(Object2ObjectMap<AEKey, Int128> pending, IGrid grid,
-                                         IActionSource source, int limitPerKey) {
+                                         IActionSource source, int limit) {
         if (pending == null || pending.isEmpty() || grid == null) {
             return false;
         }
-        // ① 快照：每个键这轮"打算推多少"
-        Object2LongOpenHashMap<AEKey> wanted = new Object2LongOpenHashMap<>();
-        Object2LongOpenHashMap<AEKey> batch = new Object2LongOpenHashMap<>();
-        for (AEKey key : new java.util.ArrayList<>(pending.keySet())) {
-            Int128 value = pending.get(key);
+        appeng.api.networking.storage.IStorageService storageService = grid.getStorageService();
+        if (storageService == null) {
+            return true;
+        }
+        appeng.api.storage.MEStorage inventory = storageService.getInventory();
+        appeng.api.networking.energy.IEnergyService energy = grid.getEnergyService();
+        if (inventory == null || energy == null) {
+            return true;
+        }
+        int callLimit = Math.max(1, Math.min(1024, limit));
+        boolean didWork = false;
+        int consecutiveFailures = 0;
+        int calls = 0;
+        it.unimi.dsi.fastutil.objects.ObjectIterator<Object2ObjectMap.Entry<AEKey, Int128>> it =
+                pending.object2ObjectEntrySet().iterator();
+        while (it.hasNext() && calls < callLimit && consecutiveFailures < 5) {
+            Object2ObjectMap.Entry<AEKey, Int128> entry = it.next();
+            AEKey key = entry.getKey();
+            Int128 value = entry.getValue();
             if (key == null || value == null) {
                 continue;
             }
-            long have = value.longValue();
-            if (have <= 0L) {
-                continue;
+            // 同一键反复插入，直到清零 / 触到次数上限 / 连续失败
+            while (value.compareTo(Int128.ZERO()) > 0 && calls < callLimit) {
+                long inserted;
+                try {
+                    inserted = appeng.api.storage.StorageHelper.poweredInsert(
+                            energy, inventory, key, value.longValue(), source);
+                } catch (Throwable t) {
+                    return true;   // 插入异常：原样留着，下一轮再来（不丢货）
+                }
+                calls++;
+                if (inserted <= 0L) {
+                    consecutiveFailures++;
+                    break;
+                }
+                didWork = true;
+                consecutiveFailures = 0;
+                value.add(-inserted);   // Int128.add(long) 原地修改；与上游字节码 add(-inserted) 一致
             }
-            long want = limitPerKey > 0 ? Math.min(have, limitPerKey) : have;
-            wanted.put(key, want);
-            batch.put(key, want);
-        }
-        if (batch.isEmpty()) {
-            pending.clear();
-            return false;
-        }
-        // ② 真推：reFunds 会把塞不进去的留在 batch、塞进去的从 batch 删掉
-        try {
-            AEUtils.reFunds(batch, grid, source);
-        } catch (Throwable ignored) {
-            return true;   // 推不动就原样留着，下一轮再来
-        }
-        // ③ 按快照结算：实际推走 = 打算推的 − batch 里剩的
-        for (Object2LongMap.Entry<AEKey> entry : wanted.object2LongEntrySet()) {
-            AEKey key = entry.getKey();
-            long want = entry.getLongValue();
-            long left = Math.max(0L, batch.getLong(key));   // 推成功 ⇒ 键被删 ⇒ 0
-            long moved = want - left;
-            if (moved > 0L) {
-                subtract(pending, key, moved);
+            if (value.compareTo(Int128.ZERO()) <= 0) {
+                it.remove();
             }
         }
-        return !pending.isEmpty();
+        // 与上游一致：返回「本轮是否真的推进了插入」，供 ticker 决定 URGENT / SLOWER。
+        // 不能用 !pending.isEmpty() —— 网络满时插不动会永远 URGENT 空转刷tick。
+        return didWork;
     }
 
     // ------------------------------------------------------------------ 退款
