@@ -1341,10 +1341,23 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return java.util.List.of();
     }
 
+    /**
+     * ★ 0.3.565：配置 {@code patternAssembly.outputTransferLimit} 是**全局权威值**，
+     * 每次取值都以它为准（默认 64 = 上游超级样板总成出厂值，口径不变）。
+     *
+     * <p>为什么要覆盖机器字段：上限在 0.3.492 起就随方块落盘，旧总成存档里写死的 64
+     * 会让「只调配置」失效 —— 玩家改了配置却发现老机器还是每轮 64 个。
+     * 现役/超级总成共用本类，惰性机没有产物池、不受影响。
+     *
+     * <p>本方法同时兜住配置读不到的情况（回落 64），因此即使配置类没加载也不会越界。
+     */
     public int getOutputTransferLimit() {
-        return Math.max(MIN_OUTPUT_TRANSFER_LIMIT, Math.min(MAX_OUTPUT_TRANSFER_LIMIT, outputTransferLimit));
+        int configured = GTLModularConfig.getPatternOutputTransferLimit();
+        this.outputTransferLimit = Math.max(MIN_OUTPUT_TRANSFER_LIMIT, Math.min(MAX_OUTPUT_TRANSFER_LIMIT, configured));
+        return this.outputTransferLimit;
     }
 
+    /** 兼容旧调用方（没有 UI 在用）：写入机器字段并叫醒 ticker；下次取值仍以配置为准。 */
     public void setOutputTransferLimit(int value) {
         this.outputTransferLimit = Math.max(MIN_OUTPUT_TRANSFER_LIMIT, Math.min(MAX_OUTPUT_TRANSFER_LIMIT, value));
         pokeOutputTicker();
@@ -6821,6 +6834,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 pending().putAll(WideAmounts.read(tag.getList(TAG_PENDING_OUTPUTS, Tag.TAG_COMPOUND)));
             }
             if (tag.contains(TAG_OUTPUT_TRANSFER_LIMIT)) {
+                // ★ 0.3.565：这里仍读旧值兼容旧档，但 getOutputTransferLimit() 每次都以全局配置为准并覆盖本字段，
+                //   所以老机器存档里写死的 64 不会挡住玩家后来改的配置（无需拆机重放）。
                 this.outputTransferLimit = Math.max(MIN_OUTPUT_TRANSFER_LIMIT,
                         Math.min(MAX_OUTPUT_TRANSFER_LIMIT, tag.getInt(TAG_OUTPUT_TRANSFER_LIMIT)));
             }

@@ -122,6 +122,16 @@ public final class GTLModularConfig {
                             "关：只保留「AE 推样板时按槽位锁模式」的行为（不做主动轮询）。")
                     .define("patternAssembly.autoRecipeModeSwitch", true);
 
+    private static final ForgeConfigSpec.IntValue PATTERN_OUTPUT_TRANSFER_LIMIT =
+            BUILDER.comment("猪咪样板总成 / 超级总成：产物回 ME 网络时「每种产物每轮最多推多少个」（默认 64，范围 1~1024）",
+                            "默认 64 = 上游 gtladditions 超级样板总成的出厂值（字节码 bipush 64，钳制 1~1024），口径完全一致。",
+                            "症状：机器一次做出几千~上万个同种产物时，面板/网络里看到数量「间歇性跳 64 个」、",
+                            "要几十秒才回完 —— 这个上限就是闸门；每轮间隔另由 gtlcore.yaml 的 MEPatternOutputMin/Max 决定。",
+                            "★ 本项是**全局权威值**：每次取值与读档都会用它覆盖方块存档里的旧上限，",
+                            "  所以已经放下的老总成也会跟着改（无需拆机重放）；调完在游戏内配置界面保存即生效。",
+                            "提得太高（如 1024）会让单次插入量变大、ME 网络压力上升；建议小步上调并观察。")
+                    .defineInRange("patternAssembly.outputTransferLimit", 64, 1, 1024);
+
     private static final ForgeConfigSpec.BooleanValue PATTERN_DEBUG_LOGS =
             BUILDER.comment("猪咪样板总成的「调试日志」开关（默认关）",
                             "开：每次 AE 推送样板都打印明细（推了什么、各多少 mB/个）、",
@@ -1474,6 +1484,18 @@ public final class GTLModularConfig {
     public static void setHideOrphanItemsEnabled(boolean value) {
         if (NANOCHIP_HIDE_ORPHAN_ITEMS.get() != value) {
             NANOCHIP_HIDE_ORPHAN_ITEMS.set(value);
+        }
+    }
+
+    /**
+     * 猪咪样板总成产物回网「每键每轮上限」的全局权威值（默认 64 = 上游超级样板总成出厂值）。
+     * 读不到配置一律回落到 64，且钳到 1~1024。
+     */
+    public static int getPatternOutputTransferLimit() {
+        try {
+            return Math.max(1, Math.min(1024, PATTERN_OUTPUT_TRANSFER_LIMIT.get()));
+        } catch (Throwable ignored) {
+            return 64;
         }
     }
 
