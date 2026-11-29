@@ -122,6 +122,16 @@ public final class GTLModularConfig {
                             "关：只保留「AE 推样板时按槽位锁模式」的行为（不做主动轮询）。")
                     .define("patternAssembly.autoRecipeModeSwitch", true);
 
+    private static final ForgeConfigSpec.BooleanValue ENGINE_HOST_SKIP_MODE_SWITCH =
+            BUILDER.comment("★ 0.3.568：引擎主机不再切换配方模式（默认开）",
+                            "开：主机逻辑实现 IThreadBatchLogic（我们自己的线程引擎，含 NAC / 模块主机）时，",
+                            "  猪咪样板总成不再主动切模式、也不在推样板时锁模式 —— 引擎本来就轮转扫描全部配方表，",
+                            "  几条线程各跑各的表，切模式反而会 resetRecipeLogic() 清掉在跑的批次且不退料。",
+                            "  玩家的模式选择不受影响（手动切换照常落）。",
+                            "关：逐字回到旧行为（所有主机都照旧切模式），用于回退。",
+                            "无引擎主机（恒星熔炉 / 原版 GTCEu 机器）不受本开关影响，照旧靠切模式轮表。")
+                    .define("patternAssembly.engineHostSkipModeSwitch", true);
+
     private static final ForgeConfigSpec.IntValue PATTERN_OUTPUT_TRANSFER_LIMIT =
             BUILDER.comment("猪咪样板总成 / 超级总成：产物回 ME 网络时「每轮最多调用多少次插入」（默认 512，范围 1~1024）",
                             "★ 语义（0.3.567 修正，照上游 gtladditions 超级样板总成字节码）：这是**每轮插入调用次数**上限，",
@@ -1534,6 +1544,15 @@ public final class GTLModularConfig {
         }
     }
 
+    /** ★ 0.3.568：引擎主机是否停掉配方模式切换（读不到配置一律按「开」处理）。 */
+    public static boolean isEngineHostSkipModeSwitchEnabled() {
+        try {
+            return ENGINE_HOST_SKIP_MODE_SWITCH.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
     /** 猪咪样板总成：库存催化剂（不消耗输入自动供给）是否开启；读不到配置一律按「开」处理。 */
     public static boolean isPatternAssemblyCatalystAutoSupplyEnabled() {
         try {
@@ -1685,6 +1704,12 @@ public final class GTLModularConfig {
     public static void setAutoRecipeModeSwitchEnabled(boolean value) {
         if (AUTO_RECIPE_MODE_SWITCH.get() != value) {
             AUTO_RECIPE_MODE_SWITCH.set(value);
+        }
+    }
+
+    public static void setEngineHostSkipModeSwitchEnabled(boolean value) {
+        if (ENGINE_HOST_SKIP_MODE_SWITCH.get() != value) {
+            ENGINE_HOST_SKIP_MODE_SWITCH.set(value);
         }
     }
 

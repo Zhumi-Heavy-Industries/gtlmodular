@@ -12,6 +12,9 @@ import net.minecraft.world.level.Level;
  * <b>P2 编排层：把「归档」这套动作暴露给物品与界面</b>
  * （{@code com.gtlmodular.common.item} 与界面页跨包调用它）。
  *
+ * <p><b>命名沿革</b>：类名里的 {@code Lazy} 来自最初的落点（原惰性总成），0.3.566 移除该机后
+ * 已成历史命名；现在服务的是自家猪咪总成与 gtlcore 原版总成。改名涉及大量调用点，暂不改名。
+ *
  * <p>为什么要有这一层：
  * <ul>
  *   <li>归档入口是<b>包内可见</b>（{@code common.machine}）
@@ -110,7 +113,7 @@ public final class LazyPatternArchiveApi {
      * 这个机器对象是不是"样板总成家族"（★ 按 gtlcore 的<b>抽象基类</b>判定，不按具体类）。
      *
      * <p>★ 片 C：<b>判定口径一个字不改</b>（现役机是具体类 {@code MEPatternBufferPartMachine} 的子类，
-     * 本来就在这个基类之内）；片 C 改的是<b>行为落点</b> —— 从"只认惰性机"（旧的 {@code toLazy()}）
+     * 本来就在这个基类之内）；片 C 改的是<b>行为落点</b> —— 从"只认原惰性总成"（旧的 {@code toLazy()}）
      * 变成"两种机器都认"（{@link #toTarget(Object)} 按机种分发到各自的适配器）。
      */
     public static boolean supports(Object machine) {
@@ -118,7 +121,12 @@ public final class LazyPatternArchiveApi {
                 .MEPatternBufferPartMachineBase;
     }
 
-    /** ★ 片 C：这个机器对象是不是"我们的现役猪咪样板总成"（gtlcore 具体类那一族，10 档 + 超级版）。 */
+    /**
+     * 这个机器对象是不是"我们的猪咪样板总成"（gtlcore 具体类那一族，10 档 + 超级版）。
+     *
+     * <p>本模组内目前没有调用者，保留作对外判据（旧版有 {@code isLazy()} 与之配对，
+     * 随 0.3.566 移除惰性总成一并删掉）。
+     */
     public static boolean isMolten(Object machine) {
         return machine instanceof MoltenPatternAssemblyPartMachine;
     }

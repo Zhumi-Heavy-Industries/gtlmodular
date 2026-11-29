@@ -12,7 +12,7 @@ import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPart
  *
  * <p>这里按注册表判断哪些机器需要补进去：各档（MV~UIV）与超级猪咪。
  * <b>本模组总成不在名单内</b>——它的镜像来源那条链路 Enhancedcore 把具体类
- * {@code MEPatternBufferPartMachine} 写死进了集合/泛型，惰性机继承的是 Base，塞不进去。
+ * {@code MEPatternBufferPartMachine} 写死进了集合/泛型，原惰性总成继承的是 Base，塞不进去。
  *
  * <p>只依赖注册表对象本身（identity 比较），不再多一份 id 字符串，注册 id 改了这里自动跟上。
  */

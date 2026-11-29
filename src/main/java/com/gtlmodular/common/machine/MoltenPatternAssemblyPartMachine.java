@@ -150,21 +150,21 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     public static final int CAPACITY_PER_PAGE = PATTERNS_PER_ROW * CAPACITY_ROWS_PER_PAGE;
 
     /**
-     * ★ 0.3.25（方案 A 的<b>唯一旋钮</b>）：在「与惰性机同款的高度公式」之上<b>再额外加多少像素</b>。
+     * ★ 0.3.25（方案 A 的<b>唯一旋钮</b>）：在「与原惰性总成同款的高度公式」之上<b>再额外加多少像素</b>。
      *
-     * <p>0 = 与惰性机同高（{@code 8*18+36 = 180}，队长那台惰性机就是这一档，实测该机归档页正常）。
+     * <p>0 = 与原惰性总成同高（{@code 8*18+36 = 180}，队长那台原惰性总成就是这一档，实测该机归档页正常）。
      * 若实测「锚点还高、页还是顶出去」⇒ <b>只改这一个数</b>：8 / 16 / <b>26</b>（26 = 正好抵掉片 C 多加的那一个
      * tab 的高度，见 {@link #PANEL_DOWN_SHIFT} 的推导）。界面会跟着变高。
      *
      * <p><b>上限</b>：逻辑屏 640×360（GUI scale 3，队长机实测口径）内，"主界面 + 展开子页"都得放得下；
-     * 主界面每加高 1px，屏幕上沿余量就少 1px（整机在屏幕上是居中的）。惰性机的 180 已被实测接受，
+     * 主界面每加高 1px，屏幕上沿余量就少 1px（整机在屏幕上是居中的）。原惰性总成的 180 已被实测接受，
      * 因此建议按 8px 步进试，不行就退回上一档（改回 0 即恢复本轮之前的样子）。
      */
     // ★ 0.3.34：-8 → **44**（uiHeight 172 → 224，加高 52px）。
     //   方向依据（本条曾被我搞反过一次，务必看这段）：
     //     · 本文件 450-457 行留着 0.3.25 的实机对照 —— 面板锚点贴在**机器界面左下角**
     //       ⇒ "界面越矮 ⇒ 锚点越高" ⇒ **把界面做高才是把锚点压低的杠杆**；
-    //       （惰性机 UI=180 的归档页正常、本机 UI=172 越界，就是这条的实证）
+    //       （原惰性总成 UI=180 的归档页正常、本机 UI=172 越界，就是这条的实证）
     //     · 0.3.33 实机实测（13 页签）：面板Y 分别为 −27 / −12 / −1，页眉（面板顶之上那 24px）随之出屏或可见
     //       ⇒ 要给页眉腾出 ~27px。加高 52px 即使按"居中⇒效果减半"的最保守口径也够（+26px）✓
     //   代价：主界面变高（屏幕上仍是居中，224 < 360 ✓），**槽位数量、页数、页签数都不变** ✓
@@ -220,7 +220,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private static final int AUTO_SWITCH_BLOCK_TICKS = 200;
 
     /**
-     * ★ 0.3.4（同惰性机 0.3.4 的修法）：当前模式的样板都在、槽里却<b>没料</b>时，要<b>持续</b>这么久
+     * ★ 0.3.4（同原惰性总成 0.3.4 的修法）：当前模式的样板都在、槽里却<b>没料</b>时，要<b>持续</b>这么久
      * 才允许自动切到别的模式（tick）＝ 30 秒。
      *
      * <p>为什么必须有它（队长 2026-09-26 晚实测：「他现在不会自动切换机器模式了」）：
@@ -299,7 +299,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private int activeRecipeTypeIndex = 0;
 
     /**
-     * ★ 0.3.2 修复（<b>同惰性机 0.3.2 的修法</b>；队长实测 bug：「调 2 号模式去指定，结果还是指定成第 1 个机器模式」）：
+     * ★ 0.3.2 修复（<b>同原惰性总成 0.3.2 的修法</b>；队长实测 bug：「调 2 号模式去指定，结果还是指定成第 1 个机器模式」）：
      * <b>模式页游标</b> —— 玩家在模式页上「◀ / ▶ 选中的那一个模式」，与机器的实际模式<b>解耦</b>。
      *
      * <p><b>为什么必须有它</b>：{@link #activeRecipeTypeIndex} 在 {@link #autoSwitchTick()} 里是
@@ -355,7 +355,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     //   · modeNames / lockedName / lastAutomaticName 由本类 saveCustomPersistedData 序列化（键名沿用旧版，
     //     老存档不需要迁移）；observedName / appliedModeKey / lastController 是纯内存态。
     //   · 规则、判据、取名、通用厂防护全部在 com.gtlmodular.common.machine.pattern.naming.BufferAutoNaming，
-    //     惰性机用同一份实现（不再各抄一份）。
+    //     原惰性总成用同一份实现（不再各抄一份）。
     private final BufferAutoNaming.State naming = new BufferAutoNaming.State();
 
     /** 落盘键：上一次自动写下的显示名（见 {@link BufferAutoNaming.State#lastAutomaticName}）。 */
@@ -440,7 +440,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private String lastAutoSwitchSignature;
 
     /**
-     * ★ 0.3.4（同惰性机 0.3.4）：当前模式「最后一次还有活」的时刻（{@code level.getGameTime()}）；
+     * ★ 0.3.4（同原惰性总成 0.3.4）：当前模式「最后一次还有活」的时刻（{@code level.getGameTime()}）；
      * {@code -1} = 现在有活 / 刚清过。见 {@link #findModeWithWaitingStock(List, int, long)} 第一遍的空转宽限期。
      *
      * <p>不落盘、不同步（纯运行期状态）：重启后从 -1 起算，最坏情况只是多等 30 秒，绝不会因此切错。
@@ -491,7 +491,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     // ================= 惰性建槽（A 档第一步：容量可控 + 按需增长；父类与对外行为不变）=================
     // 依据：_census\惰性建槽_移植评估.md（现状=未移植；A 档=分阶段第一步）。
     // 容量常量：RESERVE / INITIAL_CAPACITY / MIN_GROW_STEP。
-    // 纪律（照抄惰性机的三条，见 Lazy…:889 / :1012-1047 / :845-849）：
+    // 纪律（照抄原惰性总成的三条，见 Lazy…:889 / :1012-1047 / :845-849）：
     //   · **只增不减** —— 任何入口都不许缩容（缩容会静默丢样板 ✗）；
     //   · 起步容量**不得小于**「已用最高槽 + RESERVE」⇒ 读档必须回填（否则截断丢样板 ✗）；
     //   · 上界恒为本机既有的 maxPatternCount（gtlcore 具体类的 protected final，按等级 128~640）。
@@ -500,11 +500,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     //    换父类会立刻失去刚打通的 IV 样板仓/超级冶炼炉兼容）⇒ 基类构造期仍会建满
     //    internalInventory[maxPatternCount] ⇒ 本档省的是样板仓那张 ItemStack 表，
     //    省不到"槽对象数组"（那一层要换父类，见评估报告 §四-1）。
-    /** 起步容量（= 惰性机 INITIAL_CAPACITY）；低等级主机（MV=128 槽）会被 maxPatternCount 夹住。 */
+    /** 起步容量（= 原惰性总成 INITIAL_CAPACITY）；低等级主机（MV=128 槽）会被 maxPatternCount 夹住。 */
     private static final int LAZY_INITIAL_CAPACITY = 32;
-    /** 单张写入触发的扩容步长（= 惰性机 MIN_GROW_STEP）。 */
+    /** 单张写入触发的扩容步长（= 原惰性总成 MIN_GROW_STEP）。 */
     private static final int LAZY_MIN_GROW_STEP = 16;
-    /** 预留空位（= 惰性机 RESERVE）。 */
+    /** 预留空位（= 原惰性总成 RESERVE）。 */
     private static final int LAZY_RESERVE = 2;
     /**
      * ★ 总闸：{@code true} = 启用惰性容量（构造期收到起步容量、写前按需增长）；
@@ -545,7 +545,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return true;
     }
 
-    /** 批量写入前的扩容：一次到位，避免逐槽 +{@value #LAZY_MIN_GROW_STEP} 的抖动（惰性机同款）。 */
+    /** 批量写入前的扩容：一次到位，避免逐槽 +{@value #LAZY_MIN_GROW_STEP} 的抖动（原惰性总成同款）。 */
     private boolean growCapacityForBatchInsert(int count) {
         return count > 0 && growCapacityFor(count + LAZY_RESERVE);
     }
@@ -1349,7 +1349,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *
      * <p>为什么要覆盖机器字段：上限在 0.3.492 起就随方块落盘，旧总成存档里写死的 64
      * 会让「只调配置」失效 —— 玩家改了配置却发现老机器还是每轮 64 个。
-     * 现役/超级总成共用本类，惰性机没有产物池、不受影响。
+     * 现役/超级总成共用本类，原惰性总成没有产物池、不受影响。
      *
      * <p>本方法同时兜住配置读不到的情况（回落 64），因此即使配置类没加载也不会越界。
      */
@@ -1477,7 +1477,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *       但那份也是内存态、读档同样没了 ⇒ 读档后<b>永久 IDLE，而且 debugLogs=false 时一句提示都没有</b>。</li>
      * </ol>
      *
-     * <h3>做法（与惰性机的同款补丁保持一套口径）</h3>
+     * <h3>做法（与原惰性总成的同款补丁保持一套口径）</h3>
      * <p>读档后每个服务端 tick 处理最多 {@value #CIRCUIT_BACKFILL_PER_TICK} 个槽，
      * 只对<b>非空样板槽且电路缓存为空</b>的槽，用 gtlcore 自己的解码器
      * {@code processPatternWithCircuit(..., kind, level, IDENTITY_KEEP_ALL_OUTPUTS)} 把「样板自带电路」
@@ -1586,7 +1586,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         super(holder, slots, IO.BOTH);
         this.tier = tier;
         int uiWidth = Math.max(PATTERNS_PER_ROW * 18 + 16, 106);
-        // ★ 0.3.25（方案 A）：高度改成**与惰性机同款的公式**（原来是本机独有的固定 172）。
+        // ★ 0.3.25（方案 A）：高度改成**与原惰性总成同款的公式**（原来是本机独有的固定 172）。
         //   UI 行数：rows = max(1, min(ROWS_PER_PAGE,
         //   ceil(容量/PATTERNS_PER_ROW)))、高度 = rows*18 + 36。本机容量恒 = 页数 × PER_PAGE（≥ 128）
         //   ⇒ ceil(容量/16) ≥ 8 ⇒ rows 恒被夹到 ROWS_PER_PAGE = 10 ⇒ 两条公式在本机上**等价于**
@@ -1597,9 +1597,9 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   也就是说"界面越矮 ⇒ 锚点越高"；
         //   而 GTCEu 的 ConfiguratorPanel$Tab.expand() **只夹 X 左越界与 Y 下越界、没有上越界分支**
         //   （gtl-dev/api-dump/configurator_tab.javap.txt:26-181）⇒ 自有代码里唯一能"把锚点压低"的杠杆
-        //   就是把界面做高。队长实测对照：惰性机（180）归档页正常、本机（172）越界；原版 gtlcore 机器
+        //   就是把界面做高。队长实测对照：原惰性总成（180）归档页正常、本机（172）越界；原版 gtlcore 机器
         //   同样越界且我们改不动它 ⇒ 全模组级的根治只能走 mixin（方案 B，设计见报告）。
-        //   UI_HEIGHT_EXTRA 是"加高多少"的旋钮：0 = 与惰性机同高；不够就 8/16/26。
+        //   UI_HEIGHT_EXTRA 是"加高多少"的旋钮：0 = 与原惰性总成同高；不够就 8/16/26。
         // ★ 0.3.82 修复（崩溃取证 ✓）：`Slot 128 not in valid range - [0,128)` ✗
         //   gtceu 的 AEPatternViewSlotWidget 会**按格数逐个画** ⇒ 若 UI 排的格子数 > 样板仓容量 ✗
         //   （MV 容量 128，而每页 10 行 = 160 格 ✗）⇒ 画到第 128 号槽就崩 ✓
@@ -1887,6 +1887,31 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /** 控制器此刻是否**不能**安全换模式：正在跑配方，或线程引擎里还有未收尾的批次。 */
     private static boolean controllerCannotSwitchNow(RecipeLogic logic) {
         return logic != null && (logic.isWorking() || hasRunningEngineBatches(logic));
+    }
+
+    /**
+     * ★ 0.3.568：主机是否已由「我们的线程引擎」接管跨表调度。
+     *
+     * <p>判据用 {@link com.gtlmodular.common.machine.engine.IThreadBatchLogic} 这个接口而不是
+     * {@code instanceof ThreadedRecipeLogic} 具体类 —— 后者会漏掉 NAC 外壳
+     * （{@code NACThreadedRecipeLogic}）与地心模块线程逻辑（{@code MoltenModuleRecipeLogic}），
+     * 而这三处恰好都是我们自己的引擎。
+     *
+     * <p><b>模块主机的例外</b>：{@code MoltenModuleMachineBase} 没装线程仓时会回退到 gtlcore
+     * 普通逻辑（{@code engineActive()==false}），此时跨表仍得靠切模式 ⇒ 不算"已接管"。
+     */
+    private static boolean isEngineManagedHost(IRecipeLogicMachine controller) {
+        if (controller == null || !GTLModularConfig.isEngineHostSkipModeSwitchEnabled()) {
+            return false;
+        }
+        if (!(controller.getRecipeLogic() instanceof com.gtlmodular.common.machine.engine.IThreadBatchLogic)) {
+            return false;
+        }
+        if (controller instanceof com.gtlmodular.common.machine.MoltenModuleMachineBase module
+                && !module.engineActive()) {
+            return false;
+        }
+        return true;
     }
 
     /** 模式页游标（要「指定」下去的那个模式）。客户端标签读它。 */
@@ -2219,7 +2244,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * 片 D 的「样板表过期」置位入口：<b>只置标记，不做任何重活</b>。
      *
-     * <p>纪律（与惰性机 0.3.5 完全一致）：
+     * <p>纪律（与原惰性总成 0.3.5 完全一致）：
      * <ul>
      *   <li><b>不</b>直接调 {@link #refreshPatternsNow()} —— 那是"AE 同步重读全部样板"，
      *       在逐槽路径上调用会退化成 O(n²)（批量粘贴 640 张 = 卡死几秒）；</li>
@@ -2731,7 +2756,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * ★ 0.3.2 后半：清掉<b>该槽</b>「主机已经配上过的 GT 配方缓存」。
      *
-     * <p><b>为什么不是照搬惰性机的实现</b>（惰性机调的是它自己的
+     * <p><b>为什么不是照搬原惰性总成的实现</b>（原惰性总成调的是它自己的
      * {@code ((LazyMEPatternTrait) getMETrait()).getSlot2RecipesCache().clear()}）：
      * 现役机 {@code getMETrait()} 返回的是 gtlcore 具体类的 {@code MEPatternBufferPartMachine$MEPatternTrait}
      * （<b>另一个类</b>），强转会 {@code ClassCastException}。
@@ -2817,7 +2842,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     }
 
     private void syncCustomNameToMode(int modeIndexHint) {
-        // ★ 2026-11-03：命名整体改由本仓自研的 {@link BufferAutoNaming} 执行（两台总成同一份实现）。
+        // ★ 2026-11-03：命名整体改由本仓自研的 {@link BufferAutoNaming} 执行（各总成同一份实现）。
         //   本方法保留原来的调用点与签名（多处入口都调它），只负责把"本总成的命名上下文"递过去。
         try {
             BufferAutoNaming.tick(this, naming, namingContext(modeIndexHint));
@@ -3243,7 +3268,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *   <li>不做的话，「总成<b>本来就要解析</b>出配方、却把它丢掉、让机器再翻一遍配方表」这件事永远没解
      *       ⇒ 与本模组既有的一排默认开开关（{@code LOOKUP_SIDE_SLOT_NARROWING}、NAC 侧那几个）口径一致。</li>
      * </ol>
-     * <b>一行回退</b>：把本行置 {@code false} ⇒ 立刻全关（两台总成各一行，见下）。
+     * <b>一行回退</b>：把本行置 {@code false} ⇒ 立刻全关（各总成各一行，见下）。
      * ⚠️ 这个开关的<b>口径必须与同类机制一致</b>
      * （都默认开；与 {@code LOOKUP_SIDE_SLOT_NARROWING} 那条"两台必须同时改"的纪律同源）。
      */
@@ -3396,7 +3421,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * 本类 {@code getMETrait()} 的静态类型就是 {@code IMEPatternTrait}
      * （{@code _census/_javap_simple_gtlcore_bufferbase.txt:686}
      * 「{@code public IMEPatternTrait getMETrait();}」）⇒ <b>无需任何强转</b>
-     * （惰性机那条 {@code (LazyMEPatternTrait)} 强转在本机上是 {@code ClassCastException}，
+     * （原惰性总成那条 {@code (LazyMEPatternTrait)} 强转在本机上是 {@code ClassCastException}，
      * 见 {@link #clearSlotRecipeCache(int)} 的注释 ⇒ 这里绝不再犯）。
      *
      * <p><b>判据</b>：该槽缓存里**只能有一种** {@code recipeType} 才返回那一条；
@@ -3491,6 +3516,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         IRecipeLogicMachine lockController = firstRecipeLogicController();
         if (lockController != null && EnhancedcoreIvModeCompat.suppressesModeSwitch(lockController,
                 getLevel() == null ? 0L : getLevel().getGameTime())) {
+            return;
+        }
+        // ★ 0.3.568：引擎主机停锁模式（同 autoSwitchTickInner 的判据）——
+        //   推样板时锁模式也会 resetRecipeLogic() 清批次，而引擎本来就跨表扫描，不需要锁。
+        if (isEngineManagedHost(lockController)) {
             return;
         }
         // ★ 0.3.223：SUPB 可变配方机器上不锁模式（它按 IPatternAssemblyHatch 派工）。
@@ -4017,7 +4047,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 clearRecipeCacheForMode(live);
                 this.activeRecipeTypeIndex = live;
             }
-            // ★ 0.3.2（同惰性机 0.3.2 的修法）：模式页游标在玩家**还没拨过**模式页时也一起跟随控制器
+            // ★ 0.3.2（同原惰性总成 0.3.2 的修法）：模式页游标在玩家**还没拨过**模式页时也一起跟随控制器
             //   （打开界面看到的默认值就等于「机器现在的模式」）；玩家拨过之后游标归玩家管，
             //   **绝不被这一行改回去** —— 这一行就是「选车床、指定下去却是切割机」的根因。
             if (!this.modeCursorTouched && this.modeCursorIndex != live) {
@@ -4057,6 +4087,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         if (!GTLModularConfig.isAutoRecipeModeSwitchEnabled()) {
             return;
         }
+        // ★ 0.3.568：引擎主机本来就轮转扫描全部配方表，主动切模式纯属多余且会清批次 ⇒ 停手。
+        //   放在玩家手动选择落盘之后 —— 玩家显式指定模式不受影响，这里只拦「自动策略」。
+        if (isEngineManagedHost(controller)) {
+            return;
+        }
         List<GTRecipeType> types = getAvailableRecipeTypes();
         if (types.size() <= 1) {
             return;
@@ -4070,7 +4105,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         if (controllerCannotSwitchNow(logic)) {
             pendingAutoSwitchType = -1;   // 跑起来了，观察结束
             // ★ 0.3.4：跑动中**不算空转** —— 把宽限期清零，等它做完、真的空转满 30 秒才允许切走。
-            //   （比惰性机的写法更保守一档：那边的计时从"第一次看到没料"起算，长配方跑完时可能已经过 600 tick
+            //   （比原惰性总成的写法更保守一档：那边的计时从"第一次看到没料"起算，长配方跑完时可能已经过 600 tick
             //     ⇒ 一停下来就立刻切走。这里让"空转 30 秒"字面成立，方向上只会等更久、不会更早切。）
             activeModeBusySince = -1L;
             return;
@@ -4119,7 +4154,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         }
         controller.setActiveRecipeType(target);
         logic.resetRecipeLogic();
-        // ★ 0.3.2 后半（同惰性机）：模式真的换了 ⇒ 把主机学到的**旧模式配方缓存**作废，否则
+        // ★ 0.3.2 后半（同原惰性总成）：模式真的换了 ⇒ 把主机学到的**旧模式配方缓存**作废，否则
         //   「上一个模式被配上过的配方」还在缓存里，而快路径不校验谓词 ⇒ 切了模式却还在跑旧模式的配方。
         //   清两边的槽：旧模式（离开）与新模式（进入）各自"非空且类型属于该模式"的槽，按需清、绝不全清 640 次。
         clearRecipeCacheForMode(active);
@@ -4138,7 +4173,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * 找一个「类型已识别 + 槽里有料等着 + 不是当前模式 + 没被拉黑」的模式下标。
      *
-     * <p>★ 0.3.4（<b>同惰性机 0.3.4 的判据</b>）：第一遍从「<b>当前模式还有样板就绝不切走</b>」改成
+     * <p>★ 0.3.4（<b>同原惰性总成 0.3.4 的判据</b>）：第一遍从「<b>当前模式还有样板就绝不切走</b>」改成
      * 「<b>当前模式还有活（有料在等）才绝不切走</b>」，料没了先<b>空转
      * {@value #AUTO_SWITCH_STOCKLESS_TICKS} tick（30 秒）</b>再放行：
      * <ol>
@@ -5600,13 +5635,14 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     // ================= 片 C：样板仓归档（复制 / 剪切 / 粘贴）=================
     //
     // ── 这一段是什么 ──
-    // 把惰性机那条**已被队长验收**的「样板仓归档」接到现役机上：同一套引擎
+    // 把原惰性总成那条**已被队长验收**的「样板仓归档」接到现役机上：同一套引擎
     // （{@link LazyPatternArchiveCodec#apply(PatternArchiveTarget, LazyPatternArchiveCodec.Payload,
     // boolean, boolean, LazyPatternArchiveCodec.PlaceMode)}）、同一套承诺
     // （**先算后写** / **装不下整体拒绝** / **绝不覆盖已有样板**），
     // 通过 {@link MoltenPatternArchiveTarget} 这个适配器转调本类的方法。
     //
-    // ── 现役机与惰性机的三条硬差异（逐条都在下面有落点）──
+    // ── 本机与「动态容量那一类总成」的三条硬差异（逐条都在下面有落点）──
+    //    （历史对照：原惰性总成已于 0.3.566 移除，下面保留差异说明以解释现有实现）
     //   ① **容量"起步 + 按需增长"**（★ 0.3.48 惰性 A 档第一步起；此前是构造期一次建满）：
     //      硬上限仍是 `slotsForTier(tier)` 注册期定死（1~5 页 × 128 = 128/256/384/512/640），
     //      但样板仓那张 `ItemStackTransfer` 现在**构造期收到** {@link #LAZY_INITIAL_CAPACITY}、
@@ -5622,7 +5658,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     //   ② **没有 `getCapacity()`/`onPatternInventoryChanged()`**：本机的容量就是
     //      `maxPatternCount`，仓就是 {@code getPatternInventory()}（public，槽数 == maxPatternCount）；
     //      收尾走本机既有通道 {@link #afterArchiveBulkChange()}。
-    //   ③ **坐标系固定 128/640**：档案里的槽下标就是本机真实槽下标（与惰性机的动态容量不同，
+    //   ③ **坐标系固定 128/640**：档案里的槽下标就是本机真实槽下标（与原惰性总成的动态容量不同，
     //      所以两边的档案**不能**喂给 gtlcore 的 pasteFromTag/copyToTag —— 反之亦然，见方案 §4.4）。
     //
     // ── 与 gtlcore 自带四方法的关系（**不碰**它们，方案 §4.4）──
@@ -5635,12 +5671,12 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     /**
      * ★ 现役机归档：<b>本机容量 = 硬上限</b>（构造期定死）。
-     * <p>惰性机的 `getCapacity()` 是"会长的当前容量"，现役机没有这一档 ——
+     * <p>原惰性总成的 `getCapacity()` 是"会长的当前容量"，现役机没有这一档 ——
      * 它俩在这里是同一个值，写成两个方法只是为了让接口两侧语义对齐。
      */
     public int archiveCapacity() {
         ItemStackTransfer inventory = getPatternInventory();
-        // 构造期（super() 内部）字段还没赋值 ⇒ 容错返回 0（与惰性机 getCapacity() 同口径）
+        // 构造期（super() 内部）字段还没赋值 ⇒ 容错返回 0（与原惰性总成 getCapacity() 同口径）
         return inventory == null ? 0 : inventory.getSlots();
     }
 
@@ -5664,7 +5700,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * "**预检 + 拒绝**"的那一处落点。
      *
      * <p>判据就是"不许超过注册期定死的硬上限"。现役机 {@code archiveCapacity() == archiveMaxCapacity()}
-     * ⇒ 这个分支会比惰性机更早、更频繁地命中（128 槽的 MV 档装 200 张档案 ⇒ 直接整体拒绝），
+     * ⇒ 这个分支会比原惰性总成更早、更频繁地命中（128 槽的 MV 档装 200 张档案 ⇒ 直接整体拒绝），
      * 这是**正确行为**（设计稿第四条：容量装不下整体拒绝）。
      */
     public boolean archiveCanFit(int needed) {
@@ -5717,7 +5753,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         this.archiveIncludeName = value;
     }
 
-    /** 粘贴落位是否用"按原槽对齐"（{@code false} = 追加，默认）。★ 与惰性机同名同语义。 */
+    /** 粘贴落位是否用"按原槽对齐"（{@code false} = 追加，默认）。★ 与原惰性总成同名同语义。 */
     public boolean isArchiveAlignSlots() {
         return archiveAlignSlots;
     }
@@ -5762,14 +5798,14 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return new int[]{count, min + 1, max + 1};
     }
 
-    // ---------- 档案格式里的键名（★ 与惰性机的写侧**逐字一致**，档案才能两边互通）----------
+    // ---------- 档案格式里的键名（★ 与原惰性总成的写侧**逐字一致**，档案才能两边互通）----------
     //
-    // 催化剂三键与惰性机的 NBT_CATALYST_ITEMS/FLUIDS/COUNT 完全相同（"items"/"fluids"/"count"）。
-    // 设置类五键用的是**惰性机的落盘键名**（`gtlmodular$lazy_*`）—— 因为档案里那个
-    // `gtlmodular$archive_settings` 子标签的格式定义**已经在惰性机那边发布了**
+    // 催化剂三键与原惰性总成的 NBT_CATALYST_ITEMS/FLUIDS/COUNT 完全相同（"items"/"fluids"/"count"）。
+    // 设置类五键用的是**原惰性总成的落盘键名**（`gtlmodular$lazy_*`）—— 因为档案里那个
+    // `gtlmodular$archive_settings` 子标签的格式定义**已经在原惰性总成那边发布了**
     // 读侧只认这五个键名；
     // 现役机若改用自己的键名（`gtlmodular$pattern_scale`…），
-    // "现役机 → 惰性机"这条迁移路就会**静默丢掉全部设置**。
+    // "现役机 → 原惰性总成"这条迁移路就会**静默丢掉全部设置**。
     // ★ 这是"档案内部的格式键"，不是任何机器的落盘键名（本机自己的 5 个落盘键是
     //   `gtlmodular$pattern_scale`…，见 save/loadCustomPersistedData，两者互不影响）。
     private static final String ARCHIVE_KEY_PATTERN_SCALE = "gtlmodular$lazy_pattern_scale";
@@ -5794,10 +5830,10 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * ★ <b>取出全仓</b>（复制 / 剪切语义的读侧；<b>不动本机一个字节</b>）。
      *
      * <p>逐条搬走：样板本体 + 逐槽配方类型缓存（{@link #slotRecipeType}，
-     * {@code -1} = 没试过不写，与惰性机同口径）+ 手动指定（{@link #manualSlotTypes} 的 id）
+     * {@code -1} = 没试过不写，与原惰性总成同口径）+ 手动指定（{@link #manualSlotTypes} 的 id）
      * + 逐槽催化剂（items / fluids / 阈值）+（可选）设置类 +（可选）名字。
      *
-     * <p><b>搬不走 / 有意不搬</b>（对应物在惰性机上根本不存在，列表写清免得被当成漏做）：
+     * <p><b>搬不走 / 有意不搬</b>（对应物在原惰性总成上根本不存在，列表写清免得被当成漏做）：
      * gtlcore 的 {@code keepByProduct}、共享催化剂仓 {@code sharedCatalystInventory} /
      * {@code sharedCatalystTank}、共享电路 {@code sharedCircuitInventory}、镜像绑定
      * {@code proxies}、以及"按顺序填空槽"那套流水账语义。
@@ -5852,7 +5888,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * 打包一个槽的催化剂内容（含阈值）。
      * <p><b>只搬内容、不搬"空的仓"</b>：没有内容的槽返回 {@code null}，空催化剂仓不会被写进档案，
-     * 也就不会在粘贴时被实体化（与惰性机同口径）。
+     * 也就不会在粘贴时被实体化（与原惰性总成同口径）。
      */
     private CompoundTag buildArchivedCatalyst(int slot) {
         try {
@@ -5864,7 +5900,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 entry.put(ARCHIVE_KEY_CATALYST_FLUIDS, catalystFluids[slot].serializeNBT());
             }
             if (slot >= 0 && slot < cacheRecipeCount.length) {
-                // 阈值语义与惰性机 cacheRecipeCountAt(slot) 同口径（夹到 >=1，避免 byte 里的 0/负数被当成阈值）
+                // 阈值语义与原惰性总成 cacheRecipeCountAt(slot) 同口径（夹到 >=1，避免 byte 里的 0/负数被当成阈值）
                 int count = Math.max(1, (int) cacheRecipeCount[slot]);
                 if (count != DEFAULT_CACHE_RECIPE_COUNT) {
                     entry.putByte(ARCHIVE_KEY_CATALYST_COUNT, (byte) count);
@@ -5933,7 +5969,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             return;
         }
         // ★ 0.3.48（惰性 A 档第一步）：归档是**批量**落地 ⇒ 用批量扩容（一次到位 + RESERVE），
-        //   语义等同惰性机 growCapacityForBatchInsert（避免逐槽 +16 的抖动）。
+        //   语义等同原惰性总成 growCapacityForBatchInsert（避免逐槽 +16 的抖动）。
         if (slot >= 0 && slot < maxPatternCount && slot >= patternCapacity()) {
             growCapacityForBatchInsert(slot + 1);
         }
@@ -6742,7 +6778,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   【为什么必须补】这五个字段只带 LDLib 的 @DescSynced、**不带 @Persisted**，而
         //   `ManagedFieldUtils.createKey` 只在带 @Persisted 时才把 isPersist 置真
         //   ⇒ 托管机制既不写世界存档、也不写掉落物 ⇒ 重启/重进世界后回默认值（功能 #6）。
-        //   【键名】用本机自己的 `gtlmodular$` 前缀、**不带 lazy_**（惰性机同名键是
+        //   【键名】用本机自己的 `gtlmodular$` 前缀、**不带 lazy_**（原惰性总成同名键是
         //   `gtlmodular$lazy_pattern_scale`…）。
         //   已 grep 全仓确认这 5 个键名此前无人使用 ⇒ 与本方法既有键（`gtlmodular$slot_recipe_type_sparse`
         //   / `gtlmodular$manual_slot_types`）以及归档键（`gtlmodular$archive_*`）都不撞车。
@@ -6762,7 +6798,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   【为什么需要】modeCursorIndex 只带 @DescSynced、**无 @Persisted**，也不在既有任何键里
         //     ⇒ 读档后归 0、modeCursorTouched=false ⇒ 每 tick 的「游标跟随控制器」把它改回主机模式
         //     ⇒ 重启后绑定失效（本键要修的就是这一条）。
-        //   【键名】**gtlmodular$bound_mode_type**：沿用本机 gtlmodular$ 前缀（不带 lazy_，那是惰性机的键位）；
+        //   【键名】**gtlmodular$bound_mode_type**：沿用本机 gtlmodular$ 前缀（不带 lazy_，那是原惰性总成的键位）；
         //     已 grep 全仓确认此前无人使用，与既有键 gtlmodular$slot_recipe_type_sparse / gtlmodular$slot_recipe_type
         //     / gtlmodular$manual_slot_types 以及归档键 gtlmodular$archive_* 都不撞车。
         //   【格式】单个字符串：ResourceLocation#toString()（例 `gtceu:lathe`）——
@@ -6779,7 +6815,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   【键名】`gtlmodular$mode_names`（CompoundTag：模式 id → 名字）与 `gtlmodular$locked_name`
         //     （String：玩家亲手改过的名字，空 = 没改过）。已 grep 全仓确认这两个键名此前无人使用，
         //     与 gtlmodular$bound_mode_type / slot_recipe_type* / manual_slot_types / archive_* 都不撞车；
-        //     惰性机用带 lazy_ 前缀的同名键（NBT_MODE_NAMES / NBT_LOCKED_NAME），两边格式独立、互不干扰。
+        //     原惰性总成用带 lazy_ 前缀的同名键（NBT_MODE_NAMES / NBT_LOCKED_NAME），两边格式独立、互不干扰。
         //   【向后兼容】键缺失 ⇒ 名字表为空 + 未锁定 = 改动前行为（该模式还没有名字 ⇒ 用显示名写一次）✓；
         //     既有键语义一个都没动（**只新增**）✓。
         //   【上界】名字表 ≤ {@value #MAX_SAVED_MODE_NAMES} 条、单条 ≤ {@value #MAX_SAVED_NAME_LENGTH} 字符。
@@ -6987,15 +7023,15 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   【读侧纪律】
         //   ① 一律 `contains` 守卫（带类型）—— 老存档没有这些键 ⇒ **保持字段初值（默认）**，绝不改默认值：
         //      patternScale/patternDivScale=1、isOutputMode=true、foaMode=false、foaMultiplier=15（:345-362）；
-        //   ② 一律夹到合法区间：倍率/除率 1..100、神锻倍率 1..30（与惰性机读侧同口径，
+        //   ② 一律夹到合法区间：倍率/除率 1..100、神锻倍率 1..30（与原惰性总成读侧同口径，
         //      既有取证）；
         //   ③ 整体 try/catch(Throwable) 吞掉：一段设置坏掉绝不许把整台机器读挂；
         //   ④ **只读赋值、不调 setter**：本机三个 setter 末尾都调 `invalidateRewriteCache()`
         //      → `notifyPatternsChanged()` → `refreshPatternsNow()`（reCalculatePatternSlotMap +
         //      AE refreshNodeCraftingProvider/requestUpdate，:2262/:2276/:2306/:2318 + :2152-2183）——
-        //      读档期节点多半还没上线，那是白通知（一次读档最多白发 3 次）；惰性机读档同口径
+        //      读档期节点多半还没上线，那是白通知（一次读档最多白发 3 次）；原惰性总成读档同口径
         //      （Lazy…:3819-3823「直接用字段赋值、不用 setter」）；
-        //   ⑤ 收尾**只做一次**：静默作废改写缓存（只置空三个字段、不通知 AE，同惰性机
+        //   ⑤ 收尾**只做一次**：静默作废改写缓存（只置空三个字段、不通知 AE，同原惰性总成
         //      invalidateRewriteCacheQuietly，Lazy…:1709-1720）+ 置一次「样板表过期」（片 D 既有入口
         //      markPatternTableStale，:628；它只置 needPatternSync，由 autoSwitchTickInner :1329 每 tick
         //      合并消费一次 ⇒ AE 上线后自己重取一次样板表，缩放立刻生效；gtlcore 自己 onLoad 也这么做，
@@ -7284,7 +7320,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   上面那批页是一次性 `panel.attachConfigurators(pages)` 挂完的，催化剂页的 tab 下标
         //   按 `before + pages.size() - 1` 算出来再 `bindPanel`（现役机原本就是这套算法）；
         //   归档页在这句**之后**才挂 ⇒ 既不改任何已有页的下标、也不会把催化剂页绑到别的 tab 上。
-        //   （惰性机那条线因为"催化剂页 tab 下标"踩过坑，它现在的写法是"挂之前抓一次
+        //   （原惰性总成那条线因为"催化剂页 tab 下标"踩过坑，它现在的写法是"挂之前抓一次
         //     panel.getTabs().size()"，见 Lazy…:5062-5068；这里沿用同一条纪律：**先抓再挂**。）
         try {
             int archiveTabBefore = panel.getTabs().size();   // 挂之前抓一次：新页的下标必然 = 这个数
@@ -7503,7 +7539,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
          * ⇒ 文本框窄到放不下字（EditBox 还有内边距）⇒ 玩家看到"一片黑、没有数字"✗。
          * <p>工程内"数字看得见"的既有先例：{@code CatalystAccessConfigurator} 的
          * {@code new IntInputWidget(6, 18, 74, 20, ...)}（本文件 :4444）⇒ textW = 74-30-4 = 40 ✓；
-         * 惰性机模式页 {@code new IntInputWidget(46, 26, 92, 16, ...)}（Lazy :6500）⇒ textW = 52 ✓。
+         * 原惰性总成模式页 {@code new IntInputWidget(46, 26, 92, 16, ...)}（Lazy :6500）⇒ textW = 52 ✓。
          * <p>故本页两个输入框按 textW ≥ 28 布置（width ≥ 62）✓ —— 见下面 SLOT_INPUT_W / FOA_INPUT_W。
          */
         private static final int INPUT_MIN_READABLE_W = 62;
@@ -7629,7 +7665,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 tips.add(modeComponent(types.get(index)));
             }
             tips.add(Component.translatable("gtlmodular.pattern_assembly.mode_scale.tooltip.merge"));
-            tips.add(Component.translatable("gtlmodular.pattern_assembly.mode_scale.tooltip.scale"));   // 2026-10-02 专用键：合并页文案与倍率页/惰性机解耦 ✓
+            tips.add(Component.translatable("gtlmodular.pattern_assembly.mode_scale.tooltip.scale"));   // 2026-10-02 专用键：合并页文案与倍率页/原惰性总成解耦 ✓
             tips.add(Component.translatable("gtlmodular.pattern_assembly.foa.tooltip"));
             return tips;
         }
@@ -9159,7 +9195,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * ★ <b>「归档」页</b>：复制 / 剪切 / 粘贴 / 清空工具 + 「含设置」「含名字」「落位模式」三个开关
      * + 本机仓与手上工具档案的<b>只读</b>张数展示。
      *
-     * <p>与惰性机那个页面<b>同款版式、同一批语言键</b>（惰性机那条线已被队长验收 ⇒ 直接沿用，
+     * <p>与原惰性总成那个页面<b>同款版式、同一批语言键</b>（原惰性总成那条线已被队长验收 ⇒ 直接沿用，
      * 片 C <b>零新增语言键</b>）；差别只有机器类型与"机器侧那一半"
      * （现役机容量<b>注册期固定</b> ⇒ 装不下时整体拒绝，页面与提示里都没有任何"扩容"字样）。
      *
@@ -9353,7 +9389,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             //   粘贴恒为"追加到后面"（默认值就是追加；togglePlaceMode 已改成 no-op）。
 
             // ---- 第五 / 六 / 七行：只读展示（本机读的是活仓，工具读的是手上那份 NBT）----
-            //   ★ 0.3.25：随 PAGE_HEIGHT 回滚到 134，本三行也回到与惰性机归档页逐字相同的
+            //   ★ 0.3.25：随 PAGE_HEIGHT 回滚到 134，本三行也回到与原惰性总成归档页逐字相同的
             //   86 / 100 / 114（`new LabelWidget(4, 86/100/114, ...)`；0.3.24 曾为 118 的页高把它们改成
             //   84/96/108，那次改动随本轮回滚一并作废）。
             group.addWidget(new LabelWidget(4, 64, this::machineLineText));
@@ -9430,7 +9466,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
         private void toggleSettings() {
             if (machine.isRemote()) {
-                // 客户端只发按钮事件、不改本侧字段（服务端权威，与惰性机同口径）
+                // 客户端只发按钮事件、不改本侧字段（服务端权威，与原惰性总成同口径）
                 return;
             }
             machine.setArchiveIncludeSettings(!machine.isArchiveIncludeSettings());

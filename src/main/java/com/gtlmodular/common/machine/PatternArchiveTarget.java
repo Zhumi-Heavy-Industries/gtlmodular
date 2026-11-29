@@ -10,16 +10,14 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>为什么必须有它：归档引擎 {@link LazyPatternArchiveCodec#apply} 的三条硬承诺
  * （<b>先算后写</b> / <b>装不下整体拒绝</b> / <b>绝不覆盖已有样板</b>）是"动玩家存档真数据"的唯一防线，
- * 这套判断只允许有<b>一份</b>实现。而两台机器的坐标系与容量语义不同：
+ * 这套判断只允许有<b>一份</b>实现。三种机器的坐标系与容量语义各不相同：
  * <ul>
- *   <li><b>现役机</b>：容量由档位固定。
- *       有"预留空位"概念（{@code RESERVE}=2），有"批量一次扩容"入口，收尾走
- *       {@code onPatternInventoryChanged()}；</li>
- *   <li><b>现役机</b>（{@link MoltenPatternAssemblyPartMachine}，继承 gtlcore 具体类
+ *   <li><b>自家总成</b>（{@link MoltenPatternAssemblyPartMachine}，继承 gtlcore 具体类
  *       {@code MEPatternBufferPartMachine}）：容量<b>注册期固定、不可变</b>
  *       （{@code slotsForTier(tier)} = 128/256/384/512/640，六个并行数组硬绑 {@code maxPatternCount}），
  *       <b>没有</b> {@code growCapacityFor*} / {@code getCapacity()} / {@code onPatternInventoryChanged()}，
- *       收尾必须走它自己的既有通道（{@code refreshAllByProduct()}）。</li>
+ *       收尾必须走它自己的既有通道（{@code refreshAllByProduct()}）；</li>
+ *   <li><b>gtlcore 原版总成</b>：容量语义又不同，由 {@link VanillaPatternArchiveTarget} 单独适配。</li>
  * </ul>
  *
  * <p>⇒ 本接口把"引擎需要问机器 / 需要让机器做"的那几件事抽出来，两台机器各写一个
@@ -36,14 +34,14 @@ import net.minecraft.world.item.ItemStack;
  *   <li>所有 {@code 写}方法单槽独立：某一槽失败<b>只影响那一槽</b>（引擎已经在外面逐槽 try/catch，
  *       适配器内部再兜一层也无害）；</li>
  *   <li>{@link #afterBulkChange()} 是<b>唯一一次</b>收尾入口：绝不许逐槽调用（640 槽会退化成
- *       O(n²)，惰性机 0.3.5 与现役机 gtlcore 的 pasteFromTag 都踩过）；</li>
+ *       O(n²)，gtlcore 的 pasteFromTag 踩过）；</li>
  *   <li>整条路径 {@code try/catch(Throwable)}：它会被面板回调 / 物品右键 / 网络路径调到。</li>
  * </ol>
  *
  * <p><b>现役机上"扩容"退化成"预检 + 拒绝"</b>：{@link #growForBatchInsert(int)} /
  * {@link #growToCapacity(int)} 在现役机上都是 <b>no-op</b>（容量不可变），
  * 能否装下全部由 {@link #canFit(int)} + 引擎第 ② 步的整体拒绝负责
- * （现役机 {@code capacity() == maxCapacity()} ⇒ 这个分支会比惰性机更早、更频繁地命中，
+ * （自家总成 {@code capacity() == maxCapacity()} ⇒ 这个分支更早、更频繁地命中，
  * 这是<b>正确行为</b>，不是缺陷）。
  */
 public interface PatternArchiveTarget {
@@ -53,13 +51,12 @@ public interface PatternArchiveTarget {
     // ==================================================================================
 
     /**
-     * 当前容量 = 逻辑槽位数（<b>可能小于硬上限</b>）。
-     * <p>惰性机 = {@code getCapacity()}（= 已用最高槽 + 预留，只增不减）；
-     * 现役机 = {@code getPatternInventory().getSlots()}（构造期定死，恒等于硬上限）。
+     * 当前容量 = 逻辑槽位数。
+     * <p>自家总成 = {@code getPatternInventory().getSlots()}（构造期定死，恒等于硬上限）。
      */
     int capacity();
 
-    /** 硬上限（容量最多能到多少）。惰性机 = {@code getMaxPatternCount()}；现役机 = 同 {@link #capacity()}。 */
+    /** 硬上限（容量最多能到多少）。自家总成 = 同 {@link #capacity()}。 */
     int maxCapacity();
 
     /**
@@ -89,8 +86,8 @@ public interface PatternArchiveTarget {
      * <p>★ <b>读异常必须照原样外抛、不许在这里吞</b>：引擎把"读不出来"当成"这一槽有东西"
      * （⇒ 少写一条，绝不覆盖玩家已有的样板）；吞成 {@code EMPTY} 会反过来把那一槽当成空槽去写。
      *
-     * <p><b>绝不许</b>在这里实体化槽位、建催化剂仓、扩容或写档（惰性机对应的懒实体化纪律见
-     * 机器自己的槽访问器注释）。
+     * <p><b>绝不许</b>在这里实体化槽位、建催化剂仓、扩容或写档（槽访问的既有纪律见
+     * 机器自己的注释）。
      */
     ItemStack patternAt(int slot);
 
@@ -152,14 +149,13 @@ public interface PatternArchiveTarget {
 
     /**
      * 追加模式：为本批 {@code count} 张样板准备容量（<b>只调一次</b>）。
-     * <p>惰性机 = {@code growCapacityForBatchInsert(count)}（一次扩到位）；
-     * 现役机 = <b>no-op</b>（容量不可变 ⇒ 装不下在 {@link #canFit(int)} 那一步已经整体拒绝了）。
+     * <p>自家总成 = <b>no-op</b>（容量不可变 ⇒ 装不下在 {@link #canFit(int)} 那一步已经整体拒绝了）。
      */
     void growForBatchInsert(int count);
 
     /**
      * 对齐模式：把容量准备到至少 {@code needed}（<b>只调一次</b>）。
-     * <p>惰性机 = {@code growCapacityFor(needed)}；现役机 = <b>no-op</b>（同 {@link #growForBatchInsert(int)}）。
+     * <p>自家总成 = <b>no-op</b>（同 {@link #growForBatchInsert(int)}）。
      */
     void growToCapacity(int needed);
 
@@ -179,9 +175,7 @@ public interface PatternArchiveTarget {
      * <b>批量改动样板仓之后的唯一收尾入口</b>（粘贴 / 剪切清源都只调它一次）。
      *
      * <ul>
-     *   <li>惰性机 = {@code onPatternInventoryChanged()}（既有的"作废映射 + 逐槽收尾 +
-     *       {@code needPatternSync}"合并通道）；</li>
-     *   <li>现役机 = {@code refreshAllByProduct()}（gtlcore 自己在 {@code pasteFromTag} 收尾时调的也是它：
+     *   <li>自家总成 = {@code refreshAllByProduct()}（gtlcore 自己在 {@code pasteFromTag} 收尾时调的也是它：
      *       清 {@code slot2PatternMap} → <b>单趟</b>重扫全仓 → {@code reCalculatePatternSlotMap()} →
      *       {@code needPatternSync = true}）+ 静默作废"改写样板"缓存 —— <b>绝不</b>逐槽调
      *       {@code onPatternChange}（那会逐槽捅 AE，640 槽 = 卡死几秒）。</li>

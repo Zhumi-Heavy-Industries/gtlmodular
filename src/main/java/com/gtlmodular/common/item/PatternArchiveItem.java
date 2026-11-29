@@ -25,8 +25,8 @@ import java.util.List;
  * gtlcore 的 {@code MEPatternBufferCopyBehavior} / {@code MEPatternBufferCutBehavior} 字节码里都是
  * {@code instanceof MetaMachineBlockEntity → checkcast} → <b>{@code instanceof MEPatternBufferPartMachine}</b>
  * → {@code checkcast} → {@code invokevirtual copyFromTag/copyToTag/pasteFromTag/cutToTag}，
- * 判定落在<b>具体类</b>上；而惰性机继承的是<b>抽象基类</b> {@code MEPatternBufferPartMachineBase}
- * ⇒ 那两个 behavior 直接跳过我们（拿 gtlcore 工具右键惰性机毫无反应）。
+ * 判定落在<b>具体类</b>上；而原惰性总成继承的是<b>抽象基类</b> {@code MEPatternBufferPartMachineBase}
+ * ⇒ 那两个 behavior 直接跳过我们（拿 gtlcore 工具右键原惰性总成毫无反应）。
  * 且 gtlcore 那四个方法<b>只在具体类上</b>（基类一个都没有）⇒ 必须自己做一套。
  *
  * <h3>操作口径（与 gtlcore 两个工具的"用户操作口径"对齐；判定改成按基类 / 接口）</h3>
@@ -45,10 +45,10 @@ import java.util.List;
  *
  * <h3>为什么只按"基类"判定</h3>
  * {@link LazyPatternArchiveApi#supports(Object)} 只认 gtlcore 的抽象基类 {@code MEPatternBufferPartMachineBase}
- * （惰性机是它的子类）⇒ 我们自己的机器（含将来的惰性档位）天然都在内。
- * gtlcore 的具体类 {@code MEPatternBufferPartMachine} 也在其内，但编排层（{@link LazyPatternArchiveApi}）
- * <b>明确只处理惰性机</b>：那台机器有它自己的工具与格式，混用只会写出"两边都认一半"的档案
- * （见 {@code LazyPatternArchiveCodec} 的版本兼容说明）。
+ * ⇒ 我们自己的总成与 gtlcore 原版总成都在内，按机器类型分发到各自的适配器。
+ * <b>历史</b>：这段判定最初只为原惰性总成服务（它曾继承这个 Base）；该机已于 0.3.566 移除，
+ * 现在的落点是自家总成 {@link MoltenPatternAssemblyPartMachine} 与 gtlcore 原版两条分支。
+ * 格式与版本的兼容细节见 {@code LazyPatternArchiveCodec}。
  *
  * <h3>为什么左键不做专门的"清空/拦截"</h3>
  * gtlcore 那两个 behavior 走的是 GTCEu 的 {@code IItemBehavior}（左键 + 右键两套回调）。

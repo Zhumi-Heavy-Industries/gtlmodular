@@ -65,7 +65,7 @@ final class BatchSupport {
      *       （通用 handler 口径）= <b>假</b>，哪怕料已经推进槽里。</li>
      * </ul>
      * <p>{@link BatchFinder} 用的是后者 ⇒ ME 缓存为空（冷槽）时直接跳过整表扫描
-     * ⇒ 样板插着、料也到了，机器却永远 IDLE。而猪咪两台总成有「直供配方」
+     * ⇒ 样板插着、料也到了，机器却永远 IDLE。而猪咪各总成有「直供配方」
      * （{@code setSlotCacheRecipe}）先把冷槽热起来，正好绕过这道闸
      * ⇒ 表象就是「只有猪咪的样板总成能用」。
      *

@@ -17,14 +17,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 猪咪样板总成（现役机 {@code MoltenPatternAssemblyPartMachine} / 惰性机
+ * 猪咪样板总成（现役机 {@code MoltenPatternAssemblyPartMachine} / 原惰性总成
  * 自家总成的<b>自动命名</b>：本仓自研实现，各总成共用这一份，
  * 不再各自维护一份逐行照抄的副本。
  *
  * <h2>一句话规则</h2>
  * <b>一台总成显示的名字 = 它自己负责的那个模式的显示名</b>。总成自己负责的模式 =
  * 落盘的绑定（{@code boundModeType} → {@code modeCursorIndex}）；没绑定时跟随控制器当前模式。
- * 同一控制器下两台总成各绑一个模式 ⇒ 各叫各的，主机在跑什么与名字无关。
+ * 同一控制器下各总成各绑一个模式 ⇒ 各叫各的，主机在跑什么与名字无关。
  *
  * <h2>写名字的四条硬规则（顺序即优先级）</h2>
  * <ol>
@@ -150,7 +150,7 @@ public final class BufferAutoNaming {
         List<GTRecipeType> types = context.types();
         String current = buffer.getCustomName();
         // ★ 2026-11-03 修：旧版把"上游自动写上的模式名"误判成玩家改名并永久锁定（判据把空名字也当成"曾有名"），
-        //   于是同一主机的两台总成都锁在上游写的同一个名字上。这里做一次自愈迁移：
+        //   于是同一主机的各总成都锁在上游写的同一个名字上。这里做一次自愈迁移：
         //   锁定名恰好是某个模式的显示名、且不是玩家亲手确认的 ⇒ 拆掉这个锁，按本总成自己的模式重新命名。
         if (!state.lockedName.isEmpty() && !state.playerLocked && isModeDisplayNameOfHost(state.lockedName, types)) {
             state.lockedName = "";

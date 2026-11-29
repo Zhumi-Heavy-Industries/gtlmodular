@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * <h2>为什么只有这一条是正解（整条链都有字节码/实机依据）</h2>
  * <ol>
  *   <li>GTCEu 在主界面控件里 new 出 {@code ConfiguratorPanel}，面板锚点按**主界面控件的左下角**算
- *       ⇒ 「界面越矮 ⇒ 面板越靠上」（实机对照：惰性机 UI=180 正常、本机 UI=172 越界）。</li>
+ *       ⇒ 「界面越矮 ⇒ 面板越靠上」（实机对照：原惰性总成 UI=180 正常、本机 UI=172 越界）。</li>
  *   <li>展开子页（含面板画的 24px 页眉：我们的标题 + 图标）的 Y = {@code dragOffsetY}，
  *       就贴在「面板顶」上。</li>
  *   <li>{@code ConfiguratorPanel$Tab.expand()}（gtl-dev/api-dump/configurator_tab.javap.txt:346-471）

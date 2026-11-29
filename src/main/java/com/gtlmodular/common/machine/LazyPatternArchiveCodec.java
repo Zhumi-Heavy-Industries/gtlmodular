@@ -16,6 +16,9 @@ import java.util.Set;
 /**
  * <b>P2：样板仓「归档」档案的 NBT 编解码 + 机器侧应用引擎。</b>
  *
+ * <p><b>命名沿革</b>：类名里的 {@code Lazy} 来自最初服务的原惰性总成（0.3.566 已移除），
+ * 现在服务自家猪咪总成与 gtlcore 原版总成；档案格式保持兼容，故不改名。
+ *
  * <p>这个类把「从一台猪咪样板总成取出全仓 / 把一份档案写进一台猪咪样板总成」
  * 这两件事<b>从机器类里独立出来</b>，因为：
  * <ol>
@@ -25,12 +28,11 @@ import java.util.Set;
  * </ol>
  *
  * <p>★ <b>片 C</b>：{@link #apply} 的机器参数已从具体类泛化成接口 {@link PatternArchiveTarget}
- * ⇒ <b>惰性机</b>（动态容量）与<b>现役机</b>（gtlcore 具体类，容量注册期固定）<b>共用这一套引擎</b>。
+ * ⇒ <b>自家总成</b>与<b>gtlcore 原版总成</b>共用这一套引擎（历史上还包括原惰性总成，已于 0.3.566 移除）。
  * 两个适配器 {@link PatternArchiveTarget} 的具体实现
  * 逐方法转调各自已有的实现；本类只认接口，不认识任何一台具体的机器。
- * 这一步<b>只加不删</b>：旧的机器专属签名保留为
- * "包一层适配器"的兼容桥（惰性机那两个内部调用点一个字都不用改）。
- * 接口形状的来历与两个机种的差异见 {@link PatternArchiveTarget} 的类注释。
+ * 机器专属签名已收敛为 {@link PatternArchiveTarget} 这一层适配；接口形状的来历与各机种的
+ * 容量语义差异见 {@link PatternArchiveTarget} 的类注释。
  *
  * <h3>档案结构（{@link #NBT_STAMP} 那一个 CompoundTag 里，键名全部自带前缀，便于将来加版本）</h3>
  * <pre>
@@ -67,7 +69,7 @@ import java.util.Set;
  *       缺键 = 缺省（不是错误）。</li>
  *   <li>所有键名都在 {@code gtlmodular$archive_} 命名空间下：将来若要支持"一份档案带多台机器的内容"
  *       或改成定长坐标系，直接在版本号上分支即可，不必猜旧键语义。</li>
- *   <li>槽下标一律**按档案自己的坐标系**解读（惰性机的槽位坐标系 = 动态容量）。
+ *   <li>槽下标一律**按档案自己的坐标系**解读（原惰性总成的槽位坐标系 = 动态容量）。
  *       因此本档案<b>不能</b>直接喂给 gtlcore 的 pasteFromTag（它按固定 128/640 读），反之亦然。</li>
  * </ul>
  *
@@ -136,8 +138,8 @@ public final class LazyPatternArchiveCodec {
     // 出处 A 的【2.1】/【2.4】给了这些键的**写入位置**；本类只在**读**侧认它们。
     // 注：gtlcore 还会写 name / keepByProduct / dimension / bufferPos / proxies /
     //     sharedCatalystInventory / sharedCircuitInventory / sharedCatalystTank，
-    //     我们**只**取其中真正能对应到惰性机的那几个（name 与 patterns 里的 pattern/cacheCount/
-    //     catalystItems/catalystFluids），其余（共享仓 / 镜像坐标 / keepByProduct）在惰性机上没有对应物，
+    //     我们**只**取其中真正能对应到原惰性总成的那几个（name 与 patterns 里的 pattern/cacheCount/
+    //     catalystItems/catalystFluids），其余（共享仓 / 镜像坐标 / keepByProduct）在原惰性总成上没有对应物，
     //     读了也没有地方放 ⇒ 明确忽略，不假装能迁移。
     private static final String LEGACY_CONTAINER_COPY = "tag";
     private static final String LEGACY_CONTAINER_CUT = "cut";
@@ -614,7 +616,7 @@ public final class LazyPatternArchiveCodec {
      * 把一份档案写进<b>目标样板仓</b>（默认 {@link PlaceMode#APPEND} = <b>追加</b>，绝不覆盖已有样板）。
      *
      * <p>★ 机器参数从具体类泛化成
-     * {@link PatternArchiveTarget} ⇒ 惰性机与现役机<b>共用这同一套引擎</b>
+     * {@link PatternArchiveTarget} ⇒ 原惰性总成与现役机<b>共用这同一套引擎</b>
      * （"先算后写 / 装不下整体拒绝 / 绝不覆盖已有样板"只有一份实现，两个适配器各自转调）。
      *
      * <p><b>顺序（每一步的位置都是理由）</b>：

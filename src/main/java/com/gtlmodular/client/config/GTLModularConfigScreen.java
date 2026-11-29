@@ -200,6 +200,8 @@ public final class GTLModularConfigScreen extends Screen {
                 GTLModularConfig::setPatternIdentityGateEnabled);
         addBool("自动切换配方模式", GTLModularConfig.isAutoRecipeModeSwitchEnabled(), true,
                 GTLModularConfig::setAutoRecipeModeSwitchEnabled);
+        addBool("引擎主机不切模式", GTLModularConfig.isEngineHostSkipModeSwitchEnabled(), true,
+                GTLModularConfig::setEngineHostSkipModeSwitchEnabled);
 
         // ---- 第 5 组：NAC（纳米芯片组装复合体）物流模式 ----
         // ★ 2026-09-19（队长：要简单模式 / 原版模式开关）。
