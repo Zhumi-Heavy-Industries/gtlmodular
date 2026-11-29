@@ -132,25 +132,49 @@ public class GTLModularAddon implements IGTAddon {
     }
 
     /**
-     * ★ 0.3.563 去重：GTCEu 的 {@code MaterialRecipeHandler}/{@code PartsRecipeHandler} 会为带
-     * {@code GENERATE_FRAME}/{@code GENERATE_PLATE} 的合金自动生成「框架 / 板 / 双层板」配方，
-     * 而我们 {@code data/gtlmodular/recipes/stellar} 里为同样三味合金又手写了同输入同产物的版本
-     * （只把 EUt/时长调成恒星链口径）。两条配方在 JEI 里看起来就是「两个同样的配方」，
-     * 普通装配机两条都能跑，但**按样板反查配方要求唯一命中的系统**（GTO/Enhancedcore 的
-     * 订单路由、样板编码等）会因为 2 条候选被判歧义而直接拒绝下单。
+     * ★ 0.3.563/564 去重：GTCEu 的 {@code MaterialRecipeHandler}/{@code PartsRecipeHandler} 会为带
+     * {@code GENERATE_FRAME}/{@code GENERATE_PLATE}/{@code FORCE_GENERATE_BLOCK}/{@code hasFluid()}
+     * 的材料自动生成一整套「框架 / 板 / 双层板 / 锭 / 粒 / 块」形态配方，而我们数据包里为同样材料
+     * 又手写了**同输入同产物**的版本（只把 EUt/时长调成 GTO 口径）。两条配方 JEI 里看起来就是
+     * 「两个同样的配方」，普通机器两条都能跑，但**按样板反查要求唯一命中的系统**
+     * （GTO / Enhancedcore 的订单路由、样板编码）会因 2 条候选判歧义而拒绝下单。
      *
-     * <p>这里走 GTCEu 官方 addon 钩子 {@link IGTAddon#removeRecipes}（调用点在
-     * {@code GTRecipes.recipeRemoval()}，严格早于 {@code recipeAddition()}）把自动生成的那 9 条
-     * 挡掉，只留下我们手写、带调参的那一条 —— 物品形态和材料链一个都不动，仅消除同表重复。
+     * <p>走 GTCEu 官方 addon 钩子 {@link IGTAddon#removeRecipes}（调用点在
+     * {@code GTRecipes.recipeRemoval()}，严格早于 {@code recipeAddition()}）只挡**自动生成**的那批，
+     * 保留我们手写、带调参的那一条 —— 物品形态与材料链一个都不动，仅消除同表重复。
+     *
+     * <p>0.3.563：恒星链 3 味合金 × 3 类 = 9 条。
+     * 0.3.564 追加：
+     * <ul>
+     *   <li>hpfc 的 ABS / 聚苯乙烯（各有 {@code .ingot().dust().fluid() + GENERATE_PLATE +
+     *       FORCE_GENERATE_BLOCK}）13 条：压缩锭/粒→块、粒→锭、流体+模具→锭/粒/板/块、块+模具→锭；</li>
+     *   <li>{@code chromatic_glass}（{@code GENERATE_PLATE + fluid}）的流体+板模具→板 1 条。</li>
+     * </ul>
+     * 刻意**不过滤**的两条（输入/产物不同，不构成歧义）：
+     * {@code cut_<abs|polystyrene>_block_to_plate} 我们多 24mB 水；
+     * {@code extrude_polystyrene_ingot_to_foil} GTCEu 出 4 片、我们出 1 片（GTO 口径）。
      */
     @Override
     public void removeRecipes(java.util.function.Consumer<net.minecraft.resources.ResourceLocation> consumer) {
+        // 0.3.563：恒星链 3 味合金 × 框架/板/双层板
         for (String material : new String[] {"babbitt_alloy", "depleted_uranium_alloy", "trinaquadalloy"}) {
             consumer.accept(GTCEu.id("assemble_" + material + "_frame"));
             consumer.accept(GTCEu.id("bend_" + material + "_to_plate"));
             consumer.accept(GTCEu.id("bend_" + material + "_plate_to_double_plate"));
         }
-        GTLModular.LOGGER.info("[gtlmodular] 恒星链去重：已过滤 9 条 GTCEu 自动配方（框架/板/双层板 × 3 味合金），保留手写配方");
+        // 0.3.564：hpfc 两味聚合物（来源 MaterialRecipeHandler / PartsRecipeHandler 逐条对照）
+        for (String polymer : new String[] {"abs", "polystyrene"}) {
+            consumer.accept(GTCEu.id("compress_" + polymer + "_to_block"));          // 9 锭 → 块
+            consumer.accept(GTCEu.id("compress_" + polymer + "_nugget_to_ingot"));   // 9 粒 → 锭
+            consumer.accept(GTCEu.id("solidify_" + polymer + "_to_ingot"));          // 流体 + 锭模具 → 锭
+            consumer.accept(GTCEu.id("solidify_" + polymer + "_to_nugget"));         // 流体 + 粒模具 → 9 粒
+            consumer.accept(GTCEu.id("solidify_" + polymer + "_to_plate"));          // 流体 + 板模具 → 板
+            consumer.accept(GTCEu.id("solidify_" + polymer + "_block"));             // 流体 + 块模具 → 块
+        }
+        consumer.accept(GTCEu.id("alloy_smelt_abs_to_ingot"));                        // 块 + 锭模具 → 9 锭
+        // 0.3.564：彩色玻璃板（tentacle 链）
+        consumer.accept(GTCEu.id("solidify_chromatic_glass_to_plate"));
+        GTLModular.LOGGER.info("[gtlmodular] 配方去重：已过滤 23 条 GTCEu 自动配方（恒星链 9 + hpfc 13 + 彩色玻璃 1），保留手写调参版");
     }
 
     @Override
