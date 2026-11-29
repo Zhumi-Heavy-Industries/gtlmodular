@@ -426,13 +426,14 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
      * core 的机器信息面板/Jade 从 {@code RecipeResult.getRecipeStatus()/getWorkingStatus()} 读
      * 「配方失败原因 / 工作状态」。引擎走自己的线程路径、从不调 setter ⇒ 面板这两栏一直是空的。
      *
-     * <p>映射（保守，避免刷屏）：
+     * <p>映射（★ 0.3.569 起默认不写失败原因——0.3.561 的长串在 Jade 面板里很难看）：
      * <ul>
-     *   <li>有批次在跑 ⇒ workingStatus = SUCCESS（面板显示"正常"）；</li>
-     *   <li>空表且诊断有真实失败原因（非"还没试"/"有配方可跑"）⇒ recipeStatus = FAIL(原因文本)；</li>
+     *   <li>有批次在跑 ⇒ recipeStatus = SUCCESS（清掉旧红字）+ workingStatus = SUCCESS；</li>
+     *   <li>空表且 {@code threading.statusFailureReason=true} ⇒ recipeStatus = FAIL(原因文本)；</li>
      *   <li>其余 ⇒ 不写，保留原值，不干扰 core/其它逻辑。</li>
      * </ul>
-     * 全部走官方 {@link RecipeResult#of} / {@link RecipeResult#ofWorking}（内部检测 IRecipeStatus）。
+     * 诊断日志照常记录失败原因，只是不再默认灌进面板。全部走官方
+     * {@link RecipeResult#of} / {@link RecipeResult#ofWorking}（内部检测 IRecipeStatus）。
      */
     private void writeStatus() {
         if (!com.gtlmodular.common.config.GTLModularConfig.isThreadingStatusDisplay()) {
@@ -440,7 +441,12 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
         }
         try {
             if (engine.size() > 0) {
+                // 清掉可能的旧失败原因（SUCCESS 的 reason 为 null，面板不再显示红字）。
+                RecipeResult.of(machine, RecipeResult.SUCCESS);
                 RecipeResult.ofWorking(machine, RecipeResult.SUCCESS);
+                return;
+            }
+            if (!com.gtlmodular.common.config.GTLModularConfig.isThreadingStatusFailureReason()) {
                 return;
             }
             String reason = diag.lastRejectReason();

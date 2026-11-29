@@ -955,17 +955,31 @@ public final class GTLModularConfig {
         return THREADING_RECIPE_LOCK.get();
     }
 
-    /** ★ 0.3.561：把开批失败原因回写 IRecipeStatus，供机器面板/Jade 显示屏显示。 */
+    /** ★ 0.3.561：把工作状态回写 IRecipeStatus，供机器面板/Jade 显示屏显示。 */
     private static final ForgeConfigSpec.BooleanValue THREADING_STATUS_DISPLAY =
             BUILDER.comment("跨配方线程引擎：显示屏状态回写（默认开，可回退）",
-                            "开：把引擎的开批失败原因/工作状态写进 gtlcore IRecipeStatus，",
-                            "    机器信息面板/Jade 才能显示『原料不足/等待』等状态。",
-                            "关：不回写，面板状态为空（0.3.560 及以前的行为）。")
+                            "开：把引擎的工作状态写进 gtlcore IRecipeStatus；有批次时",
+                            "    顺手清掉旧的失败原因，避免面板残留红字。",
+                            "关：完全不回写，面板状态为空（0.3.560 及以前的行为）。",
+                            "注：开批失败原因文本默认不回写，见 threading.statusFailureReason。")
                     .define("threading.statusDisplay", true);
 
     /** 显示屏状态回写：true=回写 IRecipeStatus；false=不回写。 */
     public static boolean isThreadingStatusDisplay() {
         return THREADING_STATUS_DISPLAY.get();
+    }
+
+    /** ★ 0.3.569：失败原因文本默认不回写——0.3.561 的长串在 Jade 面板里很难看。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_STATUS_FAILURE_REASON =
+            BUILDER.comment("跨配方线程引擎：显示屏显示开批失败原因（默认关）",
+                            "开：恢复 0.3.561 行为，把『没有可合并的配方｜原料不足｜配方=…｜缺=…』",
+                            "    写进 IRecipeStatus，机器信息面板/Jade 会显示红色失败原因。",
+                            "关：只回写工作状态，不在面板上刷长串失败原因；诊断日志照常保留。")
+                    .define("threading.statusFailureReason", false);
+
+    /** 是否把开批失败原因写进 IRecipeStatus：默认 false。 */
+    public static boolean isThreadingStatusFailureReason() {
+        return THREADING_STATUS_FAILURE_REASON.get();
     }
 
     // ==================================================================
