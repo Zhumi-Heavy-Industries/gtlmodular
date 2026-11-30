@@ -1,5 +1,5 @@
 {
-  "type": "gtceu:assembler",
+  "type": "gtceu:assembly_line",
   "conditions": [
     {
       "type": "forge:mod_loaded",
@@ -10,33 +10,15 @@
       "modid": "gtlcore"
     }
   ],
-  "duration": 600,
+  "duration": 480,
   "inputs": {
     "item": [
       {
         "content": {
           "type": "gtceu:sized",
-          "count": 16,
+          "count": 4,
           "ingredient": {
-            "item": "gtceu:watertight_casing"
-          }
-        }
-      },
-      {
-        "content": {
-          "type": "gtceu:sized",
-          "count": 16,
-          "ingredient": {
-            "item": "gtceu:clean_machine_casing"
-          }
-        }
-      },
-      {
-        "content": {
-          "type": "gtceu:sized",
-          "count": 8,
-          "ingredient": {
-            "item": "gtceu:laminated_glass"
+            "item": "gtceu:hssg_frame"
           }
         }
       },
@@ -45,7 +27,7 @@
           "type": "gtceu:sized",
           "count": 4,
           "ingredient": {
-            "item": "gtceu:ptfe_pipe_casing"
+            "item": "gtceu:iv_circuit_assembler"
           }
         }
       },
@@ -54,25 +36,7 @@
           "type": "gtceu:sized",
           "count": 4,
           "ingredient": {
-            "item": "gtlcore:antifreeze_heatproof_machine_casing"
-          }
-        }
-      },
-      {
-        "content": {
-          "type": "gtceu:sized",
-          "count": 8,
-          "ingredient": {
-            "item": "gtceu:blue_steel_frame"
-          }
-        }
-      },
-      {
-        "content": {
-          "type": "gtceu:sized",
-          "count": 8,
-          "ingredient": {
-            "item": "gtceu:ultimet_frame"
+            "item": "gtceu:large_chemical_reactor"
           }
         }
       },
@@ -81,16 +45,86 @@
           "type": "gtceu:sized",
           "count": 4,
           "ingredient": {
-            "tag": "gtceu:circuits/hv"
+            "tag": "gtceu:circuits/luv"
           }
         }
       },
       {
         "content": {
           "type": "gtceu:sized",
-          "count": 16,
+          "count": 4,
           "ingredient": {
-            "item": "gtceu:hv_robot_arm"
+            "item": "gtceu:iv_robot_arm"
+          }
+        }
+      },
+      {
+        "content": {
+          "type": "gtceu:sized",
+          "count": 4,
+          "ingredient": {
+            "item": "gtceu:iv_electric_pump"
+          }
+        }
+      },
+      {
+        "content": {
+          "type": "gtceu:sized",
+          "count": 4,
+          "ingredient": {
+            "item": "gtceu:iv_sensor"
+          }
+        }
+      },
+      {
+        "content": {
+          "type": "gtceu:sized",
+          "count": 4,
+          "ingredient": {
+            "item": "gtceu:iv_emitter"
+          }
+        }
+      },
+      {
+        "content": {
+          "type": "gtceu:sized",
+          "count": 1,
+          "ingredient": {
+            "item": "gtceu:iv_field_generator"
+          }
+        }
+      }
+    ],
+    "fluid": [
+      {
+        "content": {
+          "amount": 1349,
+          "value": {
+            "fluid": "gtceu:soldering_alloy"
+          }
+        }
+      },
+      {
+        "content": {
+          "amount": 1440,
+          "value": {
+            "fluid": "gtceu:indalloy_140"
+          }
+        }
+      },
+      {
+        "content": {
+          "amount": 1349,
+          "value": {
+            "fluid": "gtceu:bismuth_bronze"
+          }
+        }
+      },
+      {
+        "content": {
+          "amount": 1296,
+          "value": {
+            "fluid": "gtceu:samarium_iron_arsenic_oxide"
           }
         }
       }
@@ -112,7 +146,7 @@
   "tickInputs": {
     "eu": [
       {
-        "content": 480
+        "content": 30720
       }
     ]
   }

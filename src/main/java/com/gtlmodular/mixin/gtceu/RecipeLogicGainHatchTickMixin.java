@@ -180,6 +180,13 @@ public abstract class RecipeLogicGainHatchTickMixin {
     /** 合法并行/超频放大的最大倍数：超过这个倍数且绝对值离谱，才判定为「总EU÷功率」写坏。 */
     private static final int RUNAWAY_RATIO = 64;
 
+    /**
+     * ★ 2026-11-30：小型 PCB 工厂是「总EU÷功率」事故点名配方（曾显示 15,000 秒）。
+     * 该配方只产出 1 台机器，不存在合法的大并行/批处理放大 ⇒ 对它在 64 倍处就钳制，
+     * 不再要求绝对值先越过 100,000 tick。
+     */
+    private static final String SMALL_PCB_RECIPE_ID = "gtlmodular:small_pcb_factory";
+
     /** 每台机器上一次打异常时长日志的 gameTime（5 分钟限频）。 */
     private static final java.util.Map<MetaMachine, Long> LAST_WARN =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -187,15 +194,22 @@ public abstract class RecipeLogicGainHatchTickMixin {
     /**
      * 把「总EU ÷ 功率」引擎写坏的离谱时长拉回配方自身时长。
      *
-     * <p>只在两个条件同时成立时动手：绝对值 &gt; 100,000 tick（≈83 分钟），且超过配方自身时长的
-     * {@value #RUNAWAY_RATIO} 倍。正常的大并行/批处理时长仍然保留；本模组自己的引擎和增强版
-     * IV 引擎（本来就按总能耗换算长任务）跳过。
+     * <p>默认只在两个条件同时成立时动手：绝对值 &gt; 100,000 tick（≈83 分钟），且超过配方自身时长的
+     * {@value #RUNAWAY_RATIO} 倍。{@link #SMALL_PCB_RECIPE_ID} 只需满足倍数条件即可。
+     * 正常的大并行/批处理时长仍然保留；本模组自己的引擎和增强版 IV 引擎
+     * （本来就按总能耗换算长任务）跳过。
      */
     private static void gtlmodular$clampRunawayDuration(RecipeLogic self, MetaMachine machine, GTRecipe recipe, Field field) {
         try {
             int current = field.getInt(self);
             int original = recipe.duration;
-            if (current <= SUSPICIOUS_DURATION || original <= 0) {
+            boolean smallPcb = recipe.id != null
+                    && "gtlmodular".equals(recipe.id.getNamespace())
+                    && "small_pcb_factory".equals(recipe.id.getPath());
+            if (current <= SUSPICIOUS_DURATION && !smallPcb) {
+                return;
+            }
+            if (original <= 0) {
                 return;
             }
             String logicName = self.getClass().getName();
