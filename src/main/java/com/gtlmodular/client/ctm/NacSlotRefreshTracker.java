@@ -39,7 +39,7 @@ import net.minecraftforge.fml.common.Mod;
  * → 客户端 {@link NacSlotIndex}）<b>到达客户端时，没有任何东西把相关区块段标脏</b>：
  * <ul>
  *   <li>LDLib 的 {@code @RequireRerender} 在本整合包的三个 jar（ldlib / gtceu / gtlcore）里
- *       <b>除声明外零调用者</b>（取证见 {@code LazyPatternAssemblyPartMachine#onSyncChanged} 的注释）
+ *       <b>除声明外零调用者</b>（取证见同名既有机制的注释）
  *       ⇒ 「同步到位后没人重烘焙」；</li>
  *   <li>{@code NacSlotIndex} 只是<b>内存索引</b>，它自身不碰任何渲染态；</li>
  *   <li>而 {@code syncedNacSlots} 变化<b>不会</b>触发方块状态更新（它不是方块属性、机器方块的状态也没变）
@@ -122,7 +122,7 @@ public final class NacSlotRefreshTracker {
     public static final int MAX_WINDOW_ENTRIES = 512;
 
     /** 诊断日志总条数上限（渲染/tick 路径绝不刷屏；到点后静默）。 */
-    public static final int MAX_DIAG_LINES = 200;
+    public static final int MAX_DIAG_LINES = 0;
 
     // ------------------------------------------------------------------
     // 状态（只在客户端主线程读写）

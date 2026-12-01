@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li><b>两条独立线程</b> —— 同一台机器同时推进 2 条<b>不同</b>配方，
- *       由本模组的独立线程引擎 {@link ThreadedRecipeLogic} 调度；</li>
+ *       由本模组的跨配方线程引擎 {@link ThreadedRecipeLogic} 调度；</li>
  *   <li><b>天生自带并行 1024</b> —— {@link #parallelMultiplier()} 固定 1024，
  *       且 {@link #usesParallelHatch()} 返回 {@code false} ⇒ 结构里即使放了并行仓也不乘；</li>
  *   <li><b>不能装激光仓</b> —— 结构谓词里不开放 {@code INPUT_LASER}（见 SmallPcbFactoryStructures）；</li>
@@ -31,7 +31,20 @@ import org.jetbrains.annotations.Nullable;
  * 会让引擎跳过这条候选；放在 {@code beforeWorking} 会让超档配方每 tick 被选中又被拒。
  */
 public class SmallPcbFactoryMachine extends WorkableElectricMultiblockMachine
-        implements IThreadedRecipeMachine {
+        implements IThreadedRecipeMachine, org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine,
+        com.gregtechceu.gtceu.api.machine.feature.IMachineLife {
+
+
+    /**
+     * ★ 2026-11-27 修复：原来硬编码 1，但引擎按 {@link #PARALLEL} = 1024 在跑 ⇒
+     * Jade「同时处理至多 N 个配方」与 gtlcore 批处理都读到 1，与真实并行不符。
+     * 改为委托引擎与显示共用的口径（本机 {@code usesParallelHatch=false} ⇒ 恒 1024）。
+     */
+    @Override
+    public int getMaxParallel() {
+        return effectiveParallel();
+    }
+
 
     /** 两条独立线程（跨配方并行）。 */
     public static final int THREADS = 2;
@@ -54,8 +67,19 @@ public class SmallPcbFactoryMachine extends WorkableElectricMultiblockMachine
         return new ThreadedRecipeLogic(this);
     }
 
+    /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
+    @Override
+    public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
+                                net.minecraft.world.item.ItemStack stack) {
+        if (player instanceof net.minecraft.world.entity.player.Player p
+                && getRecipeLogic() instanceof ThreadedRecipeLogic logic) {
+            logic.setGridUser(p.getUUID());
+        }
+    }
+
     @Override
     public int baseThreads() {
+        // 没装线程仓时的固定值；装了线程仓时引擎统一读仓（effectiveThreads()），机器类不再适配。
         return THREADS;
     }
 

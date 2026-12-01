@@ -101,7 +101,7 @@ import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPart
  *
  * <h3>与"我们自家机器"的边界</h3>
  * {@link LazyPatternArchiveApi#toTarget(Object)} 的分发顺序是
- * <b>惰性机 → 现役机 → 本适配器</b>。{@link MoltenPatternAssemblyPartMachine} <b>也是</b>
+ * <b>原惰性总成 → 现役机 → 本适配器</b>。{@link MoltenPatternAssemblyPartMachine} <b>也是</b>
  * {@code MEPatternBufferPartMachine} 的子类 ⇒ 顺序一旦颠倒，自家现役机就会被当"原版机"处理
  * （丢设置/名字、收尾换成 gtlcore 的逐槽通知）⇒ 那里的注释与顺序是硬约束，别动。
  */

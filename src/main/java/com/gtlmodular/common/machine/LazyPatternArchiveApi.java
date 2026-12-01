@@ -12,9 +12,12 @@ import net.minecraft.world.level.Level;
  * <b>P2 编排层：把「归档」这套动作暴露给物品与界面</b>
  * （{@code com.gtlmodular.common.item} 与界面页跨包调用它）。
  *
+ * <p><b>命名沿革</b>：类名里的 {@code Lazy} 来自最初的落点（原惰性总成），0.3.566 移除该机后
+ * 已成历史命名；现在服务的是自家猪咪总成与 gtlcore 原版总成。改名涉及大量调用点，暂不改名。
+ *
  * <p>为什么要有这一层：
  * <ul>
- *   <li>{@link LazyPatternAssemblyPartMachine} 里的归档入口是<b>包内可见</b>（{@code common.machine}）
+ *   <li>归档入口是<b>包内可见</b>（{@code common.machine}）
  *       —— 不让"机器内部那几张按槽下标对齐的表"漏到别的包去乱改；</li>
  *   <li>物品与界面页需要一套<b>与机器类型无关</b>的门面：{@link #supports(Object)}（按<b>基类</b>判定）
  *       + 复制 / 剪切 / 粘贴 / 清空四个动作，每个动作都返回一个能直接丢给玩家的结果。</li>
@@ -22,18 +25,16 @@ import net.minecraft.world.level.Level;
  *
  * <h3>判定口径（★ 本条就是"为什么不沿用 gtlcore 工具"的技术答案）</h3>
  * {@link #supports(Object)} 认 <b>gtlcore 的抽象基类</b> {@code MEPatternBufferPartMachineBase}
- * —— 惰性机（{@link LazyPatternAssemblyPartMachine}）是它的子类 ⇒ 我们自己的机器天然在内。
+ * —— 我们自己的总成也是它的子类 ⇒ 天然在内。
  * 而 gtlcore 的 {@code MEPatternBufferCopyBehavior/CutBehavior} 认的是<b>具体类</b>
  * {@code MEPatternBufferPartMachine}（字节码 {@code instanceof} + {@code checkcast}，
  * 见 {@code _javap_p2_api.txt}【1】）⇒ 它们对我们失效，这就是"必须自己做工具"的原因。
  *
  * <p>但 {@link #supports(Object)} 只决定"这个动作要不要接"；真正的读写落在
  * {@link #toTarget(Object)} 分发出来的 {@link PatternArchiveTarget} 上
- * （★ <b>片 C</b>：以前只认 {@link LazyPatternAssemblyPartMachine}（{@code toLazy()}）⇒
- * 拿工具右键<b>现役机</b>会拿到 {@code null}、报 {@code archive.result.unsupported}
- * —— 队长实机复现过的那一句"这台机器不是「惰性猪咪样板总成」…"就是这条路。
- * 现在惰性机与现役机各有一个适配器（{@link LazyPatternArchiveTarget} /
- * {@link MoltenPatternArchiveTarget}）⇒ <b>两种机器都认</b>，共用同一套引擎与同一套承诺）。
+ * （★ 现在按机器类型分发到各自的适配器：
+ * {@link MoltenPatternArchiveTarget} / {@link VanillaPatternArchiveTarget} ⇒
+ * <b>自家机器与 gtlcore 原版都认</b>，共用同一套引擎与同一套承诺）。
  *
  * <p><b>两套工具并存、格式不互通</b>（现状，片 C 有意不改）：
  * 现役机仍然能被 gtlcore 自带的 {@code MEPatternBufferCopyBehavior/CutBehavior} 认到
@@ -112,7 +113,7 @@ public final class LazyPatternArchiveApi {
      * 这个机器对象是不是"样板总成家族"（★ 按 gtlcore 的<b>抽象基类</b>判定，不按具体类）。
      *
      * <p>★ 片 C：<b>判定口径一个字不改</b>（现役机是具体类 {@code MEPatternBufferPartMachine} 的子类，
-     * 本来就在这个基类之内）；片 C 改的是<b>行为落点</b> —— 从"只认惰性机"（旧的 {@code toLazy()}）
+     * 本来就在这个基类之内）；片 C 改的是<b>行为落点</b> —— 从"只认原惰性总成"（旧的 {@code toLazy()}）
      * 变成"两种机器都认"（{@link #toTarget(Object)} 按机种分发到各自的适配器）。
      */
     public static boolean supports(Object machine) {
@@ -120,12 +121,12 @@ public final class LazyPatternArchiveApi {
                 .MEPatternBufferPartMachineBase;
     }
 
-    /** 这个机器对象是不是"我们的惰性猪咪样板总成"（动态容量那一族）。 */
-    public static boolean isLazy(Object machine) {
-        return machine instanceof LazyPatternAssemblyPartMachine;
-    }
-
-    /** ★ 片 C：这个机器对象是不是"我们的现役猪咪样板总成"（gtlcore 具体类那一族，10 档 + 超级版）。 */
+    /**
+     * 这个机器对象是不是"我们的猪咪样板总成"（gtlcore 具体类那一族，10 档 + 超级版）。
+     *
+     * <p>本模组内目前没有调用者，保留作对外判据（旧版有 {@code isLazy()} 与之配对，
+     * 随 0.3.566 移除惰性总成一并删掉）。
+     */
     public static boolean isMolten(Object machine) {
         return machine instanceof MoltenPatternAssemblyPartMachine;
     }
@@ -134,12 +135,11 @@ public final class LazyPatternArchiveApi {
      * ★ <b>片 C 的分发点</b>：把机器对象包成归档引擎认识的 {@link PatternArchiveTarget}。
      *
      * <p>这里就是"工具认得现役机、却主动拒绝"那条路的修复落点：旧实现只做
-     * {@code machine instanceof LazyPatternAssemblyPartMachine} ⇒ 现役机拿到 {@code null} ⇒
+     * 旧实现只认单一具体类 ⇒ 其它机器拿到 {@code null} ⇒
      * 玩家看到 {@code archive.result.unsupported}（队长实机复现过）。
      * 现在三种机器各有一个<b>适配器</b>（逐方法转调各自已有的实现）⇒ 同一套引擎、同一套承诺。
      *
-     * <p><b>三分支（顺序是硬约束）</b>：① 惰性机 {@link LazyPatternAssemblyPartMachine} →
-     * {@link LazyPatternArchiveTarget}；② 现役机 {@link MoltenPatternAssemblyPartMachine} →
+     * <p><b>两分支（顺序是硬约束）</b>：① 现役机 {@link MoltenPatternAssemblyPartMachine} →
      * {@link MoltenPatternArchiveTarget}；③ <b>gtlcore 原版样板总成</b>
      * {@code org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPartMachine}
      * （含 gtladditions 的超级样板总成，它靠继承命中）→ {@link VanillaPatternArchiveTarget}。
@@ -148,9 +148,6 @@ public final class LazyPatternArchiveApi {
      * @return 认不出来（别的机器、或家族里不存样板的部件）返回 {@code null}（调用方回"不支持"）
      */
     private static PatternArchiveTarget toTarget(Object machine) {
-        if (machine instanceof LazyPatternAssemblyPartMachine lazy) {
-            return new LazyPatternArchiveTarget(lazy);
-        }
         if (machine instanceof MoltenPatternAssemblyPartMachine molten) {
             return new MoltenPatternArchiveTarget(molten);
         }
@@ -316,7 +313,7 @@ public final class LazyPatternArchiveApi {
      * 把工具里的档案写进目标机（容量装不下 ⇒ 整体拒绝，机器一个字节都不动）。
      *
      * <p><b>落位模式</b>取自目标机自己那个开关
-     * （{@link LazyPatternAssemblyPartMachine#isArchiveAlignSlots()}）：
+     * （机器自己的 align 设置）：
      * <ul>
      *   <li>关（默认）= {@link LazyPatternArchiveCodec.PlaceMode#APPEND} <b>追加</b>：从该机当前
      *       <b>已用最高槽的下一格</b>开始往后延伸 —— <b>任何情况下都不覆盖已有样板</b>；</li>

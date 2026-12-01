@@ -5,7 +5,7 @@ package com.gtlmodular.client;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import com.gtlmodular.client.gui.terminal.WhaleTerminalReportScreen;
+import com.gtlmodular.client.gui.terminal.print.TerminalScreen;
 import com.gtlmodular.common.item.terminal.ShanhaiTerminalReport;
 
 import net.minecraft.ChatFormatting;
@@ -32,7 +32,16 @@ public final class ShanhaiTerminalReportClient {
             }
             return;
         }
-        minecraft.setScreen(new WhaleTerminalReportScreen(report));
+        minecraft.setScreen(new TerminalScreen(report));
+    }
+
+    /** 最近一次结构扫描报告；终端预览按钮使用。 */
+    public static ShanhaiTerminalReport latestScan() {
+        ShanhaiTerminalReport found = null;
+        for (ShanhaiTerminalReport report : REPORTS.values()) {
+            if (report.type() == ShanhaiTerminalReport.Type.SCAN) found = report;
+        }
+        return found;
     }
 
     public static void store(ShanhaiTerminalReport report) {
@@ -59,7 +68,12 @@ public final class ShanhaiTerminalReportClient {
             }
             return true;
         }
-        minecraft.setScreen(new WhaleTerminalReportScreen(report));
+        minecraft.setScreen(new TerminalScreen(report));
         return true;
+    }
+
+    /** 離開世界時清空：重進後主界面不應再顯示上一次會話掃到的主機。 */
+    public static void clear() {
+        REPORTS.clear();
     }
 }

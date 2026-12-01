@@ -60,13 +60,15 @@ public final class ShanhaiStructurePlan {
             desiredState = desiredState == null ? Blocks.AIR.defaultBlockState() : desiredState;
             current = current == null ? ItemStack.EMPTY : current.copyWithCount(1);
             currentState = currentState == null ? Blocks.AIR.defaultBlockState() : currentState;
-            List<ItemStack> copies = new ArrayList<>();
-            if (candidates != null) {
+            if (candidates == null || candidates.isEmpty()) {
+                candidates = List.of();
+            } else {
+                List<ItemStack> copies = new ArrayList<>(candidates.size());
                 for (ItemStack candidate : candidates) {
                     if (candidate != null && !candidate.isEmpty()) copies.add(candidate.copyWithCount(1));
                 }
+                candidates = copies.isEmpty() ? List.of() : Collections.unmodifiableList(copies);
             }
-            candidates = Collections.unmodifiableList(copies);
         }
 
         public boolean requiresMaterial() {
@@ -127,15 +129,23 @@ public final class ShanhaiStructurePlan {
     private final boolean mirrored;
     private final int repeatCount;
     private final List<Entry> entries;
+    /** 每种舱室类型的最低需求量（下标＝ShanhaiChamberClassifier.Type.ordinal()）；用于终端显示真实必需项。 */
+    private final int[] requiredChambers;
     private final String fingerprint;
 
     public ShanhaiStructurePlan(GlobalPos target, String machineId, boolean mirrored,
                                 int repeatCount, List<Entry> entries) {
+        this(target, machineId, mirrored, repeatCount, entries, new int[0]);
+    }
+
+    public ShanhaiStructurePlan(GlobalPos target, String machineId, boolean mirrored,
+                                int repeatCount, List<Entry> entries, int[] requiredChambers) {
         this.target = target;
         this.machineId = machineId == null ? "" : machineId;
         this.mirrored = mirrored;
         this.repeatCount = repeatCount;
         this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
+        this.requiredChambers = requiredChambers == null ? new int[0] : requiredChambers.clone();
         this.fingerprint = createFingerprint();
     }
 
@@ -157,6 +167,11 @@ public final class ShanhaiStructurePlan {
 
     public List<Entry> entries() {
         return entries;
+    }
+
+    /** 返回副本，调用方改动不会影响 plan。 */
+    public int[] requiredChambers() {
+        return requiredChambers.clone();
     }
 
     public String fingerprint() {

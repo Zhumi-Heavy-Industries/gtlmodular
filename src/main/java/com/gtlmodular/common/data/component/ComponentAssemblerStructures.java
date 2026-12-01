@@ -20,30 +20,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * GTO「部件组装机」的两个静态结构（不做 GTO 的可选模块/原地升级，直接拆成两台多方块）。
+ * GTO「部件组装机」合并后的唯一结构：本体 + ASSEMBLY 扩展合体，29×6×13。
  *
- * <ul>
- *   <li><b>BASE</b>：GTO 本体 7×5×5；控制器在正面底部正中（GTO 的 {@code B}）。</li>
- *   <li><b>FULL</b>：本体 + ASSEMBLY 扩展合体，29×6×13。GTO 的 multiblockpro 把本体的
- *       {@code MODULE_OUT}（控制器、朝后）与扩展的 {@code MODULE_IN}（{@code @}、朝前）对接，
- *       本体的 {@code MODULE_OUT} 目标格 = 控制器格 + 朝向一步 ⇒ 本体正好嵌进扩展正面中央的凹槽
- *       （x 11..17、y 0..4、z 1..5，控制器在 z=1），扩展自身的包围盒仍是 29×6×13。</li>
- * </ul>
+ * <p>控制器在正面底部正中；BASE 本体（原基础机的 7×5×5）嵌在扩展正面中央的凹槽
+ * （x 11..17、y 0..4、z 1..5，控制器在 z=1）。结构升级 1 级只检查 BASE 格
+ * （大写 A~J / S，其余格被 Add 替换成 any()），2 级才检查扩展段格（小写）。
+ *
+ * <p>扩展段的舱面位 {@code Q} 与激光位 {@code L} 用<b>无计数</b>谓词，
+ * 以满足 Add 3.6.2 对二级格 "不能是控制器或计数部件" 的硬约束。
  *
  * <p>方块按 GTO 原结构的符号映射；GTO 专属方块里只有
- * {@code TITANIUM_NITRIDE_CERAMIC_IMPACT_RESISTANT_MECHANICAL_BLOCK}（符号 {@code l}）在包里没有，
+ * {@code TITANIUM_NITRIDE_CERAMIC_IMPACT_RESISTANT_MECHANICAL_BLOCK}（原符号 {@code l}、现二级位 {@code L}）在包里没有，
  * 按需求替换成 GTCEu 的「激光安全机械方块」（{@code gtceu:laser_safe_engraving_casing}）。
  * 其余 GTO 方块（multifunctional / process / oxidation-resistant hastelloy N）在本包由 gtlcore 提供，
  * 按 id 取；取不到时回落到钢制机壳。
  */
 final class ComponentAssemblerStructures {
-
-    static final int BASE_WIDTH = 7;
-    static final int BASE_HEIGHT = 5;
-    static final int BASE_LENGTH = 5;
-    static final int FULL_WIDTH = 29;
-    static final int FULL_HEIGHT = 6;
-    static final int FULL_LENGTH = 13;
 
     private static final String[] CAL_TIERS = {
             "lv", "mv", "hv", "ev", "iv", "luv", "zpm", "uv", "uhv", "uev", "uiv", "uxv", "opv", "max"
@@ -51,35 +43,67 @@ final class ComponentAssemblerStructures {
 
     private ComponentAssemblerStructures() {}
 
-    static BlockPattern buildBase(MultiblockMachineDefinition definition) {
-        return build(definition, BASE_SLICES, false, null);
-    }
-
     static BlockPattern buildFull(MultiblockMachineDefinition definition) {
         // 结构外壳仍接受 LV~MAX 任意档；IV 只约束「配方里的外壳输入」，不约束结构。
-        return build(definition, FULL_SLICES, true, null);
+        return build(definition, FULL_SLICES);
     }
 
-    private static BlockPattern build(MultiblockMachineDefinition definition, String[][] slices, boolean laser,
-                                      String casingTier) {
+    /** 结构升级分类用：完整型的切片表。 */
+    public static String[][] fullSlices() {
+        return FULL_SLICES;
+    }
+
+    /**
+     * 一级形态（原基础机）占用的符号：BASE 本体用大写 A~J 与控制器 S。
+     * 扩展段全用小写，二者无交集，因此按字符即可给 Add 的 StructureTierLayout 分类。
+     */
+    private static final String TIER1_CHARS = "AaCD EFGHIJS";
+
+    /** Add 结构升级的分类器：BASE 格 = 1 级，扩展段格 = 2 级。 */
+    public static boolean isTier2Cell(char ch) {
+        return TIER1_CHARS.indexOf(ch) < 0;
+    }
+
+    private static BlockPattern build(MultiblockMachineDefinition definition, String[][] slices) {
         FactoryBlockPattern pattern = FactoryBlockPattern.start();
         for (String[] slice : slices) {
             pattern.aisle(slice);
         }
 
         TraceabilityPredicate io = Predicates.autoAbilities(definition.getRecipeTypes());
-        TraceabilityPredicate laserHatch = Predicates.abilities(PartAbility.INPUT_LASER).setMaxGlobalLimited(2);
         TraceabilityPredicate extra = Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1)
-                .or(Predicates.abilities(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1));
-        // ★ 2026-10-31：激光输入仓只允许放在 l 位（激光安全机械方块），a/q/A/d 都不再接受。
+                .or(Predicates.abilities(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1))
+                // ★ 2026-11-05：线程仓（自定义 PartAbility，autoAbilities 不带它）。
+                //   装仓后引擎线程数 = 仓的当前设定值；没装时保持 v1=4 / v2=8（见机器 baseThreads）。
+                .or(Predicates.abilities(
+                        com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH)
+                        .setMaxGlobalLimited(1))
+                // 超频仓：凡可插线程仓的机器都同样可插
+                .or(com.gtlmodular.common.data.fuel.OverclockHatches.predicate())
+                .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate());
         TraceabilityPredicate hatchable = Predicates.blocks(GTBlocks.CASING_STEEL_SOLID.get()).or(io).or(extra);
-        TraceabilityPredicate laserSafe = Predicates.blocks(GCyMBlocks.CASING_LASER_SAFE_ENGRAVING.get());
         TraceabilityPredicate steel = Predicates.blocks(GTBlocks.CASING_STEEL_SOLID.get());
-        if (laser) {
-            laserSafe = laserSafe.or(laserHatch);
-        }
 
-        TraceabilityPredicate calCasings = calCasings(casingTier);
+        // ★ 结构升级二级格的舱面/激光位必须不带计数限制：Add 3.6.2 的
+        //   StructureTierLayout.collect() 对二级格强制 predicate.limited.isEmpty()。
+        //   这里只做能力识别（scan 仍能认出舱面），数量约束交给一级 BASE 的 hatchable。
+        TraceabilityPredicate ioNoLimit = Predicates.abilities(PartAbility.INPUT_ENERGY)
+                .or(Predicates.abilities(PartAbility.OUTPUT_ENERGY))
+                .or(Predicates.abilities(PartAbility.IMPORT_ITEMS))
+                .or(Predicates.abilities(PartAbility.EXPORT_ITEMS))
+                .or(Predicates.abilities(PartAbility.IMPORT_FLUIDS))
+                .or(Predicates.abilities(PartAbility.EXPORT_FLUIDS));
+        TraceabilityPredicate extraNoLimit = Predicates.abilities(PartAbility.MAINTENANCE)
+                .or(Predicates.abilities(PartAbility.PARALLEL_HATCH))
+                .or(Predicates.abilities(com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH))
+                .or(Predicates.abilities(com.gtlmodular.common.data.fuel.OverclockHatches.OVERCLOCK_HATCH))
+                .or(Predicates.abilities(com.gtlmodular.common.data.fuel.AccelerateHatches.ACCELERATE_HATCH));
+        TraceabilityPredicate hatchableNoLimit = Predicates.blocks(GTBlocks.CASING_STEEL_SOLID.get())
+                .or(ioNoLimit).or(extraNoLimit);
+        TraceabilityPredicate laserSafeNoLimit = Predicates.blocks(GCyMBlocks.CASING_LASER_SAFE_ENGRAVING.get())
+                .or(Predicates.abilities(PartAbility.INPUT_LASER));
+
+        TraceabilityPredicate calCasings = calCasings();
         Block multiFunctional = block("gtlcore:multi_functional_casing", GTBlocks.CASING_STEEL_SOLID.get());
         Block processCasing = block("gtlcore:process_machine_casing", GTBlocks.CASING_STEEL_SOLID.get());
         Block oxidation = block("gtlcore:oxidation_resistant_hastelloy_n_mechanical_casing",
@@ -99,7 +123,6 @@ final class ComponentAssemblerStructures {
                 .where('I', Predicates.blocks(Blocks.IRON_BARS))
                 .where('J', Predicates.blocks(GTBlocks.CASING_STEEL_GEARBOX.get()))
                 // ASSEMBLY 扩展
-                .where('q', hatchable)
                 .where('b', calCasings)
                 .where('c', Predicates.blocks(GCyMBlocks.CASING_NONCONDUCTING.get()))
                 .where('d', steel)
@@ -110,27 +133,20 @@ final class ComponentAssemblerStructures {
                 .where('i', Predicates.blocks(ChemicalHelper.getBlock(TagPrefix.frameGt, GTMaterials.Trinium)))
                 .where('j', Predicates.blocks(processCasing))
                 .where('k', Predicates.blocks(oxidation))
-                .where('l', laserSafe)
                 .where('m', Predicates.blocks(GTBlocks.CASING_LAMINATED_GLASS.get()))
                 .where('n', Predicates.blocks(GTBlocks.CASING_TEMPERED_GLASS.get()))
                 .where('o', Predicates.blocks(GTBlocks.CASING_POLYTETRAFLUOROETHYLENE_PIPE.get()))
                 .where('p', Predicates.blocks(Blocks.IRON_BARS))
+                // 二级扩展段舱面/激光位（无计数版本，见上面的说明）
+                .where('Q', hatchableNoLimit)
+                .where('L', laserSafeNoLimit)
                 .build();
     }
 
-    /** gtlcore 的部件装配线外壳；{@code minTier == null} 接受 LV~MAX 任意档，否则接受“该档及以上”。 */
-    private static TraceabilityPredicate calCasings(String minTier) {
-        int start = 0;
-        if (minTier != null) {
-            for (int i = 0; i < CAL_TIERS.length; i++) {
-                if (CAL_TIERS[i].equals(minTier)) {
-                    start = i;
-                    break;
-                }
-            }
-        }
-        List<Block> list = new ArrayList<>(CAL_TIERS.length - start);
-        for (int i = start; i < CAL_TIERS.length; i++) {
+    /** gtlcore 的部件装配线外壳，接受 LV~MAX 任意档；缺失时回落钢制机壳。 */
+    private static TraceabilityPredicate calCasings() {
+        List<Block> list = new ArrayList<>(CAL_TIERS.length);
+        for (int i = 0; i < CAL_TIERS.length; i++) {
             Block block = BuiltInRegistries.BLOCK.get(
                     new ResourceLocation("gtlcore", "component_assembly_line_casing_" + CAL_TIERS[i]));
             if (block != Blocks.AIR) {
@@ -149,43 +165,7 @@ final class ComponentAssemblerStructures {
         return block == Blocks.AIR ? fallback : block;
     }
 
-    private static final String[][] BASE_SLICES = {
-        {
-            "AaaaaaA",
-            "ACDDDCA",
-            "ACDDDCA",
-            "ACDDDCA",
-            "AAAAAAA",
-        },
-        {
-            "aAEEEAa",
-            "FG   GF",
-            "FG   GF",
-            "FG   GF",
-            "AACACAA",
-        },
-        {
-            "aAEEEAa",
-            "FHI IHF",
-            "FJI IJF",
-            "FG   GF",
-            "AACACAA",
-        },
-        {
-            "aAEEEAa",
-            "FG   GF",
-            "FG   GF",
-            "FG   GF",
-            "AACACAA",
-        },
-        {
-            "AaaSaaA",
-            "ACDDDCA",
-            "ACDDDCA",
-            "ACDDDCA",
-            "AAAAAAA",
-        },
-    };
+
 
     private static final String[][] FULL_SLICES = {
         {
@@ -197,59 +177,59 @@ final class ComponentAssemblerStructures {
             " ccccccccccccccccccccccccccc ",
         },
         {
-            "qdddddddddddddddddddddddddddq",
-            "qhmmmmmmmmhdhnnnhdhmmmmmmmmhq",
-            "qhmmmmmmmmhdhnnnhdhmmmmmmmmhq",
-            "qhmmmmmmmmhdhnnnhdhmmmmmmmmhq",
-            "qdddddddddddddddddddddddddddq",
+            "QdddddddddddddddddddddddddddQ",
+            "QhmmmmmmmmhdhnnnhdhmmmmmmmmhQ",
+            "QhmmmmmmmmhdhnnnhdhmmmmmmmmhQ",
+            "QhmmmmmmmmhdhnnnhdhmmmmmmmmhQ",
+            "QdddddddddddddddddddddddddddQ",
             " cffc  cffc cfffc cffc  cffc ",
         },
         {
-            "qeeeeeeeeeedeeeeedeeeeeeeeeeq",
+            "QeeeeeeeeeedeeeeedeeeeeeeeeeQ",
             "b                           b",
-            "q          j     j          q",
+            "Q          j     j          Q",
             "b                           b",
-            "qdhhddddhhdddhdhdddhhddddhhdq",
+            "QdhhddddhhdddhdhdddhhddddhhdQ",
             " chhc  chhc chfhc chhc  chhc ",
         },
         {
-            "qffffffffffdfffffdffffffffffq",
+            "QffffffffffdfffffdffffffffffQ",
             "biiiiiiiiii  p p  iiiiiiiiiib",
-            "q          j p p j          q",
+            "Q          j p p j          Q",
             "bjjjjjjjjjj       jjjjjjjjjjb",
-            "qdhhddddhhdddhdhdddhhddddhhdq",
+            "QdhhddddhhdddhdhdddhhddddhhdQ",
             " chhc  chhc chfhc chhc  chhc ",
         },
         {
-            "qggggggggggdgggggdggggggggggq",
+            "QggggggggggdgggggdggggggggggQ",
             "b                           b",
-            "qggggggggggjgggggjggggggggggq",
+            "QggggggggggjgggggjggggggggggQ",
             "b                           b",
-            "qdhhddddhhdddhdhdddhhddddhhdq",
+            "QdhhddddhhdddhdhdddhhddddhhdQ",
             " chhc  chhc chfhc chhc  chhc ",
         },
         {
-            "qffffffffffdfffffdffffffffffq",
+            "QffffffffffdfffffdffffffffffQ",
             "biiiiiiiiii  p p  iiiiiiiiiib",
-            "q          j p p j          q",
+            "Q          j p p j          Q",
             "bjjjjjjjjjj       jjjjjjjjjjb",
-            "qdhhddddhhdddhdhdddhhddddhhdq",
+            "QdhhddddhhdddhdhdddhhddddhhdQ",
             " chhc  chhc chfhc chhc  chhc ",
         },
         {
-            "qeeeeeeeeeedeeeeedeeeeeeeeeeq",
+            "QeeeeeeeeeedeeeeedeeeeeeeeeeQ",
             "b                           b",
-            "q          j     j          q",
+            "Q          j     j          Q",
             "b                           b",
-            "qdhhddddhhdddhdhdddhhddddhhdq",
+            "QdhhddddhhdddhdhdddhhddddhhdQ",
             " chhc  chhc chfhc chhc  chhc ",
         },
         {
-            "qddddddddddAaaaaaAddddddddddq",
-            "qhdo oo odhACDDDCAhdo oo odhq",
-            "qhdo oo odhACDDDCAhdo oo odhq",
-            "qhd      dhACDDDCAhd      dhq",
-            "qddddddddddAAAAAAAddddddddddq",
+            "QddddddddddAaaaaaAddddddddddQ",
+            "Qhdo oo odhACDDDCAhdo oo odhQ",
+            "Qhdo oo odhACDDDCAhdo oo odhQ",
+            "Qhd      dhACDDDCAhd      dhQ",
+            "QddddddddddAAAAAAAddddddddddQ",
             " cffc  cffc cfffc cffc  cffc ",
         },
         {
@@ -262,24 +242,24 @@ final class ComponentAssemblerStructures {
         },
         {
             " ckffffffkcaAEEEAackffffffkc ",
-            "  lo oo ol FHI IHF lo oo ol  ",
-            "  lo oo ol FJI IJF lo oo ol  ",
+            "  Lo oo oL FHI IHF Lo oo oL  ",
+            "  Lo oo oL FJI IJF Lo oo oL  ",
             "  knnnnnnk FG   GF knnnnnnk  ",
             "  c      c AACACAA c      c  ",
             "                             ",
         },
         {
             " ckffffffkcaAEEEAackffffffkc ",
-            "  lo oo ol FG   GF lo oo ol  ",
-            "  lo oo ol FG   GF lo oo ol  ",
+            "  Lo oo oL FG   GF Lo oo oL  ",
+            "  Lo oo oL FG   GF Lo oo oL  ",
             "  knnnnnnk FG   GF knnnnnnk  ",
             "  c      c AACACAA c      c  ",
             "                             ",
         },
         {
             " ckffffffkcAaaSaaAckffffffkc ",
-            "  l      l ACDDDCA l      l  ",
-            "  l      l ACDDDCA l      l  ",
+            "  L      L ACDDDCA L      L  ",
+            "  L      L ACDDDCA L      L  ",
             "  knnnnnnk ACDDDCA knnnnnnk  ",
             "  c      c AAAAAAA c      c  ",
             "                             ",

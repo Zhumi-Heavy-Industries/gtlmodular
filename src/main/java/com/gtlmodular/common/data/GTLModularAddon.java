@@ -117,6 +117,66 @@ public class GTLModularAddon implements IGTAddon {
         // 没有需要在 addon 初始化阶段做的事（材料在 MaterialEvent 里注册）
     }
 
+    /**
+     * ★ <b>配方生成的正式入口</b>：GTCEu 在数据包配方生成阶段遍历 {@code AddonFinder.getAddons()}
+     * 逐个调 {@code addon.addRecipes(consumer)}（证据：GTCEu 1.4.4 {@code GTRecipes.java:91}）。
+     * 本模组装配线配方已在用同一套写法。
+     *
+     * <p>{@code 2026-11-25}：力场压模零件工厂的「零部件加工」配方从 112 个手写 JSON
+     * 改成按材料注册表现场生成，见
+     * {@link com.gtlmodular.common.data.fieldforge.FieldExtruderPartsRecipes}。</p>
+     */
+    @Override
+    public void addRecipes(java.util.function.Consumer<net.minecraft.data.recipes.FinishedRecipe> provider) {
+        com.gtlmodular.common.data.fieldforge.FieldExtruderPartsRecipes.addRecipes(provider);
+    }
+
+    /**
+     * ★ 0.3.563/564 去重：GTCEu 的 {@code MaterialRecipeHandler}/{@code PartsRecipeHandler} 会为带
+     * {@code GENERATE_FRAME}/{@code GENERATE_PLATE}/{@code FORCE_GENERATE_BLOCK}/{@code hasFluid()}
+     * 的材料自动生成一整套「框架 / 板 / 双层板 / 锭 / 粒 / 块」形态配方，而我们数据包里为同样材料
+     * 又手写了**同输入同产物**的版本（只把 EUt/时长调成 GTO 口径）。两条配方 JEI 里看起来就是
+     * 「两个同样的配方」，普通机器两条都能跑，但**按样板反查要求唯一命中的系统**
+     * （GTO / Enhancedcore 的订单路由、样板编码）会因 2 条候选判歧义而拒绝下单。
+     *
+     * <p>走 GTCEu 官方 addon 钩子 {@link IGTAddon#removeRecipes}（调用点在
+     * {@code GTRecipes.recipeRemoval()}，严格早于 {@code recipeAddition()}）只挡**自动生成**的那批，
+     * 保留我们手写、带调参的那一条 —— 物品形态与材料链一个都不动，仅消除同表重复。
+     *
+     * <p>0.3.563：恒星链 3 味合金 × 3 类 = 9 条。
+     * 0.3.564 追加：
+     * <ul>
+     *   <li>hpfc 的 ABS / 聚苯乙烯（各有 {@code .ingot().dust().fluid() + GENERATE_PLATE +
+     *       FORCE_GENERATE_BLOCK}）13 条：压缩锭/粒→块、粒→锭、流体+模具→锭/粒/板/块、块+模具→锭；</li>
+     *   <li>{@code chromatic_glass}（{@code GENERATE_PLATE + fluid}）的流体+板模具→板 1 条。</li>
+     * </ul>
+     * 刻意**不过滤**的两条（输入/产物不同，不构成歧义）：
+     * {@code cut_<abs|polystyrene>_block_to_plate} 我们多 24mB 水；
+     * {@code extrude_polystyrene_ingot_to_foil} GTCEu 出 4 片、我们出 1 片（GTO 口径）。
+     */
+    @Override
+    public void removeRecipes(java.util.function.Consumer<net.minecraft.resources.ResourceLocation> consumer) {
+        // 0.3.563：恒星链 3 味合金 × 框架/板/双层板
+        for (String material : new String[] {"babbitt_alloy", "depleted_uranium_alloy", "trinaquadalloy"}) {
+            consumer.accept(GTCEu.id("assemble_" + material + "_frame"));
+            consumer.accept(GTCEu.id("bend_" + material + "_to_plate"));
+            consumer.accept(GTCEu.id("bend_" + material + "_plate_to_double_plate"));
+        }
+        // 0.3.564：hpfc 两味聚合物（来源 MaterialRecipeHandler / PartsRecipeHandler 逐条对照）
+        for (String polymer : new String[] {"abs", "polystyrene"}) {
+            consumer.accept(GTCEu.id("compress_" + polymer + "_to_block"));          // 9 锭 → 块
+            consumer.accept(GTCEu.id("compress_" + polymer + "_nugget_to_ingot"));   // 9 粒 → 锭
+            consumer.accept(GTCEu.id("solidify_" + polymer + "_to_ingot"));          // 流体 + 锭模具 → 锭
+            consumer.accept(GTCEu.id("solidify_" + polymer + "_to_nugget"));         // 流体 + 粒模具 → 9 粒
+            consumer.accept(GTCEu.id("solidify_" + polymer + "_to_plate"));          // 流体 + 板模具 → 板
+            consumer.accept(GTCEu.id("solidify_" + polymer + "_block"));             // 流体 + 块模具 → 块
+        }
+        consumer.accept(GTCEu.id("alloy_smelt_abs_to_ingot"));                        // 块 + 锭模具 → 9 锭
+        // 0.3.564：彩色玻璃板（tentacle 链）
+        consumer.accept(GTCEu.id("solidify_chromatic_glass_to_plate"));
+        GTLModular.LOGGER.info("[gtlmodular] 配方去重：已过滤 23 条 GTCEu 自动配方（恒星链 9 + hpfc 13 + 彩色玻璃 1），保留手写调参版");
+    }
+
     @Override
     public String addonModId() {
         return GTLModular.MOD_ID;
@@ -235,6 +295,7 @@ public class GTLModularAddon implements IGTAddon {
                 .iconSet(MaterialIconSet.METALLIC)
                 .dust()
                 .ingot()
+                .fluid()
                 .blastTemp(3000)
                 .flags(MaterialFlags.GENERATE_FRAME)
                 .buildAndRegister();
@@ -245,6 +306,7 @@ public class GTLModularAddon implements IGTAddon {
                 .secondaryColor(0x8A8A96)
                 .iconSet(MaterialIconSet.METALLIC)
                 .dust()
+                .fluid()
                 .flags(MaterialFlags.GENERATE_FRAME)
                 .buildAndRegister();
 
@@ -262,6 +324,7 @@ public class GTLModularAddon implements IGTAddon {
                 .iconSet(MaterialIconSet.METALLIC)
                 .dust()
                 .ingot()
+                .fluid()
                 .blastTemp(10800)
                 .flags(MaterialFlags.GENERATE_FRAME)
                 .buildAndRegister();
@@ -380,6 +443,12 @@ public class GTLModularAddon implements IGTAddon {
         //   magnesium_oxide_ceramic）。同样必须在 MaterialEvent 窗口里注册，否则 GTCEu 不会为它们
         //   生成 dust / ingot / plate / frame 等形态物品（结构里要用的 frame 就出自这里）。
         com.gtlmodular.common.data.stellar.StellarForgeMaterials.register();
+
+        // ★ 2026-11-02：GTO 高维等离子聚变核心材料链 —— 本包缺 5 味材料
+        //   （abs / polystyrene / strontium_sulfate / cobalt_oxide_ceramic /
+        //   strontium_carbonate_ceramic）。ABS 机壳链要先有 abs_plate + polystyrene_foil，
+        //   所以必须在这个窗口注册；陶瓷只出粉（粗坯/块/砖/薄片是普通物品，见 HpfcItems）。
+        com.gtlmodular.common.data.hpfc.HpfcMaterials.register();
     }
 
     /**

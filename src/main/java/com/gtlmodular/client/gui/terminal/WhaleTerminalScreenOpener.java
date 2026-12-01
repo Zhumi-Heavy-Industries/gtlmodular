@@ -9,6 +9,8 @@ public final class WhaleTerminalScreenOpener {
     private WhaleTerminalScreenOpener() {}
 
     public static void open(InteractionHand hand) {
-        Minecraft.getInstance().setScreen(new WhaleTerminalScreen(hand));
+        // v31 印刷档案版三页自绘界面；旧的 WhaleTerminalScreen / PlateScreen 保留，便于回退对照。
+        Minecraft.getInstance().setScreen(
+                new com.gtlmodular.client.gui.terminal.print.TerminalScreen(hand, false));
     }
 }

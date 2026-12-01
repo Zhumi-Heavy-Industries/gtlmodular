@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
  * （{@link MoltenPatternAssemblyPartMachine}，继承 gtlcore 具体类 {@code MEPatternBufferPartMachine}）。
  *
  * <h3>本片真正的工作量在哪</h3>
- * 惰性机那边接口方法几乎都能"一对一转发到已有方法"；现役机<b>只有四个 NBT 方法</b>
+ * 原惰性总成那边接口方法几乎都能"一对一转发到已有方法"；现役机<b>只有四个 NBT 方法</b>
  * （{@code copyToTag/copyFromTag/pasteFromTag/cutToTag}，且坐标系是 gtlcore 的固定 128/640），
  * {@code growCapacityFor*} / {@code getCapacity()} / {@code onPatternInventoryChanged()}
  * <b>一个都没有</b>。所以：
@@ -74,7 +74,7 @@ public final class MoltenPatternArchiveTarget implements PatternArchiveTarget {
      * <p>落点是引擎第 ② 步（{@link LazyPatternArchiveCodec#apply}）：这一句返回 false ⇒
      * 引擎立刻以 {@code gtlmodular.pattern_assembly.archive.result.reject} 整体拒绝，
      * 此刻<b>还没扩容（不可能扩）、还没碰任何槽</b>。现役机 {@code capacity() == maxCapacity()}
-     * ⇒ 这个分支比惰性机更早、更频繁地命中，这是<b>正确行为</b>（设计稿第四条）。
+     * ⇒ 这个分支比原惰性总成更早、更频繁地命中，这是<b>正确行为</b>（设计稿第四条）。
      */
     @Override
     public boolean canFit(int needed) {
@@ -165,7 +165,7 @@ public final class MoltenPatternArchiveTarget implements PatternArchiveTarget {
     // ==================================================================================
 
     /**
-     * <b>no-op</b>：现役机容量不可变（注册期固定），惰性机那套"批量一次扩容"在这里无事可做。
+     * <b>no-op</b>：现役机容量不可变（注册期固定），原惰性总成那套"批量一次扩容"在这里无事可做。
      *
      * <p>为什么这里可以安全地什么都不做：引擎在调本方法<b>之前</b>已经用
      * {@link #canFit(int)} 做过整体拒绝 ⇒ 走到这里时 {@code needed <= maxCapacity} 必然成立

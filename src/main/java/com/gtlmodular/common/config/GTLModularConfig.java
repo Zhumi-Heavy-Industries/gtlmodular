@@ -103,6 +103,15 @@ public final class GTLModularConfig {
                             "闸门一律 fail-open：样板解析不出来 / 出任何异常都放行，绝不会让机器卡死。")
                     .define("patternAssembly.identityGate", true);
 
+    private static final ForgeConfigSpec.BooleanValue PATTERN_STRONG_MATCH =
+            BUILDER.comment("猪咪样板总成的「样板强匹配」开关（默认关；对齐山海样板总成的强匹配口径）",
+                            "开：只按「配方类型 + 完整配方 ID」执行 —— 样板 NBT 没有配方 ID/类型、",
+                            "ID 缺少类型前缀、该类型下找不到这个 ID、样板内容与配方 ID 不符，一律拒绝且不找替补。",
+                            "拒绝原因分四类（看日志「强匹配拒绝」）：missing / prefix / unresolved / identity。",
+                            "关（默认）：没有精确配方 ID 时允许按样板内容推断（老样板直接可用）。",
+                            "注意：打开后，仓里没有身份 NBT 的老样板会被拒绝，直到它们被自动补写身份（成型后约 1 秒）。")
+                    .define("patternAssembly.strongMatch", false);
+
     private static final ForgeConfigSpec.BooleanValue AUTO_RECIPE_MODE_SWITCH =
             BUILDER.comment("猪咪样板总成的「自动切换配方模式」开关（默认开）",
                             "开：当前模式下机器已经跑不动（IDLE/WAITING，即这一模式的料吃完或卡住）时，",
@@ -112,6 +121,28 @@ public final class GTLModularConfig {
                             "切过去 40 tick 还没开跑的类型会被临时拉黑 200 tick，防止两个模式之间来回横跳。",
                             "关：只保留「AE 推样板时按槽位锁模式」的行为（不做主动轮询）。")
                     .define("patternAssembly.autoRecipeModeSwitch", true);
+
+    private static final ForgeConfigSpec.BooleanValue ENGINE_HOST_SKIP_MODE_SWITCH =
+            BUILDER.comment("★ 0.3.568：引擎主机不再切换配方模式（默认开）",
+                            "开：主机逻辑实现 IThreadBatchLogic（我们自己的线程引擎，含 NAC / 模块主机）时，",
+                            "  猪咪样板总成不再主动切模式、也不在推样板时锁模式 —— 引擎本来就轮转扫描全部配方表，",
+                            "  几条线程各跑各的表，切模式反而会 resetRecipeLogic() 清掉在跑的批次且不退料。",
+                            "  玩家的模式选择不受影响（手动切换照常落）。",
+                            "关：逐字回到旧行为（所有主机都照旧切模式），用于回退。",
+                            "无引擎主机（恒星熔炉 / 原版 GTCEu 机器）不受本开关影响，照旧靠切模式轮表。")
+                    .define("patternAssembly.engineHostSkipModeSwitch", true);
+
+    private static final ForgeConfigSpec.IntValue PATTERN_OUTPUT_TRANSFER_LIMIT =
+            BUILDER.comment("猪咪样板总成 / 超级总成：产物回 ME 网络时「每轮最多调用多少次插入」（默认 512，范围 1~1024）",
+                            "★ 语义（0.3.567 修正，照上游 gtladditions 超级样板总成字节码）：这是**每轮插入调用次数**上限，",
+                            "  不是「每键推多少个」。每次调用把某个产物的**全部量**交给 AE，网络收多少插多少，",
+                            "  插不完在同一产物上继续插到清零。所以默认 512 时单种产物一轮就能回网成千上万个。",
+                            "旧版（0.3.566 及以前）误解为「每键每轮 512 个」，导致 16384 并行时输出极慢 —— 已修。",
+                            "每轮间隔由 gtlcore.yaml 的 MEPatternOutputMin/Max 决定（本实例 3 tick）。",
+                            "★ 本项是**全局权威值**：每次取值与读档都会用它覆盖方块存档里的旧上限，",
+                            "  所以已经放下的老总成也会跟着改（无需拆机重放）；调完在游戏内配置界面保存即生效。",
+                            "一般无需改动；调低只会限制单轮能处理的产物**种类数**（512 种足够多）。")
+                    .defineInRange("patternAssembly.outputTransferLimit", 512, 1, 1024);
 
     private static final ForgeConfigSpec.BooleanValue PATTERN_DEBUG_LOGS =
             BUILDER.comment("猪咪样板总成的「调试日志」开关（默认关）",
@@ -123,6 +154,25 @@ public final class GTLModularConfig {
                             "  ①『XX 被合成 CPU 占用』死锁提示；",
                             "  ②『身份闸拒绝配方』误挡提示。")
                     .define("patternAssembly.debugPatternLogs", false);
+
+    private static final ForgeConfigSpec.BooleanValue PATTERN_CATALYST_AUTO_SUPPLY =
+            BUILDER.comment("猪咪样板总成的「库存催化剂 / 免塞催化剂」开关（默认开）",
+                            "GT 配方里有一类输入是「不消耗」的（chance == 0，例如模具、催化床、催化基底）。",
+                            "开：机器自己从该样板槽解出配方、认出这些不消耗输入，并在 ME 网络里确实有存量时",
+                            "    自动往该槽的催化剂仓放一个 gtlcore 的虚拟原料标记 —— 玩家不再需要手动塞催化剂，",
+                            "    该输入按「不消耗、不限量」参与配方匹配，真正的物品始终留在 ME 网络里。",
+                            "    换样板后不再需要的虚拟标记会自动清掉；真实催化剂物品/流体一格都不动。",
+                            "关：退回老行为（玩家手动往专属催化剂槽塞催化剂或虚拟原料）。",
+                            "安全线：配方真会消耗的输入绝不会被虚拟供给；任何一步解不出来都自动放行（fail-open）。")
+                    .define("patternAssembly.catalystAutoSupply", true);
+
+    private static final ForgeConfigSpec.BooleanValue PATTERN_CATALYST_AE_FILTER =
+            BUILDER.comment("猪咪样板总成的「催化剂对 AE 隐藏」开关（默认开；依赖上面的自动供给）",
+                            "开：某个样板槽的催化剂已经全部由机器自动供给时，报给 AE 的样板会摘掉这些催化剂输入。",
+                            "    这样 AE 的合成计划就不会按批数索要催化剂（否则 64 批就要 64 个催化剂，",
+                            "    哪怕机器一个都不会消耗）。没供给上的样板原样报给 AE，行为与老版本一致。",
+                            "关：只做机器侧自动供给，AE 仍按样板声明索要催化剂（大批量下单可能被催化剂数量卡住）。")
+                    .define("patternAssembly.catalystAeFilter", true);
 
     // ---- 纳米芯片组装复合体（NAC，GTNH 移植） ----
 
@@ -158,7 +208,7 @@ public final class GTLModularConfig {
             BUILDER.comment("NAC 主机强制零耗电（默认开）",
                             "true （默认）：主机与模块不消耗任何 EU（供调试/验收用）；",
                             "false：恢复正常的无线电网/能源仓扣电。")
-                    .define("nanochipComplex.freeEnergy", true);
+                    .define("nanochipComplex.freeEnergy", false);
 
     /**
      * 主机 5 秒总成节拍的日志开关（默认开）—— P3 验收要求「日志可见第 N 拍」。
@@ -758,7 +808,393 @@ public final class GTLModularConfig {
                             "false：被过滤的产物原样交回余量，交给有普通输出仓的机器继续处理。")
                     .define("outputAssembly.voidFiltered", true);
 
+    // ==================================================================
+    // 奈亚拉托提普之触 · 中央黑日（nyarlathotepFx）
+    //
+    // 2026-11-02（0.3.328）：上一版的「五层不稳定特效 + 五个千面相」全部移除，
+    // 只保留结构正中心的一个不透明黑日（+ 视界亮环 / 日冕 / 吸积盘 / 辐射 / 向心流）。
+    // 位置 = 控制器局部 (0, 0, -24)（结构 165×48×49 的几何中心，也是中央菱形核心的中心）。
+    //
+    // 全部运行期现读；读取一律走下面 readXxx 兜底，配置未加载时回落默认值。
+    // ⚠️ 本节必须在 SPEC = BUILDER.build() 之前。
+    // ==================================================================
+
+    /**
+     * ★ <b>总开关</b>（{@code nyarlathotepFx.enable}，默认 <b>{@code false}</b> = 关闭）。
+     *
+     * <p>沿用 0.3.304 的玩家口径「默认关闭 + 游戏内 F10 切换」。黑日本身很轻
+     * （默认半径下约 1600 quads/台），想常开就把这一项改成 true。
+     */
+    private static final ForgeConfigSpec.BooleanValue NYARLATHOTEP_FX_ENABLE =
+            BUILDER.comment("奈亚中央黑日总开关（★ 默认 false = 关闭；游戏内按 F10 可随时切换，切换后立即写回本文件、重进游戏保持）",
+                            "Master switch for the Nyarlathotep central black sun (default false; press F10 in game to toggle, written back to this file).",
+                            "false（默认）：完全不扫描控制器、不绘制任何东西（零开销）；",
+                            "true：扫描 scanRadius 格内的奈亚控制器，在结构正中心画一个黑日；",
+                            "★ 游戏内切换键：F10（可在「按键设置 → GTL·熔岩模块化机组」里改）。")
+                    .define("nyarlathotepFx.enable", false);
+
+    /** 黑核半径。 */
+    private static final ForgeConfigSpec.DoubleValue NYARLATHOTEP_FX_CORE_RADIUS =
+            BUILDER.comment("黑日核心半径（方块；默认 6.5，范围 3.0 ~ 10.0）",
+                            "Black sun core radius in blocks (default 6.5, range 3.0..10.0).",
+                            "6.5 = 正好盖住结构正中心的菱形核心、又给光环/吸积盘留出空间；",
+                            "光环、吸积盘、辐射、向心流全部按同一比例缩放。")
+                    .defineInRange("nyarlathotepFx.coreRadius", 6.5D, 3.0D, 10.0D);
+
+    /** 光环/吸积盘亮度。 */
+    private static final ForgeConfigSpec.DoubleValue NYARLATHOTEP_FX_INTENSITY =
+            BUILDER.comment("黑日光环/吸积盘亮度倍率（默认 1.0，范围 0.0 ~ 4.0）",
+                            "Black sun corona / accretion disk brightness (default 1.0, range 0.0..4.0).",
+                            "只乘加性发光层，不影响不透明的黑色核心。")
+                    .defineInRange("nyarlathotepFx.intensity", 1.0D, 0.0D, 4.0D);
+
+    /** 扫描半径。 */
+    private static final ForgeConfigSpec.IntValue NYARLATHOTEP_FX_SCAN_RADIUS =
+            BUILDER.comment("控制器扫描半径（方块；默认 48，范围 16 ~ 128）",
+                            "Controller scan radius in blocks (default 48, range 16..128).",
+                            "以玩家所在 16³ 区段为基准向外扩：48 ⇒ 每轴 7 个区段 = 343 区段/轮；",
+                            "调大能更早发现远处的机器，但每轮区段数按三次方增长。")
+                    .defineInRange("nyarlathotepFx.scanRadius", 48, 16, 128);
+
+    /** 扫描间隔。 */
+    private static final ForgeConfigSpec.IntValue NYARLATHOTEP_FX_SCAN_INTERVAL_TICKS =
+            BUILDER.comment("两轮扫描之间的最小间隔（tick；默认 10，范围 1 ~ 200）",
+                            "Minimum ticks between two scan sweeps (default 10, range 1..200).",
+                            "10 tick = 0.5 秒；调大更省客户端 CPU、拆建后的更新更迟钝。")
+                    .defineInRange("nyarlathotepFx.scanIntervalTicks", 10, 1, 200);
+
+    /** 绘制距离上限。 */
+    private static final ForgeConfigSpec.IntValue NYARLATHOTEP_FX_DRAW_DISTANCE =
+            BUILDER.comment("绘制距离上限（方块；默认 384，范围 64 ~ 1024）",
+                            "Maximum draw distance in blocks (default 384, range 64..1024).",
+                            "相机到控制器方块超过这个距离就不画这台机器的黑日（仍保留在扫描缓存里）。")
+                    .defineInRange("nyarlathotepFx.drawDistance", 384, 64, 1024);
+
+    // ==================================================================
+    // 跨配方线程引擎 · 调度（threading）
+    //
+    // ★ 2026-11-08：GTO 式按需订阅。机器没批次、没料、没 ME 样板仓时退订；
+    //   来料 / AE 推样板 / 换配方表 / 结构成形时重订；巡检器每 N tick 兜底补订阅。
+    //   关掉 demandSubscribe ⇒ 回到“永久订阅”（旧行为），一行回退。
+    // ⚠️ 本节必须在 SPEC = BUILDER.build() 之前。
+    // ==================================================================
+
+    /** 按需订阅总开关（默认开）。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_DEMAND_SUBSCRIBE =
+            BUILDER.comment("跨配方线程引擎：按需订阅（默认开）",
+                            "开：机器没批次、没物品/流体输入、没 ME 样板仓时退订，空闲机器不占 tick；",
+                            "关：回到旧版“永久订阅”，每台机器每 tick 都进 serverTick（兼容/排查用）。")
+                    .define("threading.demandSubscribe", true);
+
+    /** 唤醒巡检间隔（tick）。 */
+    private static final ForgeConfigSpec.IntValue THREADING_WAKE_SWEEP_TICKS =
+            BUILDER.comment("线程唤醒巡检间隔（tick；默认 10 = 0.5 秒）",
+                            "只给“退订了但按规则该订阅”的机器补订阅（防漏唤醒冻结），不推进批次；",
+                            "调小：接单更及时、空转巡检更频繁；调大：更省 CPU、漏唤醒恢复更慢。")
+                    .defineInRange("threading.wakeSweepTicks", 10, 1, 200);
+
+    /** ★ 2026-11-10：EU 能源缓冲总开关（默认开）。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_ENERGY_BUFFER =
+            BUILDER.comment("跨配方线程引擎：EU 能源缓冲（默认开）",
+                            "开：配方每 tick 要的电先由内部缓存支付，每 N tick 才向能源仓批量补一次；",
+                            "关：回到逐 tick 直接穿能源仓能力链（旧行为，排查用）。")
+                    .define("threading.energyBuffer", true);
+
+    /** ★ 2026-11-10：能源缓冲补能间隔（tick；默认 10）。 */
+    private static final ForgeConfigSpec.IntValue THREADING_ENERGY_BUFFER_TICKS =
+            BUILDER.comment("能源缓冲补能间隔（tick；默认 10 = 每 0.5 秒调一次能源仓）",
+                            "补能量 = 上一窗口的真实消耗量（自适应），缓存约等于 N tick 的电；",
+                            "调大：调仓次数更少、机器/能源仓界面的存量显示更“滞后”；调小：更接近逐 tick。")
+                    .defineInRange("threading.energyBufferTicks", 10, 1, 100);
+
+    /** ★ 2026-11-10：能源缓冲「优先从无线电网抽电」（默认开）。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_GRID_POWER =
+            BUILDER.comment("跨配方线程引擎：优先从无线电网抽电（默认开）",
+                            "开：机器放置者名下有无线电网余额时，能源缓冲先扣电网（每 N tick 批量扣一次），能源仓兜底；",
+                            "关：只从机器自己的能源仓取电（旧行为）。",
+                            "电网身份 = 放置者 UUID（IMachineLife.onMachinePlaced 记录，随机器存档）。")
+                    .define("threading.gridPower", true);
+
+    /** ★ 0.3.529：独立线程开时「一次性从电网拉全程总电」预付（追平 GTO 每线程独立拉满功率）。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_GRID_PREPAY =
+            BUILDER.comment("跨配方线程引擎：电网预付费（追平 GTO 吞吐，默认开）",
+                            "开：独立线程开时，开每条线程就一次性把该批全程总电（EU/t×时长）从无线电网",
+                            "    扣进内部缓存，之后每 tick 从缓存付——绕开机器功率上限，N 条线程能同时",
+                            "    满功率跑（等价 GTO「每个线程都能独立拉取机器最大功率」）。需 gridPower 开且",
+                            "    电网余额足够；不够则回退逐 tick 补电（不卡住开批）。",
+                            "关：维持旧的逐 tick 补电口径。",
+                            "账目：余额随存档/拆机退回电网，绝不灌进能源仓。")
+                    .define("threading.gridPrepay", true);
+
+    /** ★ 0.3.560：料池账本预判（借鉴 ADD 料池账簿，只否决不判行，零误伤）。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_LEDGER_ALLOC =
+            BUILDER.comment("跨配方线程引擎：料池账本预判（默认开，可回退）",
+                            "开：开批前用 gtlcore 官方料池口径(IParallelLogic)预判候选——",
+                            "    若某候选在当前料池里连 1 份都做不了，直接跳过，不再做",
+                            "    modifyRecipe/精确并行/matchRecipeInput 等昂贵计算。",
+                            "    只否决『料池明确 0 份』的候选，这类候选原本也过不了匹配，",
+                            "    不改变开批结果，只是减少整表空扫的开销。",
+                            "关：退回逐条 matchRecipeInput 的原逻辑。")
+                    .define("threading.ledgerAlloc", true);
+
+    /** 料池账本预判：true=开启候选快速预判；false=原逻辑。 */
+    public static boolean isThreadingLedgerAlloc() {
+        return THREADING_LEDGER_ALLOC.get();
+    }
+
+    /** ★ 0.3.561：把 gtlcore 的 ILockRecipe（配方锁定按钮）接入线程引擎开批路径。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_RECIPE_LOCK =
+            BUILDER.comment("跨配方线程引擎：尊重配方锁定按钮（默认开，可回退）",
+                            "开：玩家点『锁定配方』后，线程引擎只跑锁定的那条配方，",
+                            "    对齐 gtlcore 原逻辑（MultipleRecipesLogic）的行为。",
+                            "关：忽略锁定状态，引擎照常扫全部配方（0.3.560 及以前的行为）。")
+                    .define("threading.recipeLock", true);
+
+    /** 配方锁定接入：true=引擎开批遵守 ILockRecipe；false=忽略。 */
+    public static boolean isThreadingRecipeLock() {
+        return THREADING_RECIPE_LOCK.get();
+    }
+
+    /** ★ 0.3.561：把工作状态回写 IRecipeStatus，供机器面板/Jade 显示屏显示。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_STATUS_DISPLAY =
+            BUILDER.comment("跨配方线程引擎：显示屏状态回写（默认开，可回退）",
+                            "开：把引擎的工作状态写进 gtlcore IRecipeStatus；有批次时",
+                            "    顺手清掉旧的失败原因，避免面板残留红字。",
+                            "关：完全不回写，面板状态为空（0.3.560 及以前的行为）。",
+                            "注：开批失败原因文本默认不回写，见 threading.statusFailureReason。")
+                    .define("threading.statusDisplay", true);
+
+    /** 显示屏状态回写：true=回写 IRecipeStatus；false=不回写。 */
+    public static boolean isThreadingStatusDisplay() {
+        return THREADING_STATUS_DISPLAY.get();
+    }
+
+    /** ★ 0.3.569：失败原因文本默认不回写——0.3.561 的长串在 Jade 面板里很难看。 */
+    private static final ForgeConfigSpec.BooleanValue THREADING_STATUS_FAILURE_REASON =
+            BUILDER.comment("跨配方线程引擎：显示屏显示开批失败原因（默认关）",
+                            "开：恢复 0.3.561 行为，把『没有可合并的配方｜原料不足｜配方=…｜缺=…』",
+                            "    写进 IRecipeStatus，机器信息面板/Jade 会显示红色失败原因。",
+                            "关：只回写工作状态，不在面板上刷长串失败原因；诊断日志照常保留。")
+                    .define("threading.statusFailureReason", false);
+
+    /** 是否把开批失败原因写进 IRecipeStatus：默认 false。 */
+    public static boolean isThreadingStatusFailureReason() {
+        return THREADING_STATUS_FAILURE_REASON.get();
+    }
+
+    // ==================================================================
+    // 大型化学反应釜 · 线圈加成（lcrCoil）
+    //
+    // ★ 2026-11-09（玩家口径：照抄 GTO 的大型化学反应釜）：
+    //   GTO 的 LargeChemicalReactorMachine 继承 CoilMultiblockMachine，getRealRecipe 里是
+    //     RecipeModifier.overclocking(this, unit, recipe, false, 1, 1,
+    //         (getCoilTier() + 2 > recipe.tier) ? 0.25 : 0.5)
+    //   这个 0.25/0.5 是 GTCEu 26.x RecipeModifier#overclocking(holder, unit, recipe,
+    //   boolean generator, double euMultiplier, double durationMultiplier, double durationFactor)
+    //   的最后一个参数 —— **「每一次超频的耗时倍率」**（euMultiplier / durationMultiplier 都是 1，
+    //   即不额外省电、不额外加速）：
+    //     线圈等级 + 2 > 配方等级 ⇒ 每次超频耗时 ×0.25 = 无损超频（4 倍速/档）
+    //     否则                   ⇒ 每次超频耗时 ×0.5  = 普通超频（2 倍速/档）
+    //   对应 GTO 自己的描述「线圈等级不低于运行的配方等级时启用无损超频」。
+    //   （★ 2026-11-09 修正：上一版 0.3.362 把它误读成「整单耗时的固定倍率」，本轮已改成
+    //     与 GTO 一致的「每次超频倍率」。）
+    //   本包 gtceu 1.4.4 的大型化学反应釜结构里只有一个「白铜线圈」位置、机器本体不读线圈
+    //   （WorkableElectricMultiblockMachine），线圈纯装饰；本模组在机器注册窗口把机器类换成
+    //   CoilLargeChemicalReactorMachine，并把结构 C 位放开成任意加热线圈，按上面口径超频。
+    // ⚠️ 本节必须在 SPEC = BUILDER.build() 之前。
+    // ==================================================================
+
+    private static final ForgeConfigSpec.BooleanValue LCR_COIL_ENABLED =
+            BUILDER.comment("大型化学反应釜的线圈加成总开关（默认开）",
+                            "Enable coil support for the Large Chemical Reactor (default true).",
+                            "开：结构 C 位接受任意等级加热线圈；线圈等级够高时启用无损超频（GTO 口径）；",
+                            "关：完全保持 gtceu 1.4.4 原样（只能放白铜线圈、机器不读线圈、无加成）。")
+                    .define("lcrCoil.enabled", true);
+
+    private static final ForgeConfigSpec.IntValue LCR_COIL_TIER_ADVANTAGE =
+            BUILDER.comment("线圈等级相对配方等级的优势值（默认 2；GTO 原式为 2）",
+                            "判定式：线圈等级 + 该值 > 配方等级 ⇒ 无损超频（perfectOverclockDurationFactor），",
+                            "否则普通超频（normalOverclockDurationFactor）。",
+                            "线圈等级 0 = 白铜、1 = 坎塔尔、2 = 镍铬、3 = 钛锆钼……（ICoilType#getTier 的序号）。",
+                            "配方等级 = 配方 EU/t 折算的电压等级（ULV=0、LV=1、MV=2……）。")
+                    .defineInRange("lcrCoil.tierAdvantage", 2, 0, 30);
+
+    private static final ForgeConfigSpec.DoubleValue LCR_COIL_PERFECT_OVERCLOCK_FACTOR =
+            BUILDER.comment("无损超频「每次超频」的耗时倍率（默认 0.25 = 每档 4 倍速；GTO 原式为 0.25）",
+                            "线圈等级满足「等级 + tierAdvantage > 配方等级」时使用。",
+                            "注意：这是每一次超频的倍率，不是整单额外再乘一次。")
+                    .defineInRange("lcrCoil.perfectOverclockDurationFactor", 0.25D, 0.01D, 1.0D);
+
+    private static final ForgeConfigSpec.DoubleValue LCR_COIL_NORMAL_OVERCLOCK_FACTOR =
+            BUILDER.comment("普通超频「每次超频」的耗时倍率（默认 0.5 = 每档 2 倍速；GTO 原式为 0.5）",
+                            "线圈等级不够时使用（GTO 原版就是这样：线圈跟不上配方等级 ⇒ 只有普通超频）。")
+                    .defineInRange("lcrCoil.normalOverclockDurationFactor", 0.5D, 0.01D, 1.0D);
+
+    // ==================================================================
+    // 加速仓 · 装得上除增强版以外的多方块（结构侧兜底分支）
+    //   所有多方块结构都走 Predicates.abilities(...) 声明「哪一格能放仓」，
+    //   在它的返回值上追加一个加速仓分支，等于给所有结构多留一格。
+    //   增强版核心（GTL-Extend）接管的机器不在兜底范围内，只保留超频仓。
+    //   关掉即逐字回到结构作者自己写的范围。
+    // ⚠️ 本节必须在 SPEC = BUILDER.build() 之前。
+    // ==================================================================
+
+    private static final ForgeConfigSpec.BooleanValue ACCELERATE_HATCH_ANY_MULTIBLOCK =
+            BUILDER.comment("加速仓是否允许装到除增强版以外的多方块上（默认开）",
+                            "Allow the accelerate hatch in every multiblock except GTL-Extend machines (default true).",
+                            "开：gtceu / gtlcore / 第三方附属与本模组自声明结构的仓室位都接受加速仓（增强版核心接管的机器除外）；",
+                            "关：只接受结构作者自己声明过的位置。",
+                            "只影响能否安装，不影响加速幅度。")
+                    .define("accelerateHatch.anyMultiblock", true);
+
+    /**
+     * 可配置维护舱与加速舱同时装在结构里时，加速效果是否只取更优的一个（默认开）。
+     *
+     * <p>开：两舱倍率比较，只生效更快的（维护舱 0.2 与加速舱 24% 不再相乘成 0.048）；
+     * 关：恢复旧行为（两舱倍率相乘叠加）。改完即时生效，无需重启。
+     */
+    private static final ForgeConfigSpec.BooleanValue GAIN_HATCH_ARBITER =
+            BUILDER.comment("可配置维护舱与加速舱同装时只取加速效果更优的一个（默认开）",
+                            "Arbitrate configurable-maintenance hatch vs accelerate hatch: take the faster one (default true).",
+                            "开：两舱同装时比较时长倍率，只生效更快的那个，不叠加相乘；",
+                            "关：恢复旧行为——维护舱倍率 × 加速舱倍率 相乘。")
+                    .define("accelerateHatch.arbiter", true);
+
+    /** 双舱仲裁开关（即时读取，可 A/B 回退到叠加旧行为）。 */
+    public static boolean isGainHatchArbiter() {
+        try {
+            return GAIN_HATCH_ARBITER.get();
+        } catch (IllegalStateException notLoadedYet) {
+            return true;
+        }
+    }
+
+    // ==================================================================
+    // 超频仓 · 越界超频（MAX 之上）
+    //   GTCEu 的档位函数对 > 2^31-1 的电压一律返回 14（MAX），
+    //   于是 recipeEUt 与机器可超频电压都被钳在 14 ⇒ 档数恒 0，
+    //   按「n × VA[MAX]」定价的配方（超维度熔炼那批）装了超频仓也一格不动。
+    //   本节让装了超频仓的机器按「每 tick 真买得起的 4 倍功率档」继续超频。
+    // ⚠️ 本节必须在 SPEC = BUILDER.build() 之前。
+    // ==================================================================
+
+    private static final ForgeConfigSpec.BooleanValue EXTENDED_OVERCLOCK_ENABLED =
+            BUILDER.comment("超频仓是否在 MAX 之上继续超频（默认开）",
+                            "Allow overclock hatches to overclock past MAX (default true).",
+                            "开：装了超频仓的机器按「能源仓每 tick 可输入功率」继续 ×4 功率 / ×仓倍率 耗时；",
+                            "关：逐字回到 GTCEu 原口径（EUt 超过 MAX 的配方永远 0 档）。",
+                            "只影响装了超频仓的机器；没装仓的机器行为不变。")
+                    .define("extendedOverclock.enabled", true);
+
+    private static final ForgeConfigSpec.IntValue EXTENDED_OVERCLOCK_MAX_LEVELS =
+            BUILDER.comment("越界超频最多补几档（默认 4）",
+                            "MAX 档超频仓每补一档 = EUt ×4、耗时 ×0.125；4 档 = EUt ×256、耗时 ×1/4096。",
+                            "实际档数取「买得起的档数」与本值的较小者；时长有 1 tick 底线。")
+                    .defineInRange("extendedOverclock.maxLevels", 4, 0, 16);
+
+    private static final ForgeConfigSpec.LongValue EXTENDED_OVERCLOCK_POWER_CAP =
+            BUILDER.comment("越界超频的功率上限（EU/t，默认 0 = 用能源仓每 tick 可输入功率）",
+                            "填正数直接以该值为上限（无线电网供电、能源仓只是过路的机器可以调大）。",
+                            "0 = 自动：getInputVoltage() × getInputAmperage()。")
+                    .defineInRange("extendedOverclock.powerCap", 0L, 0L, Long.MAX_VALUE);
+
+    // ==================================================================
+    // 超频仓 · 只装到增强版核心的机器上
+    //   范围口径与加速仓不同：增强版自己注册的机器 + 它改写过的机器，
+    //   不包括 gtceu / gtlcore 原生机器和第三方附属。
+    // ⚠️ 本节必须在 SPEC = BUILDER.build() 之前。
+    // ==================================================================
+
+    private static final ForgeConfigSpec.BooleanValue EXTEND_HATCHES_ENABLED =
+            BUILDER.comment("超频仓是否允许装到增强版核心的机器上（默认开）",
+                            "Allow the overclock hatch on GTL-Extend machines (default true).",
+                            "只作用于增强版核心及其改写过的机器，不影响其它多方块。",
+                            "线程仓不在此列：增强版不认识本模组的线程接口，装了也不生效，故不开放。")
+                    .define("extendHatches.enabled", true);
+
     public static final ForgeConfigSpec SPEC = BUILDER.build();
+
+    // ---- 奈亚中央黑日：运行期读取入口（每帧 / 每轮现读，改完重进即生效） ----
+
+    /** 总开关（★ 默认 false = 关；配置未加载时也回落 false）。 */
+    public static boolean isNyarlathotepFxEnabled() {
+        return readBoolean(NYARLATHOTEP_FX_ENABLE, false);
+    }
+
+    /**
+     * 直接设定总开关并<b>立即写回配置文件</b>（F10 按键用）。
+     *
+     * @return {@code true} = 已成功写回文件；{@code false} = 值改了但写盘失败（本次会话仍生效）
+     */
+    public static boolean setNyarlathotepFxEnabled(boolean value) {
+        try {
+            NYARLATHOTEP_FX_ENABLE.set(value);
+        } catch (Throwable notLoaded) {
+            return false;
+        }
+        try {
+            SPEC.save();
+            return true;
+        } catch (Throwable saveFailure) {
+            com.gtlmodular.GTLModular.LOGGER.warn(
+                    "[gtlmodular] 奈亚中央黑日：总开关已切成 {}，但写回 config/gtlmodular-common.toml 失败"
+                            + "（本次会话仍生效，重进游戏会恢复成文件里的旧值）：{}",
+                    value, saveFailure.toString());
+            return false;
+        }
+    }
+
+    /** 黑核半径（默认 6.5，Forge 已按 3.0 ~ 10.0 夹紧）。 */
+    public static double getNyarlathotepFxCoreRadius() {
+        return readDouble(NYARLATHOTEP_FX_CORE_RADIUS, 6.5D);
+    }
+
+    /** 发光强度倍率（默认 1.0，Forge 已按 0.0 ~ 4.0 夹紧）。 */
+    public static double getNyarlathotepFxIntensity() {
+        return readDouble(NYARLATHOTEP_FX_INTENSITY, 1.0D);
+    }
+
+    /** 扫描半径（默认 48 格，Forge 已按 16 ~ 128 夹紧；调用方仍按 16 取整）。 */
+    public static int getNyarlathotepFxScanRadius() {
+        return readInt(NYARLATHOTEP_FX_SCAN_RADIUS, 48);
+    }
+
+    /** 扫描间隔（默认 10 tick，Forge 已按 1 ~ 200 夹紧）。 */
+    public static int getNyarlathotepFxScanIntervalTicks() {
+        return readInt(NYARLATHOTEP_FX_SCAN_INTERVAL_TICKS, 10);
+    }
+
+    /** 绘制距离上限（默认 384 格，Forge 已按 64 ~ 1024 夹紧）。 */
+    public static int getNyarlathotepFxDrawDistance() {
+        return readInt(NYARLATHOTEP_FX_DRAW_DISTANCE, 384);
+    }
+
+    /** 配置未加载（构造期 / 测试环境）时读 Boolean 的兜底。 */
+    private static boolean readBoolean(ForgeConfigSpec.BooleanValue value, boolean fallback) {
+        try {
+            return value.get();
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    /** 配置未加载（构造期 / 测试环境）时读 Int 的兜底。 */
+    private static int readInt(ForgeConfigSpec.IntValue value, int fallback) {
+        try {
+            return value.get();
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    /** 配置未加载（构造期 / 测试环境）时读 Double 的兜底。 */
+    private static double readDouble(ForgeConfigSpec.DoubleValue value, double fallback) {
+        try {
+            return value.get();
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
 
     /**
      * ★ 2026-10-01：天基矿石处理厂配方镜像是否开启（{@code spaceOre.recipeMirror}，默认 {@code true}）。
@@ -812,12 +1248,12 @@ public final class GTLModularConfig {
         }
     }
 
-    /** 主机是否强制零耗电（默认 true，见 {@link #NANOCHIP_FREE_ENERGY}）。 */
+    /** 主机是否强制零耗电（调试开关，默认关闭；见 {@link #NANOCHIP_FREE_ENERGY}）。 */
     public static boolean isNanochipFreeEnergyEnabled() {
         try {
             return NANOCHIP_FREE_ENERGY.get();
         } catch (Throwable ignored) {
-            return true;
+            return false;
         }
     }
 
@@ -1018,11 +1454,8 @@ public final class GTLModularConfig {
      * 配置读不到时按"不改变行为"处理，与"默认开"不矛盾。
      */
     public static boolean isNanochipSimpleLogistics() {
-        try {
-            return NANOCHIP_SIMPLE_LOGISTICS.get();
-        } catch (Throwable ignored) {
-            return false;
-        }
+        // 真空网络已停用；NAC 的输入输出只走样板总成，所以固定为简单模式。
+        return true;
     }
 
     /**
@@ -1080,10 +1513,30 @@ public final class GTLModularConfig {
         }
     }
 
+    /**
+     * 猪咪样板总成产物回网「每键每轮上限」的全局权威值（默认 512，0.3.566 起）。
+     * 读不到配置一律回落到 512，且钳到 1~1024。
+     */
+    public static int getPatternOutputTransferLimit() {
+        try {
+            return Math.max(1, Math.min(1024, PATTERN_OUTPUT_TRANSFER_LIMIT.get()));
+        } catch (Throwable ignored) {
+            return 512;
+        }
+    }
+
     /** 调试日志是否开启（AE 推送明细 / 内部槽 / 网络存量对比）。 */
     public static boolean isPatternDebugLogsEnabled() {
         try {
             return PATTERN_DEBUG_LOGS.get();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean isPatternStrongMatchEnabled() {
+        try {
+            return PATTERN_STRONG_MATCH.get();
         } catch (Throwable ignored) {
             return false;
         }
@@ -1102,6 +1555,42 @@ public final class GTLModularConfig {
             return AUTO_RECIPE_MODE_SWITCH.get();
         } catch (Throwable ignored) {
             return true;
+        }
+    }
+
+    /** ★ 0.3.568：引擎主机是否停掉配方模式切换（读不到配置一律按「开」处理）。 */
+    public static boolean isEngineHostSkipModeSwitchEnabled() {
+        try {
+            return ENGINE_HOST_SKIP_MODE_SWITCH.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** 猪咪样板总成：库存催化剂（不消耗输入自动供给）是否开启；读不到配置一律按「开」处理。 */
+    public static boolean isPatternAssemblyCatalystAutoSupplyEnabled() {
+        try {
+            return PATTERN_CATALYST_AUTO_SUPPLY.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** 猪咪样板总成：已自动供给的催化剂是否对 AE 隐藏（不按批数索要）；读不到配置一律按「开」处理。 */
+    public static boolean isPatternAssemblyCatalystAeFilterEnabled() {
+        try {
+            return PATTERN_CATALYST_AE_FILTER.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** 猪咪样板总成：调试日志开关（读不到配置按「关」处理）。 */
+    public static boolean isPatternAssemblyDebugLogsEnabled() {
+        try {
+            return PATTERN_DEBUG_LOGS.get();
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 
@@ -1232,6 +1721,12 @@ public final class GTLModularConfig {
         }
     }
 
+    public static void setEngineHostSkipModeSwitchEnabled(boolean value) {
+        if (ENGINE_HOST_SKIP_MODE_SWITCH.get() != value) {
+            ENGINE_HOST_SKIP_MODE_SWITCH.set(value);
+        }
+    }
+
     public static void setCoilDiscountEnabled(boolean value) {
         if (COIL_DISCOUNT_ENABLED.get() != value) {
             COIL_DISCOUNT_ENABLED.set(value);
@@ -1286,6 +1781,151 @@ public final class GTLModularConfig {
             return OUTPUT_ASSEMBLY_VOID_FILTERED.get();
         } catch (IllegalStateException notLoaded) {
             return OUTPUT_ASSEMBLY_VOID_FILTERED.getDefault();
+        }
+    }
+
+    /** ★ 2026-11-08：线程引擎按需订阅是否开启（配置未加载时回落默认 true）。 */
+    public static boolean isThreadingDemandSubscribe() {
+        try {
+            return THREADING_DEMAND_SUBSCRIBE.get();
+        } catch (IllegalStateException notLoaded) {
+            return THREADING_DEMAND_SUBSCRIBE.getDefault();
+        }
+    }
+
+    /** ★ 2026-11-08：唤醒巡检间隔（tick；配置未加载时回落默认 10）。 */
+    public static int getThreadingWakeSweepTicks() {
+        try {
+            return THREADING_WAKE_SWEEP_TICKS.get();
+        } catch (IllegalStateException notLoaded) {
+            return THREADING_WAKE_SWEEP_TICKS.getDefault();
+        }
+    }
+
+    /** ★ 2026-11-10：EU 能源缓冲是否开启（配置未加载时回落默认 true）。 */
+    public static boolean isThreadingEnergyBuffer() {
+        try {
+            return THREADING_ENERGY_BUFFER.get();
+        } catch (IllegalStateException notLoaded) {
+            return THREADING_ENERGY_BUFFER.getDefault();
+        }
+    }
+
+    /** ★ 2026-11-10：能源缓冲补能间隔（tick；配置未加载时回落默认 10）。 */
+    public static int getThreadingEnergyBufferTicks() {
+        try {
+            return THREADING_ENERGY_BUFFER_TICKS.get();
+        } catch (IllegalStateException notLoaded) {
+            return THREADING_ENERGY_BUFFER_TICKS.getDefault();
+        }
+    }
+
+    /** ★ 2026-11-10：能源缓冲是否优先从无线电网抽电（配置未加载时回落默认 true）。 */
+    public static boolean isThreadingGridPower() {
+        try {
+            return THREADING_GRID_POWER.get();
+        } catch (IllegalStateException notLoaded) {
+            return THREADING_GRID_POWER.getDefault();
+        }
+    }
+
+    /** ★ 0.3.529：电网预付费（独立线程开时一次性拉全程总电）；配置未加载回落 true。 */
+    public static boolean isThreadingGridPrepay() {
+        try {
+            return THREADING_GRID_PREPAY.get();
+        } catch (IllegalStateException notLoaded) {
+            return THREADING_GRID_PREPAY.getDefault();
+        }
+    }
+
+    // ---- 超频仓 · 越界超频（配置未加载时一律回落默认值） ----
+
+    /** 超频仓是否在 MAX 之上继续超频（默认 true）。 */
+    public static boolean isExtendedOverclockEnabled() {
+        try {
+            return EXTENDED_OVERCLOCK_ENABLED.get();
+        } catch (IllegalStateException notLoaded) {
+            return EXTENDED_OVERCLOCK_ENABLED.getDefault();
+        }
+    }
+
+    /** 越界超频最多补几档（默认 4）。 */
+    public static int getExtendedOverclockMaxLevels() {
+        try {
+            return EXTENDED_OVERCLOCK_MAX_LEVELS.get();
+        } catch (IllegalStateException notLoaded) {
+            return EXTENDED_OVERCLOCK_MAX_LEVELS.getDefault();
+        }
+    }
+
+    /** 越界超频功率上限（EU/t；0 = 用能源仓每 tick 可输入功率）。 */
+    public static long getExtendedOverclockPowerCap() {
+        try {
+            return EXTENDED_OVERCLOCK_POWER_CAP.get();
+        } catch (IllegalStateException notLoaded) {
+            return EXTENDED_OVERCLOCK_POWER_CAP.getDefault();
+        }
+    }
+
+    // ---- 大型化学反应釜 · 线圈加成（配置未加载时一律回落默认值） ----
+
+    /** 大型化学反应釜线圈加成总开关（默认 true）。 */
+    public static boolean isLcrCoilEnabled() {
+        try {
+            return LCR_COIL_ENABLED.get();
+        } catch (IllegalStateException notLoaded) {
+            return LCR_COIL_ENABLED.getDefault();
+        }
+    }
+
+    /** 线圈等级相对配方等级的优势值（默认 2）。 */
+    public static int getLcrCoilTierAdvantage() {
+        try {
+            return LCR_COIL_TIER_ADVANTAGE.get();
+        } catch (IllegalStateException notLoaded) {
+            return LCR_COIL_TIER_ADVANTAGE.getDefault();
+        }
+    }
+
+    /** 无损超频「每次超频」的耗时倍率（默认 0.25）。 */
+    public static double getLcrCoilPerfectOverclockFactor() {
+        try {
+            return LCR_COIL_PERFECT_OVERCLOCK_FACTOR.get();
+        } catch (IllegalStateException notLoaded) {
+            return LCR_COIL_PERFECT_OVERCLOCK_FACTOR.getDefault();
+        }
+    }
+
+    /** 普通超频「每次超频」的耗时倍率（默认 0.5）。 */
+    public static double getLcrCoilNormalOverclockFactor() {
+        try {
+            return LCR_COIL_NORMAL_OVERCLOCK_FACTOR.get();
+        } catch (IllegalStateException notLoaded) {
+            return LCR_COIL_NORMAL_OVERCLOCK_FACTOR.getDefault();
+        }
+    }
+
+    /**
+     * 加速仓是否装得上除增强版以外的多方块。
+     *
+     * <p>结构谓词在启动期构建一次，所以改完这一项要重启游戏；运行期判断一律读这里，
+     * 保证「结构放行」和「实际加速」用的是同一个开关。
+     */
+    public static boolean isAccelerateHatchAnyMultiblock() {
+        try {
+            return ACCELERATE_HATCH_ANY_MULTIBLOCK.get();
+        } catch (IllegalStateException notLoadedYet) {
+            // 结构构建早于配置加载时按默认（开）放行，避免开档瞬间结构少一格。
+            return true;
+        }
+    }
+
+    /** 超频仓是否允许装到增强版核心的机器上。 */
+    public static boolean isExtendHatchesEnabled() {
+        try {
+            return EXTEND_HATCHES_ENABLED.get();
+        } catch (IllegalStateException notLoadedYet) {
+            return true;
         }
     }
 }

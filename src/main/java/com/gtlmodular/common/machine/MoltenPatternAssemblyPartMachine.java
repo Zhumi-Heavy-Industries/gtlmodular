@@ -2,6 +2,12 @@ package com.gtlmodular.common.machine;
 
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.crafting.PatternDetailsHelper;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNode;
+import appeng.api.networking.security.IActionSource;
+import appeng.api.networking.ticking.IGridTickable;
+import appeng.api.networking.ticking.TickRateModulation;
+import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
@@ -19,6 +25,7 @@ import com.gregtechceu.gtceu.api.gui.widget.ToggleButtonWidget;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
+import com.gregtechceu.gtceu.api.machine.multiblock.WorkableMultiblockMachine;
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
@@ -27,9 +34,11 @@ import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour;
 import com.gregtechceu.gtceu.integration.ae2.gui.widget.AETextInputButtonWidget;
 import com.gtlmodular.GTLModular;
+import com.gtlmodular.common.machine.engine.HostTableRule;
 import com.gtlmodular.common.compat.EnhancedcoreIvModeCompat;
 import com.gtlmodular.common.compat.SupbMutableMachineCompat;
 import com.gtlmodular.common.config.GTLModularConfig;
+import com.gtlmodular.common.machine.pattern.naming.BufferAutoNaming;
 import com.lowdragmc.lowdraglib.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib.gui.texture.GuiTextureGroup;
 import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
@@ -63,13 +72,22 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import org.gtlcore.gtlcore.config.ConfigHolder;
 import org.gtlcore.gtlcore.api.gui.MEPatternCatalystUIManager;
 import org.gtlcore.gtlcore.common.machine.multiblock.part.PaginationUIManager;
 import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPartMachine;
 import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferRecipeHandlerTrait;
 import org.gtlcore.gtlcore.integration.ae2.widget.AEPatternViewExtendSlotWidget;
 
+import org.gtlcore.gtlcore.utils.datastructure.Int128;
+
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectList;
+
+import com.gtlmodular.common.machine.pattern.wide.WideAmounts;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -112,7 +130,8 @@ import java.util.WeakHashMap;
  * </ol>
  * 识别不出来时（例如两种模式输出完全相同）退回手动选的模式，界面上的「配方模式」页仍然可用。
  */
-public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine {
+public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
+        implements com.gtladd.gtladditions.api.machine.IWidePatternBuffer {
 
     /** 每页样板数：16 列 × 8 行 = 128。 */
     public static final int PATTERNS_PER_ROW = 16;
@@ -131,21 +150,21 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     public static final int CAPACITY_PER_PAGE = PATTERNS_PER_ROW * CAPACITY_ROWS_PER_PAGE;
 
     /**
-     * ★ 0.3.25（方案 A 的<b>唯一旋钮</b>）：在「与惰性机同款的高度公式」之上<b>再额外加多少像素</b>。
+     * ★ 0.3.25（方案 A 的<b>唯一旋钮</b>）：在「与原惰性总成同款的高度公式」之上<b>再额外加多少像素</b>。
      *
-     * <p>0 = 与惰性机同高（{@code 8*18+36 = 180}，队长那台惰性机就是这一档，实测该机归档页正常）。
+     * <p>0 = 与原惰性总成同高（{@code 8*18+36 = 180}，队长那台原惰性总成就是这一档，实测该机归档页正常）。
      * 若实测「锚点还高、页还是顶出去」⇒ <b>只改这一个数</b>：8 / 16 / <b>26</b>（26 = 正好抵掉片 C 多加的那一个
      * tab 的高度，见 {@link #PANEL_DOWN_SHIFT} 的推导）。界面会跟着变高。
      *
      * <p><b>上限</b>：逻辑屏 640×360（GUI scale 3，队长机实测口径）内，"主界面 + 展开子页"都得放得下；
-     * 主界面每加高 1px，屏幕上沿余量就少 1px（整机在屏幕上是居中的）。惰性机的 180 已被实测接受，
+     * 主界面每加高 1px，屏幕上沿余量就少 1px（整机在屏幕上是居中的）。原惰性总成的 180 已被实测接受，
      * 因此建议按 8px 步进试，不行就退回上一档（改回 0 即恢复本轮之前的样子）。
      */
     // ★ 0.3.34：-8 → **44**（uiHeight 172 → 224，加高 52px）。
     //   方向依据（本条曾被我搞反过一次，务必看这段）：
     //     · 本文件 450-457 行留着 0.3.25 的实机对照 —— 面板锚点贴在**机器界面左下角**
     //       ⇒ "界面越矮 ⇒ 锚点越高" ⇒ **把界面做高才是把锚点压低的杠杆**；
-    //       （惰性机 UI=180 的归档页正常、本机 UI=172 越界，就是这条的实证）
+    //       （原惰性总成 UI=180 的归档页正常、本机 UI=172 越界，就是这条的实证）
     //     · 0.3.33 实机实测（13 页签）：面板Y 分别为 −27 / −12 / −1，页眉（面板顶之上那 24px）随之出屏或可见
     //       ⇒ 要给页眉腾出 ~27px。加高 52px 即使按"居中⇒效果减半"的最保守口径也够（+26px）✓
     //   代价：主界面变高（屏幕上仍是居中，224 < 360 ✓），**槽位数量、页数、页签数都不变** ✓
@@ -180,11 +199,15 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     /**
      * ★★ 0.3.132【倍增交给 AE · 撤自造样板改写】★★
-     * <p>{@code true}（默认）：{@link #getAvailablePatterns()} <b>不再把改写过的样板报给 AE</b>，
+     * <p>{@code true}（默认）：{@link #getAvailablePatterns()} <b>不再把「两侧同倍」的改写样板报给 AE</b>，
      * 一律返回仓里的原样板 ⇒ 倍增完全由 gtlcore 的 AE 自动翻倍
      * （{@code CraftingCpuLogicMixin} 的 {@code @Overwrite executeCrafting} + {@code CraftingPatternAutoExpand}）承担。
      * <p>为什么：原版 {@code MEPatternBufferPartMachine.getAvailablePatterns()} 直接返回槽表、**无改写层**；
-     * 而我们的改写让样板声明量本身就乘了 N，与 AE 的 {@code operations} 放大**重复且相乘**。
+     * 而「两侧同倍」的改写让样板声明量本身就乘了 N，与 AE 的 {@code operations} 放大**重复且相乘**。
+     * <p>★ 2026-11-05：本开关<b>只关旧「倍率/除率」的两侧同倍改写</b>。神锻（FOA）走的是
+     * gtladditions 的<b>输出侧</b>配方倍增规则（输入保持原样），与 AE 的 {@code operations}
+     * <b>不冲突</b>，所以 {@link #isFoaRewriteActive()} 为真时仍然照常报改写样板
+     * （见 {@link #rewriteFoaPattern}）⇒ 神锻样板模式真正生效。
      * <p><b>一行回退</b>：把本行改成 {@code false} ⇒ 逐字恢复"向 AE 报改写样板"的旧行为。
      */
     public static boolean PATTERN_REWRITE_DISABLED = true;
@@ -197,7 +220,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private static final int AUTO_SWITCH_BLOCK_TICKS = 200;
 
     /**
-     * ★ 0.3.4（同惰性机 0.3.4 的修法）：当前模式的样板都在、槽里却<b>没料</b>时，要<b>持续</b>这么久
+     * ★ 0.3.4（同原惰性总成 0.3.4 的修法）：当前模式的样板都在、槽里却<b>没料</b>时，要<b>持续</b>这么久
      * 才允许自动切到别的模式（tick）＝ 30 秒。
      *
      * <p>为什么必须有它（队长 2026-09-26 晚实测：「他现在不会自动切换机器模式了」）：
@@ -209,7 +232,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private static final int AUTO_SWITCH_STOCKLESS_TICKS = 600;
 
     // ==================== ★【① 冷槽重识别】"重置缓存 + 读取缓存"的自愈闭环 ====================
-    // 与惰性机（LazyPatternAssemblyPartMachine）的同名机制逐条对齐；两台的开关各自独立，
+    // 以下机制与既有同类实现逐条对齐，开关各自独立，
     // 因为两台的识别缓存与清缓存实现**不是同一个东西**（见 clearSlotRecipeCache 的注释）。
 
     /**
@@ -226,29 +249,6 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /** 整机一生最多重识别这么多个槽（同槽最多一次；防"永远识别不出来"的样板无限烧 CPU）。 */
     private static final int COLD_SLOT_HEAL_BUDGET = 64;
 
-    // ==================== 主动写一次自定义名（绕开 Enhancedcore 自动命名白名单）====================
-
-    /**
-     * ★ 2026-10-04：<b>GTL-Enhancedcore 自动命名词典的硬编码兜底串</b>「未命名加工模式」。
-     *
-     * <p><b>出处（逐条可核）</b>：作者源码
-     * {@code com.gtl.enhancedcore.common.recipe.iv.SuperBufferChineseNames:13}
-     * —— {@code private static final String FALLBACK = "\u672a\u547d\u540d\u52a0\u5de5\u6a21\u5f0f";}
-     * 源码里就是**Unicode 转义**（所以用中文字面 grep 搜不到它）；{@code :21-26} 的
-     * {@code resolve(keyOrName)} 只有在「词典里查不到 **且** 传入值不含汉字」时才返回它。
-     *
-     * <p><b>为什么会落到我们头上</b>：{@code :36-72} 的 {@code load()} 只扫**固定 5 个 mod 的 jar**
-     * （{@code gtceu / gtmthings / gtlcore / gtladditions / gtl_enhancedcore}，关键在 {@code :40}），
-     * <b>不含 gtlmodular</b> ⇒ 我们的键 {@code gtlmodular.nanochip_assembly_complex}
-     * （= {@code NanochipRecipeTypes.ASSEMBLY_COMPLEX.registryName.toLanguageKey()}，
-     * 语言文件 {@code assets/gtlmodular/lang/zh_cn.json:415}）**从不进它的词典** ⇒
-     * {@code SuperBufferNaming.targetKey()} 递进来的键被 {@code resolve} 判成兜底 ⇒
-     * 部件自定义名被写成这四个字。
-     *
-     * <p>本类要用它做一件事：<b>把"上游写的兜底串"识别成"这个名字不承载玩家意志"</b>，
-     * 从而允许我们自己改写它。判定用 {@code String.equals}，**不看是否含汉字**（不猜测、不模糊匹配）。
-     */
-    private static final String AUTO_NAME_FALLBACK_UPSTREAM = "\u672a\u547d\u540d\u52a0\u5de5\u6a21\u5f0f";
 
     /**
      * ★ 本补丁的<b>总开关</b>（默认开）。置 {@code false} ⇒
@@ -299,7 +299,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private int activeRecipeTypeIndex = 0;
 
     /**
-     * ★ 0.3.2 修复（<b>同惰性机 0.3.2 的修法</b>；队长实测 bug：「调 2 号模式去指定，结果还是指定成第 1 个机器模式」）：
+     * ★ 0.3.2 修复（<b>同原惰性总成 0.3.2 的修法</b>；队长实测 bug：「调 2 号模式去指定，结果还是指定成第 1 个机器模式」）：
      * <b>模式页游标</b> —— 玩家在模式页上「◀ / ▶ 选中的那一个模式」，与机器的实际模式<b>解耦</b>。
      *
      * <p><b>为什么必须有它</b>：{@link #activeRecipeTypeIndex} 在 {@link #autoSwitchTick()} 里是
@@ -349,45 +349,17 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      */
     private boolean boundModePendingResolve;
 
-    // ---------- 主动写一次自定义名（状态；见 AUTO_NAME_FALLBACK_UPSTREAM 的说明）----------
+    // ---------- 自动命名状态（名字 = 本总成负责的那个模式的显示名；见 BufferAutoNaming）----------
+    //
+    // 落盘 / 内存的分工全部收在 BufferAutoNaming.State 里：
+    //   · modeNames / lockedName / lastAutomaticName 由本类 saveCustomPersistedData 序列化（键名沿用旧版，
+    //     老存档不需要迁移）；observedName / appliedModeKey / lastController 是纯内存态。
+    //   · 规则、判据、取名、通用厂防护全部在 com.gtlmodular.common.machine.pattern.naming.BufferAutoNaming，
+    //     原惰性总成用同一份实现（不再各抄一份）。
+    private final BufferAutoNaming.State naming = new BufferAutoNaming.State();
 
-    // ---------- ★ 2026-10-15：名字按「本总成 + 模式」记录（取代旧的"白名单"判据）----------
-
-    /**
-     * <b>模式类型 id → 本总成给该模式起的名字</b>（例 {@code "gtceu:circuit_assembler"} → {@code "电路组装"}）。
-     *
-     * <p><b>这就是"重进游戏名字被改回去"的根治点</b>：名字跟着<b>模式</b>走，而且<b>落盘</b>
-     * （见 {@link #saveCustomPersistedData} 的 {@code gtlmodular$mode_names}）⇒ 读档读得回来，
-     * 不再依赖任何"内存态 + 猜这名字是谁写的"的判据 ✗。
-     *
-     * <p><b>为什么存 id 不存下标</b>：类型表的顺序/长度随控制器与配置变化，存下标读档后会指到别的模式
-     * （与既有 {@code gtlmodular$bound_mode_type} 同口径 ✓）。
-     *
-     * <p><b>为什么是"每台总成各记一份"，而不是"控制器 + 模式"共享一份</b>：
-     * ① 用户口径是「两台各叫各的」——同一控制器下两台总成各自改名互不影响；
-     * ② 控制器不归本模组所有，写不进它的存档 ⇒ 只能记在本总成自己的存档里；
-     * ③ 与既有的 {@code gtlmodular$bound_mode_type}（也是每台总成自己一份）同口径 ✓。
-     */
-    private final java.util.Map<String, String> modeNames = new java.util.LinkedHashMap<>();
-
-    /**
-     * <b>玩家亲手改过的名字</b>（{@code ""} = 没改过）。非空 ⇒ 本总成的名字<b>永久归玩家</b>：
-     * 换模式、改绑定、主机切模式、重进游戏、拆装重成型都<b>不再改写</b> ✗。
-     * <b>落盘</b>（{@code gtlmodular$locked_name}）。
-     *
-     * <p>唯一例外：名字被清空时（某些读档/掉落路径会把 customName 丢掉）把它写回来 —— 那正是
-     * "重进游戏后玩家改的名字消失了"要防的另一半 ✓。
-     */
-    private String lockedName = "";
-
-    /** 上一次<b>观察</b>到的 customName（内存态，不落盘）：用来识别"名字被别人改了"（见 syncCustomNameToMode ①）。 */
-    private String observedName;
-
-    /** 上一次套用/认领名字时对应的模式 id（内存态，不落盘）：把玩家的改名归到"当时显示的那个模式"名下。 */
-    private String appliedModeKey;
-
-    /** 上一次命名时挂着的控制器（内存态，不落盘）：本总成被搬到别的机器上 ⇒ 允许按新模式重新起名一次。 */
-    private IRecipeLogicMachine lastNamingController;
+    /** 落盘键：上一次自动写下的显示名（见 {@link BufferAutoNaming.State#lastAutomaticName}）。 */
+    private static final String NBT_AUTO_NAME = "gtlmodular$auto_name";
 
     /** 落盘上界：名字表最多存这么多条模式（防坏档 / 防 NBT 无界膨胀；读侧同样上界）。 */
     private static final int MAX_SAVED_MODE_NAMES = 64;
@@ -468,7 +440,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private String lastAutoSwitchSignature;
 
     /**
-     * ★ 0.3.4（同惰性机 0.3.4）：当前模式「最后一次还有活」的时刻（{@code level.getGameTime()}）；
+     * ★ 0.3.4（同原惰性总成 0.3.4）：当前模式「最后一次还有活」的时刻（{@code level.getGameTime()}）；
      * {@code -1} = 现在有活 / 刚清过。见 {@link #findModeWithWaitingStock(List, int, long)} 第一遍的空转宽限期。
      *
      * <p>不落盘、不同步（纯运行期状态）：重启后从 -1 起算，最坏情况只是多等 30 秒，绝不会因此切错。
@@ -518,8 +490,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     // ================= 惰性建槽（A 档第一步：容量可控 + 按需增长；父类与对外行为不变）=================
     // 依据：_census\惰性建槽_移植评估.md（现状=未移植；A 档=分阶段第一步）。
-    // 常量照抄惰性机 LazyPatternAssemblyPartMachine:230/241/244（RESERVE/INITIAL_CAPACITY/MIN_GROW_STEP）。
-    // 纪律（照抄惰性机的三条，见 Lazy…:889 / :1012-1047 / :845-849）：
+    // 容量常量：RESERVE / INITIAL_CAPACITY / MIN_GROW_STEP。
+    // 纪律（照抄原惰性总成的三条，见 Lazy…:889 / :1012-1047 / :845-849）：
     //   · **只增不减** —— 任何入口都不许缩容（缩容会静默丢样板 ✗）；
     //   · 起步容量**不得小于**「已用最高槽 + RESERVE」⇒ 读档必须回填（否则截断丢样板 ✗）；
     //   · 上界恒为本机既有的 maxPatternCount（gtlcore 具体类的 protected final，按等级 128~640）。
@@ -528,11 +500,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     //    换父类会立刻失去刚打通的 IV 样板仓/超级冶炼炉兼容）⇒ 基类构造期仍会建满
     //    internalInventory[maxPatternCount] ⇒ 本档省的是样板仓那张 ItemStack 表，
     //    省不到"槽对象数组"（那一层要换父类，见评估报告 §四-1）。
-    /** 起步容量（= 惰性机 INITIAL_CAPACITY）；低等级主机（MV=128 槽）会被 maxPatternCount 夹住。 */
+    /** 起步容量（= 原惰性总成 INITIAL_CAPACITY）；低等级主机（MV=128 槽）会被 maxPatternCount 夹住。 */
     private static final int LAZY_INITIAL_CAPACITY = 32;
-    /** 单张写入触发的扩容步长（= 惰性机 MIN_GROW_STEP）。 */
+    /** 单张写入触发的扩容步长（= 原惰性总成 MIN_GROW_STEP）。 */
     private static final int LAZY_MIN_GROW_STEP = 16;
-    /** 预留空位（= 惰性机 RESERVE）。 */
+    /** 预留空位（= 原惰性总成 RESERVE）。 */
     private static final int LAZY_RESERVE = 2;
     /**
      * ★ 总闸：{@code true} = 启用惰性容量（构造期收到起步容量、写前按需增长）；
@@ -573,7 +545,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return true;
     }
 
-    /** 批量写入前的扩容：一次到位，避免逐槽 +{@value #LAZY_MIN_GROW_STEP} 的抖动（惰性机同款）。 */
+    /** 批量写入前的扩容：一次到位，避免逐槽 +{@value #LAZY_MIN_GROW_STEP} 的抖动（原惰性总成同款）。 */
     private boolean growCapacityForBatchInsert(int count) {
         return count > 0 && growCapacityFor(count + LAZY_RESERVE);
     }
@@ -675,7 +647,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * 扫出「最高已用槽」，把容量一次性拉到 {@code 最高已用槽 + 1 + RESERVE}，
      * 保证起步容量小于存档内容时**绝不截断**已有样板。
      *
-     * <p>惰性机同款纪律：{@code LazyPatternAssemblyPartMachine:845-849}、{@code :1100-1123}。
+     * <p>同类纪律：按需扩容、一次性批量扩容。
      */
     private void backfillCapacityAfterLoad() {
         if (!LAZY_CAPACITY_ENABLED) {
@@ -818,6 +790,720 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /** 改写后的样板 → 原样板（AE 推回来的是改写过的那个对象，要翻译回原样板才能落到槽位）。 */
     private final IdentityHashMap<IPatternDetails, IPatternDetails> rewrittenToOriginal = new IdentityHashMap<>();
 
+    // ---------- 库存催化剂（免塞催化剂）----------
+    //
+    // 全部是运行期缓存，一律不落盘：
+    //   · 真正的「部署」是 gtlcore 原本就存档的 catalystItems 里的虚拟原料标记；
+    //   · 这里只放调度用的游标/队列/缓存，读档后重新扫一遍就能恢复，没有任何新存档格式。
+
+    /** 新样板入队后等待「解配方 + 自动供给」的槽位（onPatternChange 只入队，绝不在回调里扫配方表）。 */
+    private final java.util.ArrayDeque<Integer> catalystWarmSlots = new java.util.ArrayDeque<>();
+
+    /** {@link #catalystWarmSlots} 的去重集合（同一槽一次只排一个）。 */
+    private final java.util.Set<Integer> catalystWarmQueued = new java.util.HashSet<>();
+
+    /** 「催化剂还没供给上」的槽（例如当时 ME 网络里没存量）—— 周期性重试，最多每轮 4 个。 */
+    private final java.util.TreeSet<Integer> catalystRetrySlots = new java.util.TreeSet<>();
+
+    /** 每 {@link PatternCatalystSupply#REFRESH_INTERVAL_TICKS} tick 跑一次巡检。 */
+    private int catalystSupplyTicker;
+
+    /** 读档后给带虚拟标记的槽补一次 {@code onContentsChanged}（基类 onLoad 不重算催化剂表）。 */
+    private boolean catalystLoadWarmDone;
+
+    /** 报给 AE 的「摘掉催化剂」样板表缓存与它的指纹；{@code null} = 需要重建。 */
+    private List<IPatternDetails> catalystFilteredPatterns;
+
+    private long catalystFilterFingerprint = Long.MIN_VALUE;
+
+    /** 过滤样板 → 原样板（AE 推回来的是过滤后的对象，要先拆回原样板）。 */
+    private final IdentityHashMap<IPatternDetails, IPatternDetails> catalystFilterToOriginal = new IdentityHashMap<>();
+
+    /** 催化剂供给状态版本：标记增删时 +1，用来让 AE 样板表缓存失效。 */
+    private int catalystSupplyVersion;
+
+    /**
+     * 样板表版本：样板内容变化（界面放/取/换、批量归档收尾、拆机/读档重置）时 +1。
+     * 用作 AE 过滤缓存的指纹，避免每次 {@code getAvailablePatterns()} 都遍历全部样板槽做 NBT 哈希。
+     */
+    private int patternTableVersion;
+
+    /** {@link #catalystRetrySlots} 的环形游标：保证重试从上次的位置往后轮，后面的槽不会饿死。 */
+    private int catalystRetryCursor;
+
+    /** 已供给槽审计的环形起点（每轮最多审计 2 个，防止玩家取走标记后无人感知）。 */
+    private int catalystAuditCursor;
+
+    /** 审计用的临时列表（复用，避免每轮分配）。 */
+    private final java.util.List<Integer> catalystAuditScratch = new java.util.ArrayList<>();
+
+    /** 「解不出配方」的槽位短时退避（gameTime）：防止推料热路径每次都全表扫配方。 */
+    private final java.util.Map<Integer, Long> catalystResolveBackoff = new java.util.HashMap<>();
+
+    /** 解配方失败后的退避时长（tick）。 */
+    private static final long CATALYST_RESOLVE_BACKOFF_TICKS = 200L;
+
+    /** 读档后最多给多少个「非空样板槽」排入一次电路/催化剂热扫（有界，避免大仓读档卡顿）。 */
+    private static final int CATALYST_LOAD_WARM_LIMIT = 64;
+
+    // ---------- 槽级电路自动补齐（修「塞入样板不工作、调一下电路才正常」）----------
+    //
+    // 根因（取证见 _scratch/catalyst/BUG_ANALYSIS.md）：
+    //   主机「找配方」与「命中配方」都依赖每个样板槽的 SlotCacheManager.circuitCache；
+    //   它只会被 gtlcore 的 getRealPattern() 在「样板自身带 GT 编程电路」时写入。
+    //   样板没带电路 + 共享电路仓是空的时候，带电路的配方既进不了候选树、simulate 又会被
+    //   `leftCircuit != circuitCache` 直接拒 ⇒ 料推进来了，主机永久 IDLE。
+    //   玩家「调一下电路」= 上游把电路写进样板 ⇒ 缓存终于有值 ⇒ 看起来"修好了"。
+    //
+    // 修法：本机本来就会把样板唯一解析成一条 GTRecipe（detectRecipeType），拿这条配方里的
+    //   编程电路值，只给「该槽」补一个 circuitCache。O(1)、不重写样板、不刷新 AE、fail-open。
+    //   只补我们自己设的值；样板自身带电路 / 玩家共享电路仓有货 / 上游已设过 ⇒ 一律不抢。
+
+    /** 「按解析出的配方自动补槽级电路」总开关（一行回退）。 */
+    public static boolean AUTO_CIRCUIT_FROM_RECIPE = true;
+
+    /** 本类自动补过的槽级电路：槽位 → 电路号（只清我们自己设的那一份）。 */
+    private final java.util.Map<Integer, Integer> autoCircuitSlots = new java.util.HashMap<>();
+
+    // ================= 宽表存储（★ 2026-11-25：照 gtladditions「超级样板总成」的模型） =================
+
+    /**
+     * <b>槽库存改用 {@link Int128} 宽表</b>的总开关（一行回退）。
+     *
+     * <p>{@code true}（默认）= 每个样板槽的库存是 {@code Map<AEKey, Int128>}（物品流体混存），
+     * 上限从 {@code long} 提升到 128 位；{@code false} = 逐字退回 gtlcore 的
+     * {@code Object2LongOpenHashMap} 实现（{@code createInternalSlot} 直接给父类）。
+     *
+     * <h3>为什么要它（照搬上游的判断）</h3>
+     * <p>gtladditions 的「超级样板总成」({@code MESuperPatternBufferPartMachine}) 正是这么做的
+     * （{@code Int128} 宽表 + 自己的 {@code handleItemInternal}/{@code isActive}/
+     * {@code getItemStackInputMap} 全套覆写）。原因：AE 一次合成单的物料量可以突破
+     * {@code long}（神锻 ×15、超高并行、超大配方），long 表会<b>回绕成负数</b> ⇒ 匹配永远"不够"。
+     *
+     * <h3>与上游的差别（刻意如此）</h3>
+     * <ul>
+     *   <li>上游的 {@code WideBufferTools}/{@code SlotCacheManagerExtensions} 在
+     *       <b>gtladditions</b> 里，而本模组把它声明为 {@code mandatory=false} ⇒ 硬链接会
+     *       NoClassDefFoundError。所以那一套语义由我们自研的
+     *       {@link WideAmounts} 重写（只依赖 gtlcore 的 Int128 + AE2）。</li>
+     *   <li><b>输出侧这次不动</b>：产物仍走 gtlcore 的 {@code buffer} + 它自己的 {@code Ticker}
+     *       （上游是用自造的 {@code pending} 池）。输入宽表是"能不能吃下这单"的关键，
+     *       输出池是另一件事，分开落、分开验。</li>
+     * </ul>
+     *
+     * <p><b>存档</b>：新档写 {@code wideInput}；旧档（{@code inventory}/{@code fluidInventory}）
+     * 读进来时自动迁移，<b>双向兼容</b>（旧版本读到新档会看到空库存 —— 所以降级前要先退料，
+     * 这条写在迁移注释里）。
+     */
+    public static boolean WIDE_SLOT_STORAGE = true;
+
+    /** 父类建槽的唯一入口：换成宽表槽（构造期就会被调到，故此处只依赖静态开关）。 */
+    @Override
+    protected org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPartMachineBase.InternalSlot
+    createInternalSlot(int index) {
+        if (!WIDE_SLOT_STORAGE) {
+            return super.createInternalSlot(index);
+        }
+        return new WidePatternBufferInternalSlot(index);
+    }
+
+    /**
+     * Jade 显示用的<b>只读</b>宽表快照：把所有槽的 {@code wideInputs} 按 AEKey 合并。
+     *
+     * <p>为什么需要它：gtlcore 的 {@code MEPatternBufferProvider} 只读父类那两张 long 表
+     * （{@code getItemInventory}/{@code getFluidInventory}），而我们的料在宽表里 ⇒
+     * 上游 Jade 永远看到空库存、AE 推来的料不显示。由本模组自己的 Jade provider
+     * （{@code PatternAssemblyWideStockJadeProvider}）读这个方法补上那几行。
+     *
+     * <p><b>只读</b>：返回新表、新 Int128，不影响机器库存与存档；异常时交回空表，
+     * 绝不把 Jade 的查询打到机器上。
+     */
+    public Object2ObjectOpenHashMap<AEKey, Int128> gtlmodular$wideStockSnapshot() {
+        Object2ObjectOpenHashMap<AEKey, Int128> merged = new Object2ObjectOpenHashMap<>();
+        if (!WIDE_SLOT_STORAGE) {
+            return merged;
+        }
+        try {
+            for (int i = 0; i < getInternalSlotCount(); i++) {
+                var slot = getInternalSlot(i);
+                if (!(slot instanceof WidePatternBufferInternalSlot wide)) {
+                    continue;
+                }
+                for (var entry : wide.wideInputs().entrySet()) {
+                    AEKey key = entry.getKey();
+                    Int128 value = entry.getValue();
+                    if (key == null || value == null || value.compareTo(Int128.ZERO()) <= 0) {
+                        continue;
+                    }
+                    Int128 prev = merged.get(key);
+                    merged.put(key, prev == null ? value.copy() : Int128.sum(prev, value));
+                }
+            }
+        } catch (Throwable ignored) {
+            merged.clear();
+        }
+        return merged;
+    }
+
+    // ---- IWidePatternBuffer（让上游 gtladditions 的 WidePatternBufferJadeMixin 接手 Jade 显示）----
+
+    /**
+     * 上游 Jade mixin 读的「待显示宽表库存」= 我们所有槽 {@code wideInputs} 的合并快照。
+     *
+     * <p>上游 {@code WideBufferDisplay} 把这份表按 AEKey 画成图标+紫色数字/流体名，
+     * 与超级总成同款；这样 AE 推来的料不再需要本模组自己的 provider 补显示。
+     */
+    @Override
+    public Object2ObjectOpenHashMap<AEKey, Int128> widePending() {
+        return gtlmodular$wideStockSnapshot();
+    }
+
+    @Override
+    public com.gtladd.gtladditions.api.machine.IWidePatternSlot wideSlot(int index) {
+        if (!WIDE_SLOT_STORAGE || index < 0 || index >= getInternalSlotCount()) {
+            return null;
+        }
+        var slot = getInternalSlot(index);
+        return slot instanceof WidePatternBufferInternalSlot wide ? wide : null;
+    }
+
+    @Override
+    public int wideSlotCount() {
+        return WIDE_SLOT_STORAGE ? getInternalSlotCount() : 0;
+    }
+
+    /**
+     * 宽表槽：库存是 {@code Map<AEKey, Int128>}，把 gtlcore 里所有"读/写库存"的入口全部接管。
+     *
+     * <p>逐条对齐上游 {@code MESuperPatternBufferPartMachine$SuperPatternBufferInternalSlot}
+     * 的覆写集合；语义注释写在每个方法上。
+     */
+    public class WidePatternBufferInternalSlot
+            extends MEPatternBufferPartMachine.PatternBufferInternalSlot
+            implements com.gtladd.gtladditions.api.machine.IWidePatternSlot {
+
+        /** 本槽库存（物品 + 流体混存，键是 AEKey，量是 Int128）。 */
+        private final Object2ObjectOpenHashMap<AEKey, Int128> wideInputs = new Object2ObjectOpenHashMap<>();
+
+        WidePatternBufferInternalSlot(int index) {
+            super(index);
+        }
+
+        /** 给退款/诊断用的只读视图（**不要**外部改它）。 */
+        @Override
+        public Object2ObjectOpenHashMap<AEKey, Int128> wideInputs() {
+            return wideInputs;
+        }
+
+        // ---- IWidePatternSlot（上游 Jade mixin 通过 IWidePatternBuffer.wideSlot() 读）----
+
+        /** 本槽能否接收这批 AE 推料：沿用宽表是否有容量上限的同款判据。 */
+        @Override
+        public boolean canPushWide(KeyCounter[] inputHolder) {
+            return true;   // 宽表用 Int128、无每槽条数上限；实际匹配仍由 pushPattern 的样板处理
+        }
+
+        /** 催化剂物品：复用 gtlcore 本槽的能力表读数。 */
+        @Override
+        public it.unimi.dsi.fastutil.objects.Object2LongMap<AEItemKey> catalystItems() {
+            return getItemCatalystInventory();
+        }
+
+        /** 催化剂流体：复用 gtlcore 本槽的能力表读数。 */
+        @Override
+        public it.unimi.dsi.fastutil.objects.Object2LongMap<AEFluidKey> catalystFluids() {
+            return getFluidCatalystInventory();
+        }
+
+        private boolean hasWideInputsOf(Class<?> kind) {
+            for (AEKey key : wideInputs.keySet()) {
+                if (kind.isInstance(key)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** 上游同款：有样板 + 宽表非空 = 这个槽"在干活"。 */
+        @Override
+        public boolean isActive() {
+            return hasPatternInSlot(getSlotIndex()) && !wideInputs.isEmpty();
+        }
+
+        /** 上游同款：真有物品输入算活跃；模拟时把共享催化剂/电路/虚拟供给也算上。 */
+        @Override
+        public boolean isItemActive(boolean simulate) {
+            if (!hasPatternInSlot(getSlotIndex())) {
+                return false;
+            }
+            if (hasWideInputsOf(AEItemKey.class)) {
+                return true;
+            }
+            return simulate && (!sharedCatalystInventory.isEmpty()
+                    || !getCircuitForRecipe(getSlotIndex()).isEmpty()
+                    || hasItemCatalystInventory()
+                    || hasVirtualItemSupply());
+        }
+
+        /** 上游同款（流体）。 */
+        @Override
+        public boolean isFluidActive(boolean simulate) {
+            if (!hasPatternInSlot(getSlotIndex())) {
+                return false;
+            }
+            if (hasWideInputsOf(AEFluidKey.class)) {
+                return true;
+            }
+            return simulate && (!sharedCatalystTank.isEmpty()
+                    || hasFluidCatalystInventory()
+                    || hasVirtualFluidSupply());
+        }
+
+        /**
+         * 入料：普通料进宽表；<b>虚拟原料（{@code gtlcore:virtual_ingredient}）仍交父类</b> ——
+         * 它在那儿负责解出货真价实的"电路缓存/虚拟供给标记"，我们不该抢。
+         */
+        @Override
+        public void add(AEKey what, long amount) {
+            if (amount <= 0L || what == null) {
+                return;
+            }
+            if (what instanceof AEItemKey itemKey
+                    && org.gtlcore.gtlcore.common.data.GTLItems.VIRTUAL_INGREDIENT.isIn(itemKey.getReadOnlyStack())) {
+                super.add(what, amount);
+                return;
+            }
+            WideAmounts.add(wideInputs, what, amount);
+        }
+
+        /** 入料（AE 推样板）：照父类用 AEUtils 拆包，逐项走 {@link #add}。 */
+        @Override
+        public void pushPattern(KeyCounter[] inputHolder) {
+            org.gtlcore.gtlcore.integration.ae2.AEUtils.pushInputsToMEPatternBufferInventory(inputHolder, this::add);
+            this.onContentsChanged.run();
+        }
+
+        /** 物品输入表（索引侧/诊断）：宽表 → {@code ItemStack → 数量}。 */
+        @Override
+        public Object2LongMap<ItemStack> getItemStackInputMap() {
+            Object2LongOpenHashMap<ItemStack> map = new Object2LongOpenHashMap<>();
+            for (var entry : wideInputs.entrySet()) {
+                if (entry.getKey() instanceof AEItemKey itemKey && entry.getValue() != null) {
+                    long amount = entry.getValue().longValue();
+                    if (amount > 0L) {
+                        map.addTo(itemKey.toStack(1), amount);
+                    }
+                }
+            }
+            return map;
+        }
+
+        /** 流体输入表（同上）。 */
+        @Override
+        public Object2LongMap<FluidStack> getFluidStackInputMap() {
+            Object2LongOpenHashMap<FluidStack> map = new Object2LongOpenHashMap<>();
+            for (var entry : wideInputs.entrySet()) {
+                if (entry.getKey() instanceof AEFluidKey fluidKey && entry.getValue() != null) {
+                    long amount = entry.getValue().longValue();
+                    if (amount > 0L) {
+                        map.addTo(FluidStack.create(fluidKey.getFluid(), 1L), amount);
+                    }
+                }
+            }
+            return map;
+        }
+
+        /** 索引侧（配方查找看到的"料"）：宽表 + 专属催化剂 + 虚拟供给，与父类同序。 */
+        @Override
+        public ObjectList<ItemStack> getLimitItemStackInput() {
+            ObjectList<ItemStack> out = WideAmounts.limitItems(wideInputs);
+            appendLimitItemCatalystInputs(out);
+            appendVirtualItemInputs(out);
+            return out;
+        }
+
+        @Override
+        public ObjectList<FluidStack> getLimitFluidStackInput() {
+            ObjectList<FluidStack> out = WideAmounts.limitFluids(wideInputs);
+            appendLimitFluidCatalystInputs(out);
+            appendVirtualFluidInputs(out);
+            return out;
+        }
+
+        /**
+         * 物品匹配/扣料 —— <b>与 gtlcore 同一条判据顺序</b>（电路闸在最前），只是把库存换成宽表：
+         * <ol>
+         *   <li>{@code leftCircuit != circuitCache} ⇒ 直接拒（这道闸在物品匹配之前，
+         *       所以"样板电路不接受"时连虚拟催化剂都用不上）；</li>
+         *   <li>逐条原料找"够数"的 AE 键（模拟时额外允许该槽催化剂表）；</li>
+         *   <li>非模拟时按同一顺序真扣（宽表扣减）。</li>
+         * </ol>
+         */
+        @Override
+        public boolean handleItemInternal(Object2LongMap<Ingredient> left, int leftCircuit, boolean simulate) {
+            if (left.isEmpty() && leftCircuit < 0) {
+                return true;
+            }
+            if (simulate && leftCircuit > 0 && leftCircuit != getCacheManager().getCircuitCache()) {
+                return false;
+            }
+            var iterator = it.unimi.dsi.fastutil.objects.Object2LongMaps.fastIterator(left);
+            while (iterator.hasNext()) {
+                var entry = iterator.next();
+                if (entry.getLongValue() <= 0L) {
+                    iterator.remove();
+                    continue;
+                }
+                Ingredient ingredient = entry.getKey();
+                long need = entry.getLongValue();
+                AEItemKey best = simulate
+                        ? WideAmounts.bestItemMatchSimulate(ingredient, wideInputs, getItemCatalystInventory(), need)
+                        : WideAmounts.bestItemMatch(ingredient, wideInputs, need);
+                if (best == null) {
+                    return false;
+                }
+            }
+            if (!simulate) {
+                var consume = it.unimi.dsi.fastutil.objects.Object2LongMaps.fastIterator(left);
+                while (consume.hasNext()) {
+                    var entry = consume.next();
+                    AEItemKey best = WideAmounts.bestItemMatch(entry.getKey(), wideInputs, entry.getLongValue());
+                    if (best != null) {
+                        WideAmounts.subtract(wideInputs, best, entry.getLongValue());
+                        consume.remove();
+                    }
+                }
+            }
+            return true;
+        }
+
+        /** 流体版（同口径）。 */
+        @Override
+        public boolean handleFluidInternal(Object2LongMap<FluidIngredient> left, boolean simulate) {
+            var iterator = it.unimi.dsi.fastutil.objects.Object2LongMaps.fastIterator(left);
+            while (iterator.hasNext()) {
+                var entry = iterator.next();
+                if (entry.getLongValue() <= 0L) {
+                    iterator.remove();
+                    continue;
+                }
+                FluidIngredient ingredient = entry.getKey();
+                long need = entry.getLongValue();
+                AEFluidKey best = simulate
+                        ? WideAmounts.bestFluidMatchSimulate(ingredient, wideInputs, getFluidCatalystInventory(), need)
+                        : WideAmounts.bestFluidMatch(ingredient, wideInputs, need);
+                if (best == null) {
+                    return false;
+                }
+            }
+            if (!simulate) {
+                var consume = it.unimi.dsi.fastutil.objects.Object2LongMaps.fastIterator(left);
+                while (consume.hasNext()) {
+                    var entry = consume.next();
+                    AEFluidKey best = WideAmounts.bestFluidMatch(entry.getKey(), wideInputs, entry.getLongValue());
+                    if (best != null) {
+                        WideAmounts.subtract(wideInputs, best, entry.getLongValue());
+                        consume.remove();
+                    }
+                }
+            }
+            return true;
+        }
+
+        /** 存档：新档只写 {@code wideInput}。 */
+        @Override
+        public CompoundTag serializeNBT() {
+            CompoundTag tag = super.serializeNBT();
+            tag.remove("inventory");
+            tag.remove("fluidInventory");
+            tag.put(WideAmounts.TAG_WIDE_INPUT, WideAmounts.write(wideInputs));
+            return tag;
+        }
+
+        /**
+         * 读档：优先 {@code wideInput}；没有就按<b>旧档迁移</b>（读父类的 long 表 → 搬进宽表 → 清空父类）。
+         *
+         * <p>⚠️ 迁移是<b>单向</b>的：迁完之后父类那两张表就是空的。若把新档给旧版本模组读，
+         * 它会看到"空库存"（料会留在存档里但不参与匹配）—— 降级前请先用「退款」把料退回网络。
+         */
+        @Override
+        public void deserializeNBT(CompoundTag tag) {
+            wideInputs.clear();
+            if (tag.contains(WideAmounts.TAG_WIDE_INPUT, Tag.TAG_LIST)) {
+                wideInputs.putAll(WideAmounts.read(
+                        tag.getList(WideAmounts.TAG_WIDE_INPUT, Tag.TAG_COMPOUND)));
+                return;
+            }
+            super.deserializeNBT(tag);
+            Object2LongOpenHashMap<AEItemKey> oldItems = super.getItemInventory();
+            for (Object2LongMap.Entry<AEItemKey> entry : oldItems.object2LongEntrySet()) {
+                WideAmounts.add(wideInputs, entry.getKey(), entry.getLongValue());
+            }
+            oldItems.clear();
+            Object2LongOpenHashMap<AEFluidKey> oldFluids = super.getFluidInventory();
+            for (Object2LongMap.Entry<AEFluidKey> entry : oldFluids.object2LongEntrySet()) {
+                WideAmounts.add(wideInputs, entry.getKey(), entry.getLongValue());
+            }
+            oldFluids.clear();
+        }
+    }
+
+    // ================= 输出池（★ 2026-11-25：照 gtladditions 超级样板总成的 pending 池） =================
+
+    /**
+     * <b>产物先入池、再批量刷网</b> —— 与上游 {@code MESuperPatternBufferPartMachine.pending} 同语义。
+     *
+     * <h3>为什么要有它</h3>
+     * <p>原来的产物回流是「配方收尾 → 直接写进 gtlcore 的 {@code buffer}
+     * ({@code Object2LongOpenHashMap<AEKey>}) → 它自己的 {@code Ticker} 刷网」。两个问题：
+     * <ul>
+     *   <li>量还是 {@code long} ⇒ 一次大批量的产物会回绕成负数（与输入侧同一个病，输入这次已经换成
+     *       {@link Int128}，输出不换就成了短板）；</li>
+     *   <li>刷网节流只有 gtlcore 那一套（{@code ConfigHolder} 的 min/max 频率），
+     *       <b>没有"每次每键最多推多少"的上限</b> ⇒ 一次几百万个产物怼进网络，
+     *       AE 那边要么崩要么长时间卡。</li>
+     * </ul>
+     *
+     * <h3>口径（逐条照上游）</h3>
+     * <ol>
+     *   <li>产物池 = {@code Map<AEKey, Int128>}（物品流体混存）；</li>
+     *   <li>配方收尾时把产物<b>加进池</b>（不直接碰网络）；</li>
+     *   <li>我们自己的 {@code PendingOutputTicker} 每 tick 调
+     *       {@link WideAmounts#flushToNetwork}，<b>每轮最多 {@code outputTransferLimit} 次插入调用</b>
+     *       （0.3.567 修正：是调用次数、不是每键数量；每次插该键全部量、AE 收多少插多少），
+     *       推不动的留在池里下一轮继续（绝不丢）；</li>
+     *   <li>换样板退款也进这个池（退款与产物走同一条出口，顺序稳定）。</li>
+     * </ol>
+     *
+     * <p><b>存档</b>：键名 {@code buffer}（与上游同名），读档恢复。推送上限
+     * {@code outputTransferLimit} 也一起存（默认 512，范围 1~1024；0.3.566 起从 64 上调，
+     * 但每次取值以 {@code GTLModularConfig} 的全局值为准）。
+     */
+    public static final int DEFAULT_OUTPUT_TRANSFER_LIMIT = 512;
+    public static final int MIN_OUTPUT_TRANSFER_LIMIT = 1;
+    public static final int MAX_OUTPUT_TRANSFER_LIMIT = 1024;
+
+    /**
+     * 产物池在 NBT 里的键名。
+     *
+     * <p>刻意用<b>带命名空间前缀</b>的键，而不是上游那个 {@code buffer}：gtlcore 具体类的
+     * {@code save/loadCustomPersistedData} 也在同一个 tag 上读写，同名键会互相踩
+     * （类型还不同：它是 long 表，我们是 ListTag）⇒ 前缀隔离，互不影响。
+     */
+    private static final String TAG_PENDING_OUTPUTS = "gtlmodular$pending_outputs";
+    private static final String TAG_OUTPUT_TRANSFER_LIMIT = "gtlmodular$output_transfer_limit";
+
+    /**
+     * 产物池（<b>懒建</b>）。
+     *
+     * <p>为什么不在字段初始化里 new：{@code createRecipeHandler} 是在 gtlcore 构造器里被调的
+     * （父类 ctor → 我们的覆写 → 建 handler），那时本类的字段初始化还没跑
+     * ⇒ 字段在这里必须是 {@code null} 才安全，由 {@link #pending()} 惰性补。
+     */
+    private Object2ObjectOpenHashMap<AEKey, Int128> pendingOutputs;
+
+    /** 每键每次刷网上限（可调、落盘）。 */
+    private int outputTransferLimit = DEFAULT_OUTPUT_TRANSFER_LIMIT;
+
+    /** ticker 只装一次（{@code onLoad} 可能被多次调用）。 */
+    private boolean pendingOutputTickerInstalled;
+
+    private Object2ObjectOpenHashMap<AEKey, Int128> pending() {
+        Object2ObjectOpenHashMap<AEKey, Int128> map = this.pendingOutputs;
+        if (map == null) {
+            map = new Object2ObjectOpenHashMap<>();
+            this.pendingOutputs = map;
+        }
+        return map;
+    }
+
+    /** 物品产物：收下（不碰网络），返回空表 = 全部消费完（与父类契约一致）。 */
+    java.util.List<Ingredient> collectItemOutputs(java.util.List<Ingredient> left, boolean simulate) {
+        if (!simulate) {
+            try {
+                WideAmounts.collectItemOutput(pending(), left);
+                pokeOutputTicker();
+            } catch (Throwable ignored) {
+                // 入池失败不能影响配方收尾（父类那条路也没了，宁可少收一次也不许抛）
+            }
+        }
+        return java.util.List.of();
+    }
+
+    /** 流体产物：同上。 */
+    java.util.List<FluidIngredient> collectFluidOutputs(java.util.List<FluidIngredient> left, boolean simulate) {
+        if (!simulate) {
+            try {
+                WideAmounts.collectFluidOutput(pending(), left);
+                pokeOutputTicker();
+            } catch (Throwable ignored) {
+                // 同上
+            }
+        }
+        return java.util.List.of();
+    }
+
+    /**
+     * ★ 0.3.565：配置 {@code patternAssembly.outputTransferLimit} 是**全局权威值**，
+     * 每次取值都以它为准（默认 64 = 上游超级样板总成出厂值，口径不变）。
+     *
+     * <p>为什么要覆盖机器字段：上限在 0.3.492 起就随方块落盘，旧总成存档里写死的 64
+     * 会让「只调配置」失效 —— 玩家改了配置却发现老机器还是每轮 64 个。
+     * 现役/超级总成共用本类，原惰性总成没有产物池、不受影响。
+     *
+     * <p>本方法同时兜住配置读不到的情况（回落 64），因此即使配置类没加载也不会越界。
+     */
+    public int getOutputTransferLimit() {
+        int configured = GTLModularConfig.getPatternOutputTransferLimit();
+        this.outputTransferLimit = Math.max(MIN_OUTPUT_TRANSFER_LIMIT, Math.min(MAX_OUTPUT_TRANSFER_LIMIT, configured));
+        return this.outputTransferLimit;
+    }
+
+    /** 兼容旧调用方（没有 UI 在用）：写入机器字段并叫醒 ticker；下次取值仍以配置为准。 */
+    public void setOutputTransferLimit(int value) {
+        this.outputTransferLimit = Math.max(MIN_OUTPUT_TRANSFER_LIMIT, Math.min(MAX_OUTPUT_TRANSFER_LIMIT, value));
+        pokeOutputTicker();
+    }
+
+    /** 叫醒刷网 ticker（AE 的 grid tickable 可被 {@code wakeDevice} 立刻唤起，不必等 tick）。 */
+    private void pokeOutputTicker() {
+        try {
+            if (getMainNode() != null && getMainNode().isReady()) {
+                getMainNode().ifPresent((grid, node) -> grid.getTickManager().alertDevice(node));
+            }
+        } catch (Throwable ignored) {
+            // 叫不醒就等下一个 tick
+        }
+    }
+
+    /** 立刻把产��池推一次（读档/拆机/手动退款用）。 */
+    public boolean flushPendingOutputsNow() {
+        try {
+            if (getMainNode() == null || !getMainNode().isActive()) {
+                return false;
+            }
+            IGrid grid = getMainNode().getGrid();
+            if (grid == null) {
+                return false;
+            }
+            WideAmounts.flushToNetwork(pending(), grid, actionSource, getOutputTransferLimit());
+            return pending().isEmpty();   // 推完判定看池子，不看 flush 返回值（后者表示「本轮是否推进了插入」）
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * 产物池刷网 ticker：频率取 gtlcore 的 {@code MEPatternOutputMin/Max}（与它自己那个 Ticker 同源）。
+     * 池空 ⇒ 立刻睡，不占 tick；有货 ⇒ 刷一次，推完就睡、没推完就加急下一轮。
+     */
+    private final class PendingOutputTicker implements IGridTickable {
+
+        @Override
+        public TickingRequest getTickingRequest(IGridNode node) {
+            return new TickingRequest(ConfigHolder.INSTANCE.machines.MEPatternOutputMin,
+                    ConfigHolder.INSTANCE.machines.MEPatternOutputMax, false, true);
+        }
+
+        @Override
+        public TickRateModulation tickingRequest(IGridNode node, int ticksSinceLastCall) {
+            try {
+                if (getMainNode() == null || !getMainNode().isActive()) {
+                    return TickRateModulation.SLEEP;
+                }
+                if (pending().isEmpty()) {
+                    return TickRateModulation.SLEEP;
+                }
+                IGrid grid = getMainNode().getGrid();
+                if (grid == null) {
+                    return TickRateModulation.SLOWER;
+                }
+                boolean remaining = WideAmounts.flushToNetwork(pending(), grid, actionSource,
+                        getOutputTransferLimit());
+                return remaining ? TickRateModulation.URGENT : TickRateModulation.SLOWER;
+            } catch (Throwable ignored) {
+                return TickRateModulation.SLOWER;
+            }
+        }
+    }
+
+    /** 装产物池 ticker（幂等；只在 {@code onLoad} 里调一次）。 */
+    private void installPendingOutputTicker() {
+        if (pendingOutputTickerInstalled) {
+            return;
+        }
+        try {
+            getMainNode().addService(IGridTickable.class, new PendingOutputTicker());
+            pendingOutputTickerInstalled = true;
+        } catch (Throwable ignored) {
+            // 装不上就只靠退款/读档时的同步刷网（不会丢货，只是刷得慢）
+        }
+    }
+
+    /**
+     * 换样板时把该槽的<b>宽表库存</b>退回产物池（与产物走同一条出口）。
+     *
+     * <p>为什么必须在 {@code super.onPatternChange} <b>之前</b>自己做：父类的退款读的是它自己那两张
+     * long 树（宽表模式下恒空）⇒ 不走这一步的话，换样板/拆样板的料会<b>滞留在宽表里</b>
+     * 再也不会被退回网络（既丢料又可能被新样板误用）。
+     */
+    private void refundWideStorageToBuffer(int index) {
+        try {
+            var internal = getInternalSlotOrNull(index);
+            if (internal instanceof WidePatternBufferInternalSlot wide) {
+                // ★ 2026-11-25（输出池）：退到**产物池**，与产物同一条出口（不再用 gtlcore 的 buffer）
+                WideAmounts.refundSlot(pending(), wide.wideInputs());
+                pokeOutputTicker();
+            }
+        } catch (Throwable ignored) {
+            // 退款失败绝不能打断换样板本身（下一 tick 的 ticker 还会把池子推走）
+        }
+    }
+
+    // ================= 读档补齐槽级电路缓存（★ 2026-11-25） =================
+
+    /**
+     * ★★ 2026-11-25【队长：「超级猪咪不接受来自样板的编码电路 / 虚拟原料的不消耗物品」】★★
+     *
+     * <h3>它修的是一条<b>死锁</b>，不是某个分支写错</h3>
+     * <ol>
+     *   <li>{@code SlotCacheManager.circuitCache} <b>不落盘</b>（{@code serializeNBT} 只存两张
+     *       "某原料用哪个 AE 键最优"的表）⇒ 重进世界后每个槽的电路缓存都退回 −1；</li>
+     *   <li>gtlcore 的模拟闸门 {@code handleItemInternal} 第一条就是
+     *       {@code leftCircuit != circuitCache ⇒ return false} ⇒ 任何要电路的配方当场被判「原料不足」；</li>
+     *   <li>而本类既有的「槽级电路自愈」({@link #applyRecipeCircuitIfNeeded}) <b>必须先解出一条配方</b>
+     *       才有电路值 —— 可解配方又要先过第 2 条那道闸 ⇒ <b>死锁</b>；</li>
+     *   <li>唯一能打破它的只有「样板自身带的电路」（gtlcore 具体类 {@code patternCircuitConfigs}），
+     *       但那份也是内存态、读档同样没了 ⇒ 读档后<b>永久 IDLE，而且 debugLogs=false 时一句提示都没有</b>。</li>
+     * </ol>
+     *
+     * <h3>做法（与原惰性总成的同款补丁保持一套口径）</h3>
+     * <p>读档后每个服务端 tick 处理最多 {@value #CIRCUIT_BACKFILL_PER_TICK} 个槽，
+     * 只对<b>非空样板槽且电路缓存为空</b>的槽，用 gtlcore 自己的解码器
+     * {@code processPatternWithCircuit(..., kind, level, IDENTITY_KEEP_ALL_OUTPUTS)} 把「样板自带电路」
+     * 重新读出来写回 {@code setCircuitCache}（该调用同时会设好 {@code circuitStack}，
+     * 所以 {@code getCircuitForRecipe(slot)} / {@code getActiveAndUnCachedSlotsLimitContentsMap()} 也一起恢复）。
+     * 扫完一遍即停；恢复过东西就打<b>一条 INFO</b>（不受 debugLogs 控制）——
+     * 这样下次读档日志里能直接看出这条链有没有生效。
+     *
+     * <p><b>为什么不用 gtlcore 的 {@code getRealPattern}：它是 private</b>（反编译实证）。
+     * <p><b>纪律</b>：只写 {@code circuit > 0} 的槽（样板没电路 ⇒ 不动，保持上游语义）；
+     * 只在服务端；只扩不缩；任何异常 fail-open，绝不影响机器本身。
+     */
+    private int circuitBackfillCursor;
+    private boolean circuitBackfillDone;
+
+    /** 读档补齐每个 tick 最多处理多少个槽。 */
+    private static final int CIRCUIT_BACKFILL_PER_TICK = 8;
+
+    /**
+     * 已经「催化剂全部供给到位」的槽位集合（运行期缓存，不落盘）。
+     * <p>给 {@link #filterCatalystsForAe} 用：AE 每秒都会来取样板表，若每次都把所有 640 槽的
+     * 配方输入重新扫一遍，会在服务端 tick 上白烧几十毫秒；只有这里面的槽才可能是「要摘催化剂」的，
+     * 其余槽直接原样通过。
+     */
+    private final java.util.Set<Integer> catalystSuppliedSlots = new java.util.HashSet<>();
+
     // ---------- 专属催化剂槽 ----------
 
     /** 「专属催化剂槽」页当前查看的样板槽位（1 起）。 */
@@ -838,7 +1524,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * （从本机当前已用最高槽的下一格开始往后延伸、绝不覆盖）；{@code true} = <b>按原槽对齐</b>
      * （按档案里的槽下标落位，目标槽已被占用则<b>跳过</b>）。
      *
-     * <p>与惰性机同名同语义同默认值（{@code LazyPatternAssemblyPartMachine#archiveAlignSlots}）：
+     * <p>同名同语义同默认值的既有设置：
      * 只带 LDLib 的 {@code @DescSynced}（客户端要显示按钮文字）、<b>不落盘</b>
      * ⇒ 换机器/重开档回到默认"追加"最安全。
      */
@@ -900,8 +1586,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         super(holder, slots, IO.BOTH);
         this.tier = tier;
         int uiWidth = Math.max(PATTERNS_PER_ROW * 18 + 16, 106);
-        // ★ 0.3.25（方案 A）：高度改成**与惰性机同款的公式**（原来是本机独有的固定 172）。
-        //   惰性机（LazyPatternAssemblyPartMachine.createUIWidget）：rows = max(1, min(ROWS_PER_PAGE,
+        // ★ 0.3.25（方案 A）：高度改成**与原惰性总成同款的公式**（原来是本机独有的固定 172）。
+        //   UI 行数：rows = max(1, min(ROWS_PER_PAGE,
         //   ceil(容量/PATTERNS_PER_ROW)))、高度 = rows*18 + 36。本机容量恒 = 页数 × PER_PAGE（≥ 128）
         //   ⇒ ceil(容量/16) ≥ 8 ⇒ rows 恒被夹到 ROWS_PER_PAGE = 10 ⇒ 两条公式在本机上**等价于**
         //   8*18 + 36 = 180（比原来的 ROWS_PER_PAGE*18+28 = 172 高 8px）。
@@ -911,9 +1597,9 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   也就是说"界面越矮 ⇒ 锚点越高"；
         //   而 GTCEu 的 ConfiguratorPanel$Tab.expand() **只夹 X 左越界与 Y 下越界、没有上越界分支**
         //   （gtl-dev/api-dump/configurator_tab.javap.txt:26-181）⇒ 自有代码里唯一能"把锚点压低"的杠杆
-        //   就是把界面做高。队长实测对照：惰性机（180）归档页正常、本机（172）越界；原版 gtlcore 机器
+        //   就是把界面做高。队长实测对照：原惰性总成（180）归档页正常、本机（172）越界；原版 gtlcore 机器
         //   同样越界且我们改不动它 ⇒ 全模组级的根治只能走 mixin（方案 B，设计见报告）。
-        //   UI_HEIGHT_EXTRA 是"加高多少"的旋钮：0 = 与惰性机同高；不够就 8/16/26。
+        //   UI_HEIGHT_EXTRA 是"加高多少"的旋钮：0 = 与原惰性总成同高；不够就 8/16/26。
         // ★ 0.3.82 修复（崩溃取证 ✓）：`Slot 128 not in valid range - [0,128)` ✗
         //   gtceu 的 AEPatternViewSlotWidget 会**按格数逐个画** ⇒ 若 UI 排的格子数 > 样板仓容量 ✗
         //   （MV 容量 128，而每页 10 行 = 160 格 ✗）⇒ 画到第 128 号槽就崩 ✓
@@ -965,6 +1651,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         // （撤掉/换掉样板后 AE 还认为能做，下单不知去向）。现役机/超级机/gtlcore 自家样板仓走的是同一条基类链，
         // 所以队长在现役机上也看到了同样的现象。这里补一次订阅（幂等：`updateSubscription()` 内部自己判空 + 判在线）。
         updateSubscription();
+        // ★ 2026-11-25（输出池）：装我们自己的刷网 ticker（池空即睡，不占 tick；幂等）。
+        installPendingOutputTicker();
         // 自动切换配方模式：只在服务端跑
         this.autoSwitchSubscription = subscribeServerTick(this::autoSwitchTick);
     }
@@ -1013,6 +1701,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     @Override
     public void onMachineRemoved() {
         super.onMachineRemoved();
+        invalidateCatalystCaches();
         getMainNode().destroy();
     }
 
@@ -1131,7 +1820,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             return;
         }
         RecipeLogic logic = controller.getRecipeLogic();
-        if (logic != null && logic.isWorking()) {
+        if (logic != null && controllerCannotSwitchNow(logic)) {
             this.pendingManualModeIndex = index;
             return;
         }
@@ -1158,6 +1847,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             this.activeRecipeTypeIndex = index;
             return;
         }
+        // ★ 2026-11-05：线程引擎里还有批次 ⇒ 绝不切模式（切模式必调 resetRecipeLogic()，
+        //   会把批次连同已扣的料一起清掉且不退料）。玩家请求会留在 pending 里，等引擎空了下一次再落。
+        if (hasRunningEngineBatches(controller.getRecipeLogic())) {
+            return;
+        }
         controller.setActiveRecipeType(index);
         // 只切类型不够：GT 的 RecipeLogic 会优先继续跑 lastRecipe，必须 reset 掉才会按新模式重新搜
         RecipeLogic logic = controller.getRecipeLogic();
@@ -1175,6 +1869,49 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         clearRecipeCacheForMode(index);
         this.activeRecipeTypeIndex = index;
         GTLModular.LOGGER.info("[gtlmodular] 手动切换配方模式: {} -> {} @{}", previous, index, getPos());
+    }
+
+    /**
+     * ★ 2026-11-05：线程引擎里是否还有批次。
+     *
+     * <p>{@code logic.isWorking()} 在本模组线程引擎上可能为 false —— 批次等 EU / 等料时
+     * {@code ThreadedRecipeLogic.serverTick()} 在 {@code machine.onWorking()} 处提前 return，
+     * 没走到写 {@code Status.WORKING} 那一步；但批次表非空。此时若换模式（会调
+     * {@code resetRecipeLogic()} → {@code engine.clear()}）就把批次连同已扣的料一起清掉（不退料）。
+     */
+    private static boolean hasRunningEngineBatches(RecipeLogic logic) {
+        return logic instanceof com.gtlmodular.common.machine.engine.ThreadedRecipeLogic threaded
+                && threaded.runningBatchCount() > 0;
+    }
+
+    /** 控制器此刻是否**不能**安全换模式：正在跑配方，或线程引擎里还有未收尾的批次。 */
+    private static boolean controllerCannotSwitchNow(RecipeLogic logic) {
+        return logic != null && (logic.isWorking() || hasRunningEngineBatches(logic));
+    }
+
+    /**
+     * ★ 0.3.568：主机是否已由「我们的线程引擎」接管跨表调度。
+     *
+     * <p>判据用 {@link com.gtlmodular.common.machine.engine.IThreadBatchLogic} 这个接口而不是
+     * {@code instanceof ThreadedRecipeLogic} 具体类 —— 后者会漏掉 NAC 外壳
+     * （{@code NACThreadedRecipeLogic}）与地心模块线程逻辑（{@code MoltenModuleRecipeLogic}），
+     * 而这三处恰好都是我们自己的引擎。
+     *
+     * <p><b>模块主机的例外</b>：{@code MoltenModuleMachineBase} 没装线程仓时会回退到 gtlcore
+     * 普通逻辑（{@code engineActive()==false}），此时跨表仍得靠切模式 ⇒ 不算"已接管"。
+     */
+    private static boolean isEngineManagedHost(IRecipeLogicMachine controller) {
+        if (controller == null || !GTLModularConfig.isEngineHostSkipModeSwitchEnabled()) {
+            return false;
+        }
+        if (!(controller.getRecipeLogic() instanceof com.gtlmodular.common.machine.engine.IThreadBatchLogic)) {
+            return false;
+        }
+        if (controller instanceof com.gtlmodular.common.machine.MoltenModuleMachineBase module
+                && !module.engineActive()) {
+            return false;
+        }
+        return true;
     }
 
     /** 模式页游标（要「指定」下去的那个模式）。客户端标签读它。 */
@@ -1299,14 +2036,173 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         this.boundModePendingResolve = false;
     }
 
+    // ---------- 自动轮流绑定模式（新放的总成不会全部停在 types[0]）----------
+
+    /**
+     * ★ 0.3.310：<b>本总成是否已经"绑定 / 拨动"过模式</b> —— 供<b>另一种总成类</b>做兄弟统计
+     * （包内可见；同一控制器下的多个总成共享同一张模式表，谁都不能把对方算漏）。
+     *
+     * <p>判据就是两个既有字段：{@code boundModeType != null}（落盘的绑定，含读档恢复的）或
+     * {@code modeCursorTouched == true}（玩家亲手拨过 / 自动轮流绑过）。
+     */
+    boolean isModePinnedForAutoRotation() {
+        return this.boundModeType != null || this.modeCursorTouched;
+    }
+
+    /** 兄弟总成是否已"绑定 / 拨动"过模式（两种总成类都认；其余部件一律不算）。 */
+    private static boolean isModePinnedSibling(
+            com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart part) {
+        if (part instanceof MoltenPatternAssemblyPartMachine molten) {
+            return molten.isModePinnedForAutoRotation();
+        }
+        return false;
+    }
+
+    /**
+     * ★★ 0.3.310：<b>新放的总成自动轮流绑定一个模式</b>（修队长报的「同一控制器下多台总成名字全是
+     * 『超时空装配线』」）。
+     *
+     * <p><b>根因</b>：总成的名字跟着<b>它自己绑定的模式</b>（{@link #modeCursorIndex} + 落盘键
+     * {@code gtlmodular$bound_mode_type}），但新放的总成没有任何"自动轮流绑定不同模式"的逻辑
+     * ⇒ 全部停在 {@code modeCursorIndex = 0} ⇒ 都是 {@code types[0]} 的名字 ✗。
+     *
+     * <p><b>规则（队长已同意）</b>：挂上控制器后，只要
+     * ① 玩家没亲手拨过（{@code modeCursorTouched == false}）、且
+     * ② 也没有持久化绑定（{@code boundModeType == null}），
+     * 就按"同控制器下其它总成已绑定/已拨动的台数 {@code used}"自动轮流绑一个：
+     * {@code idx = used % types.size()}（第 4 台起循环取模继续轮转）。
+     *
+     * <p><b>为什么 {@code used} 是稳定的、且同一次成型里各台会拿到不同 idx</b>：
+     * 兄弟列表来自控制器自己的 {@code getParts()}（结构顺序，稳定），每台只数"已经绑定/拨动"的兄弟、
+     * <b>自己不算</b>；而 tick 顺序逐台推进 ⇒ 第一台看到 0 台、绑 0；第二台看到 1 台、绑 1……
+     * 之后每台一旦绑上（{@code boundModeType != null}）就进"已用"集合、不再参与轮转 ⇒ 各台互不重复 ✓。
+     *
+     * <p><b>幂等 + 零开销</b>：成功后 {@code boundModeType != null} 且 {@code modeCursorTouched == true}
+     * ⇒ 之后每 tick 只有第一句的两次字段读 + 两次布尔判断，<b>零对象构造、零 getParts 遍历</b> ✓。
+     *
+     * <p><b>绝不覆盖玩家意志</b>：
+     * <ul>
+     *   <li>玩家拨过模式（{@code modeCursorTouched}）⇒ 第一句就返回，不绑也不改键；</li>
+     *   <li>读档恢复的绑定走 {@link #applyBoundModeTypeIfPossible()}，它成功后会置
+     *       {@code modeCursorTouched = true}，本方法同样第一句返回；</li>
+     *   <li>玩家亲手改过的名字（{@link BufferAutoNaming.State#lockedName}）与绑定是两条线：绑定/起名都绕不过
+     *       {@link #syncCustomNameToMode(int)} 里那段"玩家改过名 ⇒ 永久让位"，名字绝不会被这里改掉 ✓；</li>
+     *   <li>本方法<b>不碰控制器当前模式</b>（不调 {@code setActiveRecipeType}）：绑定只决定
+     *       "这台总成负责谁/叫什么"，真正切模式仍旧走既有的推送锁模式与自动切换 ✓。</li>
+     * </ul>
+     *
+     * <p><b>只在服务端</b>：绑定要落盘（{@code gtlmodular$bound_mode_type}），客户端那份 BE 不参与。
+     * <b>不绑的两类机器</b>：SUPB 可变配方机（按 hatch 派工、没有"当前模式"）与增强版跨配方/隔离 IV 机
+     * （命名与派工都归增强版），判据与 {@link #autoSwitchTickInner()} 里那两条既有守卫同源 ✓。
+     * <b>落盘</b>：{@link #markDirty()} ⇒ 由既有的 {@link #saveCustomPersistedData} 键写路径序列化
+     * （本方法不新增任何 NBT 键、不改存档格式 ✓）。
+     */
+    private void autoBindModeIfUnbound() {
+        // ★ 2026-11-02 队长口径：老存档里「放上去就全部绑在 types[0]」的总成也要重新轮转，
+        //   所以不再用 modeCursorTouched 当开关；只保护「玩家手动改名」与「读档绑定待解析」。
+        if (this.boundModePendingResolve) {
+            return;
+        }
+        if (this.naming.lockedName != null && !this.naming.lockedName.isEmpty()) {
+            return;   // 玩家手动改过名 ⇒ 不碰
+        }
+        if (isRemote()) {
+            return;   // 服务端持久化状态：客户端不参与
+        }
+        List<GTRecipeType> types = getAvailableRecipeTypes();
+        if (types.isEmpty()) {
+            return;   // 控制器 / 类型表还没就绪（未成形、读档早期）⇒ 下一 tick 再试
+        }
+        IRecipeLogicMachine controller = firstRecipeLogicController();
+        if (controller == null) {
+            return;
+        }
+        // ★ 2026-11-02 队长口径：自家多模式机器（奈亚等）不交给增强版的"按当前模式统一命名"，
+        //   而是按位置序把各总成分到不同配方表（照增强版 targetController 的多模式分支语义）。
+        boolean ownMultiMode = controller instanceof com.gtlmodular.common.machine.tentacle.NyarlathotepsTentacleMachine
+                && types.size() > 1;
+        if (!ownMultiMode) {
+            // 与 autoSwitchTickInner 的两条既有守卫同源：这两类机器上"模式"没有意义 ⇒ 不绑、也不写键。
+            if (SupbMutableMachineCompat.suppressesModeSwitch(controller)) {
+                return;
+            }
+            if (EnhancedcoreIvModeCompat.suppressesModeSwitch(controller,
+                    getLevel() == null ? 0L : getLevel().getGameTime())) {
+                return;
+            }
+        }
+        if (!(controller instanceof com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine host)) {
+            return;   // 拿不到多方块主机 ⇒ 本 tick 不绑（宁可继续"跟随控制器"，也不瞎绑）
+        }
+        // ★ 2026-11-02 队长口径（确定性轮转）：按「同控制器下所有总成的位置顺序」取下标，
+        //   而不是统计"已绑定数量"——后者对老存档里已绑在 types[0] 的总成会来回抖。
+        //   位置排序保证：同一成型里稳定地各拿一个模式，第 4 台起循环取模；玩家改过名/拨过模式的
+        //   兄弟不参与分配（但也不影响别人拿到的序号稳定性 —— 顺序只由坐标决定）。
+        java.util.List<com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart> peers = new java.util.ArrayList<>();
+        peers.add(this);
+        try {
+            List<com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart> parts = host.getParts();
+            if (parts == null) {
+                return;
+            }
+            for (com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart part : parts) {
+                if (part == this) {
+                    continue;
+                }
+                if (part instanceof MoltenPatternAssemblyPartMachine) {
+                    peers.add(part);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            return;   // 枚举失败 ⇒ 不绑（绝不因为一次遍历失败就把模式绑错）
+        }
+        peers.sort((a, b) -> {
+            net.minecraft.core.BlockPos pa = a.self().getPos(), pb = b.self().getPos();
+            int c = Integer.compare(pa.getX(), pb.getX());
+            if (c != 0) return c;
+            c = Integer.compare(pa.getY(), pb.getY());
+            return c != 0 ? c : Integer.compare(pa.getZ(), pb.getZ());
+        });
+        int myIndex = peers.indexOf(this);
+        if (myIndex < 0) {
+            return;
+        }
+        int idx = myIndex % types.size();   // 第 4 台起继续轮转（循环取模）
+        GTRecipeType type = types.get(idx);
+        if (type == null || type.registryName == null) {
+            return;   // 类型本身没 id ⇒ 记不了（绝不写半个值）
+        }
+        if (type.registryName.equals(this.boundModeType) && this.modeCursorIndex == idx) {
+            return;   // 已经绑对了 ⇒ 稳态零开销
+        }
+        this.modeCursorIndex = idx;
+        this.modeCursorTouched = true;   // ⇒ 下面「游标跟随控制器」/自动切换收尾都不再覆盖它
+        this.boundModeType = type.registryName;
+        this.boundModePendingResolve = false;
+        markDirty();                     // 让 gtlmodular$bound_mode_type 真正落盘（save 只做序列化）
+        syncCustomNameToMode(idx);       // 立刻按"本总成负责的模式"起名（幂等，重复调用无害）
+        GTLModular.LOGGER.info("[gtlmodular] 总成自动绑定模式: {} (idx={})（位置序 #{}/{}）pos={}",
+                type.registryName, idx, myIndex, peers.size(), getPos());
+    }
+
     // ================= 逐槽配方模式（不串配方的核心）=================
 
     @Override
     protected void onPatternChange(int index) {
+        // ★ 2026-11-21（在 super 之前）：若该槽的电路缓存是本类自动补的，先回收 ——
+        //   super 里的 getRealPattern() 只认「样板自身带的电路」，回收后由新的识别/热队列按新样板重新补，
+        //   绝不会把上一张样板的电路钉在新样板上。
+        clearAutoCircuit(index);
+        // ★ 样板换过 ⇒ 样板表版本 +1（AE 过滤缓存按它失效）、该槽的「解配方退避」与「已供给」台账全部作废
+        patternTableVersion++;
+        catalystResolveBackoff.remove(index);
         // ★ 0.3.48（惰性 A 档第一步）：**先**保证这个槽在容量之内，再让父类干活。
         //   这是"写前增长"的兜底入口：界面放/取/换样板（InternalSlot.setOnContentsChanged → 这里）、
         //   AE 推送落地都会经过它；先增长可避免父类在该下标上读写越界。
         ensureCapacityForSlot(index);
+        // ★ 2026-11-25（宽表存储）：换样板先把该槽的宽表库存退回 buffer。
+        //   父类的 refundSlot 读的是它自己那两张 long 表（宽表模式下恒空）⇒ 不在这里做就等于不退。
+        refundWideStorageToBuffer(index);
         super.onPatternChange(index);
         refreshSlotPatternMirror(index);   // ★ A 层：记录该槽样板身份（只建表 ✓ 不拦截 ✓）
         // ★ 2026-10-02：归档批量窗口内（AE 面 setItemDirect 的逐槽回调）只做"父类记账"，
@@ -1321,29 +2217,34 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         clearSlotTypeCache(index);
         invalidateRewriteCache();
         // ★★ 片 D（2026-09-27）：**样板增删要主动把「样板表过期」标记置起来** ★★
-        //   现场取证（逐指令对过 `_census/_gto_wildcard/javap_gtlcore/GTL_Buffer_full.txt`）：
-        //   gtlcore 具体类的 `needPatternSync = true` 全类**只有 3 处** ——
-        //     ① `refreshAllByProduct()` 偏移 60–66（读档补齐 / 批量粘贴的收尾）；
-        //     ② `lambda$onLoad$6()` 偏移 58–64（onLoad 异步补齐）；
-        //     ③ `onMachineRemoved()` 偏移 157–163（拆机）。
-        //   ★ 而 `onPatternChange(int)`（:279–364）**根本不置这个标记** —— 它只做
-        //     「刷 slot2PatternMap + hasPatternArray + 清该槽缓存 + 退残留料 + reCalculatePatternSlotMap」。
-        //   于是「玩家在界面上放/取/换一张样板」这条路（`InternalSlot.setOnContentsChanged`(:235)
-        //   → `onPatternChange`）**从来没人捅 AE** ⇒ 合成服务的可用样板表要等很久（甚至要重开界面）。
-        //   这里补的**就是这一句**：只置标记，**绝不**在"每个槽变化一次"的路径上直接
-        //   `refreshPatternsNow()` —— 批量粘贴 640 张会变成 640 次"AE 同步重读全部样板"= O(n²) 卡死
-        //   （惰性机 0.3.5 踩过，见 `LazyPatternAssemblyPartMachine.java:3498–3500` 的同款纪律）。
-        //   真正的消费只有一个地方：每 tick 的 `autoSwitchTickInner()`（约 :1265，合并成一次）。
+        //   【★ 2026-11-21 订正（javap 对 libs/gtlcore-1.2.3.3-fix4.jar 逐指令复核）】
+        //   本段旧注释说「gtlcore 的 onPatternChange 根本不置 needPatternSync」——**该结论对 1.2.3.3 不成立**：
+        //   `MEPatternBufferPartMachine#onPatternChange` 尾部（偏移 206）确实 `putfield needPatternSync:Z`。
+        //   那为什么还要这一句？因为：
+        //     ① 它是**幂等**的防御性置位 —— 万一将来的 gtlcore 版本删掉那处（旧版本就曾是那样），
+        //        我们不会静默失灵；② 本类的 `onPatternChange` 覆写在某些分支（如归档批量窗口）会提前
+        //        `return`，这条兜底让"AE 样板表过期"始终有人负责置位。
+        //   仍然坚持的纪律：**绝不**在"每个槽变化一次"的路径上直接 `refreshPatternsNow()` ——
+        //   批量粘贴 640 张会变成 640 次"AE 同步重读全部样板"= O(n²) 卡死
+        //   （历史上同类问题踩过坑，保留这条保守纪律）。
+        //   真正的消费只有一个地方：每 tick 的 `autoSwitchTickInner()`（合并成一次）。
         //   `needPatternSync` 是基类 `MEPatternBufferPartMachineBase` 的 **protected** 字段
-        //   （`_census/_gto_wildcard/javap_gtlcore/GTL_MEPatternBufferPartMachineBase.sig.txt:11`
-        //    + `_census/_javap_simple_gtlcore_bufferbase.txt:21`）⇒ 子类直接读写，**没有新造第二套机制**。
+        //   ⇒ 子类直接读写，**没有新造第二套机制**。
         markPatternTableStale("界面/槽变化#" + (index + 1));
+        // ★ 库存催化剂（免塞催化剂）：样板换了 ⇒ 旧虚拟标记全部作废（实体催化剂物品/流体一格不动），
+        //   并把新样板排进热队列，由每 20 tick 的既有服务端订阅去解配方 + 按 ME 存量自动供给。
+        //   这里绝不做"扫配方表"的重活：界面放一张样板就会走本方法，批量粘贴 640 张也走本方法。
+        boolean suppliedChanged = setCatalystSupplied(index, false);
+        if (clearCatalystMarkers(index) || suppliedChanged) {
+            noteCatalystSupplyChanged();
+        }
+        queueCatalystWarm(index);
     }
 
     /**
      * 片 D 的「样板表过期」置位入口：<b>只置标记，不做任何重活</b>。
      *
-     * <p>纪律（与惰性机 0.3.5 完全一致）：
+     * <p>纪律（与原惰性总成 0.3.5 完全一致）：
      * <ul>
      *   <li><b>不</b>直接调 {@link #refreshPatternsNow()} —— 那是"AE 同步重读全部样板"，
      *       在逐槽路径上调用会退化成 O(n²)（批量粘贴 640 张 = 卡死几秒）；</li>
@@ -1530,6 +2431,16 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return detected;
     }
 
+    /** 控制器当前模式在 {@code types} 里的下标（拿不到 / 越界 ⇒ -1）。 */
+    private int hostActiveTypeIndex(List<GTRecipeType> types) {
+        IRecipeLogicMachine controller = firstRecipeLogicController();
+        if (controller == null || types.isEmpty()) {
+            return -1;
+        }
+        int active = controller.getActiveRecipeType();
+        return active >= 0 && active < types.size() ? active : -1;
+    }
+
     /** 该槽的候选类型位掩码（0 = 没有可靠候选）。与 {@link #recipeTypeOfSlot} 同步维护。 */
     private long slotCandidateMask(int slot) {
         ensureSlotRecipeTypeArray();
@@ -1604,23 +2515,154 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         if (stack.isEmpty() || types.isEmpty()) {
             return EMPTY_TYPE_INDICES;
         }
-        Set<net.minecraft.resources.ResourceLocation> ids;
+        // ① 山海/星律的权威声明（gt_shanhai_recipe_type_authoritative + gt_shanhai_recipe_type）：
+        //    编码那一刻零歧义写入、永久信任。与 gt_shanhai:PatternRecipeTypeHelper#readRecipeTypeId
+        //    的优先级一致（authoritative ＞ gtlcore ＞ 普通 key）。
+        if (tagBoolean(stack, TAG_SHANHAI_RECIPE_TYPE_AUTHORITATIVE)) {
+            String authoritative = tagString(stack, TAG_SHANHAI_RECIPE_TYPE);
+            int index = indexOfTypeId(types, authoritative);
+            return index >= 0 ? new int[]{index} : EMPTY_TYPE_INDICES;
+        }
+        // ② gtlcore 编码时写入的声明（patternQuickUploadRecipeTypes）。
+        Set<net.minecraft.resources.ResourceLocation> ids = null;
         try {
             ids = org.gtlcore.gtlcore.integration.ae2.pattern.PatternQuickUploadMetadata.readRecipeTypeIds(stack);
         } catch (Throwable ignored) {
-            return EMPTY_TYPE_INDICES;
+            // fail-open：读不到声明就继续看 ③
         }
-        if (ids == null || ids.isEmpty()) {
-            return EMPTY_TYPE_INDICES;
-        }
-        it.unimi.dsi.fastutil.ints.IntArrayList out = new it.unimi.dsi.fastutil.ints.IntArrayList();
-        for (int i = 0; i < types.size(); i++) {
-            GTRecipeType type = types.get(i);
-            if (type != null && type.registryName != null && ids.contains(type.registryName)) {
-                out.add(i);
+        if (ids != null && !ids.isEmpty()) {
+            it.unimi.dsi.fastutil.ints.IntArrayList out = new it.unimi.dsi.fastutil.ints.IntArrayList();
+            for (int i = 0; i < types.size(); i++) {
+                GTRecipeType type = types.get(i);
+                if (type != null && type.registryName != null && ids.contains(type.registryName)) {
+                    out.add(i);
+                }
+            }
+            if (!out.isEmpty()) {
+                return out.toIntArray();
             }
         }
-        return out.isEmpty() ? EMPTY_TYPE_INDICES : out.toIntArray();
+        // ③ 山海旧样板：只有普通 gt_shanhai_recipe_type（没有 authoritative 标记）
+        int plain = indexOfTypeId(types, tagString(stack, TAG_SHANHAI_RECIPE_TYPE));
+        return plain >= 0 ? new int[]{plain} : EMPTY_TYPE_INDICES;
+    }
+
+    /** 山海/星律编码样板时写入的配方类型/ID 键（对齐 gt_shanhai:PatternRecipeTypeHelper）。 */
+    private static final String TAG_SHANHAI_RECIPE_TYPE = "gt_shanhai_recipe_type";
+    private static final String TAG_SHANHAI_RECIPE_TYPE_AUTHORITATIVE = "gt_shanhai_recipe_type_authoritative";
+    private static final String TAG_SHANHAI_RECIPE_ID = "gt_shanhai_recipe_id";
+
+    private static boolean tagBoolean(ItemStack stack, String key) {
+        net.minecraft.nbt.CompoundTag tag = stack.getTag();
+        return tag != null && tag.getBoolean(key);
+    }
+
+    private static String tagString(ItemStack stack, String key) {
+        net.minecraft.nbt.CompoundTag tag = stack.getTag();
+        return tag == null ? "" : tag.getString(key);
+    }
+
+    private static int indexOfTypeId(List<GTRecipeType> types, String id) {
+        String wanted = canonicalTypeId(id);
+        if (wanted.isEmpty()) {
+            return -1;
+        }
+        for (int i = 0; i < types.size(); i++) {
+            GTRecipeType type = types.get(i);
+            if (type != null && type.registryName != null
+                    && canonicalTypeId(type.registryName.toString()).equals(wanted)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * 配方类型 id 的规范化/别名（对齐山海 {@code PatternRecipeTypeHelper#canonicalRecipeTypeId}）。
+     * 样板 NBT 里可能写的是旧名/别名（如 {@code minecraft:smelting}），必须映射到本包真实类型再比。
+     */
+    private static String canonicalTypeId(String id) {
+        if (id == null) {
+            return "";
+        }
+        String value = id.trim().toLowerCase(java.util.Locale.ROOT);
+        return switch (value) {
+            case "minecraft:smelting", "smelting" -> "gtceu:electric_furnace";
+            case "gtceu:matter_exoticizer" -> "gtceu:matter_exotic";
+            default -> value;
+        };
+    }
+
+    /** 按 GT 配方 id 取配方（RecipeManager 里注册的 JSON/KubeJS 配方；运行期注入的配方查不到就返回 null）。 */
+    private static GTRecipe recipeById(Level level, String id) {
+        net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(id);
+        if (rl == null) {
+            return null;
+        }
+        return level.getRecipeManager().byKey(rl)
+                .filter(recipe -> recipe instanceof GTRecipe)
+                .map(recipe -> (GTRecipe) recipe)
+                .orElse(null);
+    }
+
+    /**
+     * ★ 2026-11-05：识别出<b>唯一</b>模式后，把身份写回样板 NBT（对齐山海/星律的做法）。
+     *
+     * <p>不写的话，每次重进世界 / 重扫样板都要重新「按输入输出反推」，多表同产物时会来回改判，
+     * 宿主模式跟着来回切（玩家看到「手动切了又自动切回去」）；而切模式会
+     * {@code resetRecipeLogic()} 清掉线程引擎批次（料不退）。
+     *
+     * <p>只写两类键：
+     * <ul>
+     *   <li>{@code gtlcore.patternQuickUploadRecipeTypes}（gtlcore 目标搜索 / 增强版 IV 派工读它）；</li>
+     *   <li>{@code gt_shanhai_recipe_type} + {@code gt_shanhai_recipe_type_authoritative}
+     *       （山海/星律读它，authoritative 一旦置位永久信任）。另附 {@code gt_shanhai_recipe_id}。</li>
+     * </ul>
+     * 已带 authoritative 的样板原样不动（尊重上游编码者的权威声明）。
+     * <b>只在唯一命中时调用</b>；原地改 ItemStack 的 tag，不走 setStackInSlot（避免 onPatternChange 递归）。
+     */
+    private void writeDetectedTypeNbt(int slot, int typeIndex, GTRecipe recipe) {
+        if (isRemote() || typeIndex < 0) {
+            return;
+        }
+        com.lowdragmc.lowdraglib.misc.ItemStackTransfer inventory = getPatternInventory();
+        if (inventory == null || slot < 0 || slot >= inventory.getSlots()) {
+            return;
+        }
+        ItemStack stack = inventory.getStackInSlot(slot);
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
+        if (tagBoolean(stack, TAG_SHANHAI_RECIPE_TYPE_AUTHORITATIVE)) {
+            return;   // 上游已经写了权威类型，绝不覆盖
+        }
+        List<GTRecipeType> types = getAvailableRecipeTypes();
+        if (typeIndex >= types.size()) {
+            return;
+        }
+        GTRecipeType type = types.get(typeIndex);
+        if (type == null || type.registryName == null) {
+            return;
+        }
+        try {
+            Set<ResourceLocation> ids =
+                    org.gtlcore.gtlcore.integration.ae2.pattern.PatternQuickUploadMetadata.readRecipeTypeIds(stack);
+            if (ids == null || !ids.contains(type.registryName)) {
+                org.gtlcore.gtlcore.integration.ae2.pattern.PatternQuickUploadMetadata
+                        .writeRecipeTypeId(stack, type.registryName);
+            }
+        } catch (Throwable ignored) {
+            // gtlcore 是硬依赖，这里失败只影响“写不写声明”，不该打断识别
+        }
+        net.minecraft.nbt.CompoundTag tag = stack.getOrCreateTag();
+        tag.putString(TAG_SHANHAI_RECIPE_TYPE, type.registryName.toString());
+        tag.putBoolean(TAG_SHANHAI_RECIPE_TYPE_AUTHORITATIVE, true);
+        if (recipe != null && recipe.getId() != null) {
+            tag.putString(TAG_SHANHAI_RECIPE_ID, recipe.getId().toString());
+        }
+        markPatternTableStale("身份NBT写入#" + (slot + 1));
+        GTLModular.LOGGER.debug("[gtlmodular] 样板身份 NBT 已写入: 槽 {} 类型 {} 配方 {} @{}",
+                slot + 1, type.registryName, recipe == null ? "-" : recipe.getId(), getPos());
     }
 
     private static final int[] EMPTY_TYPE_INDICES = new int[0];
@@ -1714,7 +2756,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * ★ 0.3.2 后半：清掉<b>该槽</b>「主机已经配上过的 GT 配方缓存」。
      *
-     * <p><b>为什么不是照搬惰性机的实现</b>（惰性机调的是它自己的
+     * <p><b>为什么不是照搬原惰性总成的实现</b>（原惰性总成调的是它自己的
      * {@code ((LazyMEPatternTrait) getMETrait()).getSlot2RecipesCache().clear()}）：
      * 现役机 {@code getMETrait()} 返回的是 gtlcore 具体类的 {@code MEPatternBufferPartMachine$MEPatternTrait}
      * （<b>另一个类</b>），强转会 {@code ClassCastException}。
@@ -1799,482 +2841,36 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         }
     }
 
-    /**
-     * ★ 2026-10-15（本轮重做）：<b>总成的名字 = 本总成"绑定的那个模式"的名字</b>，
-     * 按「本总成 + 模式」记在 {@link #modeNames} 里并<b>落盘</b>。
-     *
-     * <p>「总成的名字」= gtlcore 的「重命名样板总成」那个输入框（字段在
-     * {@code MEPatternBufferPartMachineBase.customName}，我们继承它 ⇒ {@code setCustomName/getCustomName} 直接可用）。
-     *
-     * <p><b>规则（用户口径逐条落地）</b>：
-     * <ol>
-     *   <li><b>名字跟着"模式"走，不跟着控制器当前模式走</b> ✗：命名用的模式 = 本总成自己的模式
-     *       （{@link #modeCursorIndex}，绑定持久化在 {@code gtlmodular$bound_mode_type}）
-     *       ⇒ 同一控制器下两台总成各绑一个模式 ⇒ <b>各叫各的</b>，主机在跑什么与名字无关 ✓；</li>
-     *   <li><b>该模式已经有名字</b>（我们设过 / 玩家改过）⇒ <b>继续用那个名字</b>（"延续"）；</li>
-     *   <li><b>该模式还没有名字</b> ⇒ 用该模式的<b>显示名</b>（{@link #modeNameForNaming}，真翻译）写一次；</li>
-     *   <li><b>玩家手动改名 ⇒ 永久让位</b>（{@link #lockedName}，落盘）：此后换模式、改绑定、
-     *       主机切模式、重进游戏、拆装重成型都<b>不再改写</b> ✗（唯一例外：名字被清空时把玩家那个名字写回来）；</li>
-     *   <li>取不到显示名（连原文都取不到）⇒ <b>保持原名不动</b> ✗（绝不写空）。</li>
-     * </ol>
-     *
-     * <p><b>★ 为什么删掉了旧的"白名单"判据</b>：旧版允许"名字逐字等于本控制器某个模式显示名"
-     * （{@code isModeDisplayNameOfController}）时改写 —— 玩家把总成命名成某个模式的名字
-     * （队长实测：「纳米芯片换算」）就会被当成"我们自己写的"而<b>被改回自动名</b> ✗；
-     * 而且它只认<b>当前控制器</b>的模式名 ⇒ 总成换挂到另一台机器后，旧自动名不在新模式的名单里
-     * ⇒ 从此一个字都不写（队长实测：「接在电路组装机上的总成没有起名」✗）。
-     * 该判据整条删除，本方法<b>不再做任何"猜这名字是谁写的"的判断</b> ✓。
-     *
-     * <p><b>纪律</b>：起名纯粹是显示层的事，任何异常都不许影响机器逻辑 ⇒ 整个方法包在 try 里、
-     * 失败就静默跳过（连日志都不打，免得刷屏）。
-     */
     private void syncCustomNameToMode(int modeIndexHint) {
-        // ★ 只在服务端做（与 Enhancedcore 的 `SuperBufferNaming.applyNames` 同口径：它第一句就是
-        //   `if (machine.isRemote()) return;`）。名字随后由 LDLib 的同步字段机制发到客户端 ✓。
-        if (isRemote()) {
-            return;
-        }
-        // ★ 0.3.207：增强版跨配方 / 隔离 IV 机器上，名字归增强版按「配方表/序号」统一分配
-        //   （`SuperBufferNaming.applyNames`）。我们再按"当前模式"改名字只会把它的名字覆盖掉，
-        //   而且 IV 机器上根本没有"当前模式"⇒ 直接让位。
-        IRecipeLogicMachine namingController = firstRecipeLogicController();
-        if (namingController != null && EnhancedcoreIvModeCompat.suppressesModeSwitch(namingController,
-                getLevel() == null ? 0L : getLevel().getGameTime())) {
-            return;
-        }
-        // ★ 0.3.223：SUPB 可变配方机器上命名同样停手（它只认 IPatternAssemblyHatch）。
-        if (SupbMutableMachineCompat.suppressesModeSwitch(namingController)) {
-            return;
-        }
+        // ★ 2026-11-03：命名整体改由本仓自研的 {@link BufferAutoNaming} 执行（各总成同一份实现）。
+        //   本方法保留原来的调用点与签名（多处入口都调它），只负责把"本总成的命名上下文"递过去。
         try {
-            List<GTRecipeType> types = getAvailableRecipeTypes();
-            String current = getCustomName();
-            // ① <b>识别"别人改了名字"</b>（玩家在界面里改、或上游/别的代码写进来）：
-            //    与我们上次看到的那一个串不同 ⇒ 记为"玩家改名"（{@link #lockedName} 永久让位），
-            //    并把它归到"当时显示的那个模式"名下（{@link #appliedModeKey}）。
-            //    · 上游兜底串「未命名加工模式」不算名字（它不是任何人的选择）⇒ 不锁，按"没名字"处理；
-            //    · 名字被清空不算改名（读档/掉落的中间态，见 ④）。
-            //    代价：每 tick 一次 `String.equals`，**零对象构造** ✓。
-            if (observedName != null && current != null && !current.isEmpty()
-                    && !current.equals(observedName) && !isUpstreamPlaceholderName(current)) {
-                this.lockedName = current;
-                if (appliedModeKey != null) {
-                    modeNames.put(appliedModeKey, current);
-                }
-                markDirty();
-            }
-            // ② 开关关掉 ⇒ 逐字回到改动前的行为（**唯一允许写的情况 = 名字为空**），
-            //    不写模式名字表、不记让位、不落盘新键 —— 这就是本补丁的一键回退语义 ✓。
-            if (!enableActiveCustomNaming) {
-                if (current == null || current.isEmpty()) {
-                    int legacy = currentModeIndexForNaming(modeIndexHint);
-                    if (legacy >= 0 && legacy < types.size()) {
-                        String legacyName = modeNameForNaming(types.get(legacy));
-                        if (legacyName != null) {
-                            setCustomName(legacyName);
-                        }
-                    }
-                }
-                this.observedName = getCustomName();
-                return;
-            }
-            // ③ 绑定模式还在"待解析"（读档后类型表还没就绪）⇒ 本 tick 什么都不做：
-            //    否则会把名字记到"下标 0 的默认模式"名下（错位），等下一 tick 解析出来再记 ✓。
-            if (boundModePendingResolve) {
-                this.observedName = current;
-                return;
-            }
-            boolean bound = this.modeCursorTouched;   // 玩家在这台总成上选定过模式 ⇒ 名字归"它绑定的那个模式"
-            int mode = namingModeIndexOf(bound, modeIndexHint, types);
-            IRecipeLogicMachine controller = firstRecipeLogicController();
-            boolean movedToAnotherController = controller != null && this.lastNamingController != null
-                    && this.lastNamingController != controller;
-            this.lastNamingController = controller;
-            String key = mode < 0 ? null : modeKeyOf(types.get(mode));
-            if (key == null) {
-                this.observedName = current;
-                return;
-            }
-            // ④ 玩家改过名 ⇒ 名字永久归玩家：只在"名字为空"（某些读档/掉落路径会把 customName 丢掉）
-            //    时把玩家那个名字写回来，绝不改成别的模式的名字 ✓
-            //    —— 这就是"手动改名 ⇒ 重进游戏 / 切主机模式 / 改绑定 / 拆装重成型都不变"。
-            if (!this.lockedName.isEmpty()) {
-                if (current == null || current.isEmpty()) {
-                    setCustomName(this.lockedName);
-                    this.observedName = this.lockedName;
-                } else {
-                    this.observedName = current;
-                }
-                this.appliedModeKey = key;
-                return;
-            }
-            // ⑤ 目标名字 = 该模式已经记着的名字（第 ② 条"延续"）；没有 ⇒ 用该模式的显示名并记下来
-            String target = modeNames.get(key);
-            if (target == null || target.isEmpty()) {
-                // ★ 0.3.223：上游兜底串「未命名加工模式」不算"名字已有主" —— 上游的自动命名词典
-                //   只认 5 个命名空间，我们 `gtlmodular:` 的自定义配方表（如 3D打印：一次性工具）
-                //   一律解析失败并写上这个兜底串；旧写法在这里把它当"玩家/上游起过的名字"跳过，
-                //   于是总成永远停在「未命名加工模式」（队长实测：3D 打印阵列）。
-                if (!bound && current != null && !current.isEmpty()
-                        && !movedToAnotherController && !isUpstreamPlaceholderName(current)) {
-                    // 未绑定（游标还在跟随控制器）+ 名字已经有主 + 没换过控制器 ⇒ 一个字都不写：
-                    // **绝不因为主机换了模式就改名字** ✓（这就是"名字不跟着机器模式变"的落点）。
-                    this.observedName = current;
-                    this.appliedModeKey = key;
-                    return;
-                }
-                // ★ 0.3.38（队长要求，<b>保留</b>）：通用厂（通用加工厂/组装厂/分离厂/混合厂）的身份由
-                //   **结构里塞入的机器**决定 ⇒ 只有塞入机器与"本总成的命名模式"一致时才起名，
-                //   不一致就保持原名（乱起名会让玩家按错模式）。
-                com.gregtechceu.gtceu.api.machine.MetaMachine inserted = findInsertedMachine(controller);
-                if (inserted != null && !insertedSupportsType(inserted, types.get(mode))) {
-                    this.observedName = current;
-                    return;
-                }
-                String display = modeNameForNaming(types.get(mode));
-                if (display == null) {
-                    // 取不到显示名 ⇒ 保持当前名字不动 ✗（绝不写空、绝不写 lang 键）
-                    this.observedName = current;
-                    return;
-                }
-                target = display;
-                modeNames.put(key, target);
-                markDirty();
-            }
-            // ⑥ 幂等写：值已经对了就一个 setter 都不调（也就不会每 tick 刷脏）
-            if (!target.equals(current)) {
-                // 这一写就是本补丁的全部动作：走公开方法
-                // {@code MEPatternBufferPartMachineBase.setCustomName(String)} ⇒ Enhancedcore 的
-                // `SuperBufferNamePersistenceMixin:54-66` 会把它标成 manual ⇒ 上游自动命名永久让位 ✓。
-                setCustomName(target);
-            }
-            this.observedName = target;
-            this.appliedModeKey = key;
+            BufferAutoNaming.tick(this, naming, namingContext(modeIndexHint));
         } catch (RuntimeException | Error ignored) {
-            // 起名失败绝不影响机器
+            // 起名失败绝不影响机器（与旧 syncCustomNameToMode 同口径）
         }
     }
 
+    /** 本总成的命名上下文（见 {@link BufferAutoNaming.Context}）。每 tick 现算；缓存全部走既有字段。 */
+    private BufferAutoNaming.Context namingContext(int modeIndexHint) {
+        return new BufferAutoNaming.Context(getAvailableRecipeTypes(), firstRecipeLogicController(),
+                this.modeCursorTouched, this.modeCursorIndex, this.boundModePendingResolve,
+                enableActiveCustomNaming, modeIndexHint);
+    }
+
     /**
-     * ★ 2026-10-15：<b>玩家在界面里确认了改名</b>（{@code AETextInputButtonWidget.setOnConfirm} 的落点）。
+     * 玩家在界面里确认了改名（{@code AETextInputButtonWidget.setOnConfirm} 的落点）。
      *
-     * <p>它把"这是玩家亲手改的"当场记下来（{@link #lockedName} ⇒ 落盘 ⇒ 永久让位）—— 这是"名字永久归玩家"
-     * 最可靠的一手，不依赖"下一 tick 对比名字"那条兜底判据（见 {@link #syncCustomNameToMode(int)} ①）。
-     * LDLib 的控件回调两端都会跑：客户端那次只更新本地字段（不写盘、不 markDirty），权威落盘在服务端那次 ✓。
+     * <p>当场把"这是玩家亲手改的"记下来（{@link BufferAutoNaming.State#lockedName} ⇒ 落盘 ⇒ 永久让位），
+     * 不依赖"下一 tick 对比名字"那条兜底判据。LDLib 的控件回调两端都会跑：客户端那次只更新本地字段
+     * （不写盘、不 markDirty），权威落盘在服务端那次。
      */
     public void onPlayerConfirmedCustomName(String name) {
-        if (name == null) {
-            return;
-        }
-        if (!isRemote()) {
-            this.lockedName = name;
-            String key = this.appliedModeKey;
-            if (key == null) {
-                List<GTRecipeType> types = getAvailableRecipeTypes();
-                int mode = namingModeIndexOf(this.modeCursorTouched, activeRecipeTypeIndex, types);
-                key = mode < 0 ? null : modeKeyOf(types.get(mode));
-            }
-            if (key != null) {
-                modeNames.put(key, name);
-            }
-            markDirty();
-        }
-        setCustomName(name);
-        this.observedName = name;
-    }
-
-    /**
-     * ★ 2026-10-15：<b>命名用哪一个模式</b> —— 绑定模式优先，未绑定才跟随控制器的当前模式。
-     *
-     * <p>顺序：① 已绑定（{@link #modeCursorTouched}）且下标合法 ⇒ 本总成的模式（<b>权威</b>，
-     * 主机切模式不影响它 ✓）；② 未绑定 ⇒ 控制器的当前模式（= 这台总成此刻真正服务的那个模式，
-     * 也是"新放到某台机器上"时该用的那个）；③ 调用点给的兜底下标；④ 本机缓存下标；
-     * ⑤ 全不成立 ⇒ {@code -1}（<b>不命名</b>，保持原名不动）。
-     *
-     * <p><b>为什么不再无条件用 {@code modeCursorIndex}</b>：未绑定时它是"跟随控制器"的镜像，
-     * 而每 tick 的跟随发生在命名<b>之后</b> ⇒ 直接用它会慢一拍（刚放下/刚读档时按上一个模式命名）。
-     */
-    private int namingModeIndexOf(boolean bound, int modeIndexHint, List<GTRecipeType> types) {
-        int size = types.size();
-        if (size <= 0) {
-            return -1;
-        }
-        if (bound && modeCursorIndex >= 0 && modeCursorIndex < size) {
-            return modeCursorIndex;
-        }
-        IRecipeLogicMachine controller = firstRecipeLogicController();
-        if (controller != null) {
-            int live = controller.getActiveRecipeType();
-            if (live >= 0 && live < size) {
-                return live;
-            }
-        }
-        if (modeIndexHint >= 0 && modeIndexHint < size) {
-            return modeIndexHint;
-        }
-        if (activeRecipeTypeIndex >= 0 && activeRecipeTypeIndex < size) {
-            return activeRecipeTypeIndex;
-        }
-        return modeCursorIndex >= 0 && modeCursorIndex < size ? modeCursorIndex : -1;
-    }
-
-    /** ★ 2026-10-15：模式类型 ⇒ 名字表的键（模式 id）。取不到 id ⇒ {@code null}（调用方放弃本次命名）。 */
-    private static String modeKeyOf(GTRecipeType type) {
-        return type == null || type.registryName == null ? null : type.registryName.toString();
-    }
-
-    // ★ 2026-10-15：旧的"能不能由我们改名"白名单判据（canAutoWriteCustomName / isModeDisplayNameOfController /
-    //   modeDisplayNames + 它们的缓存）**整段删除** —— 那一套正是"玩家手动名被改回自动名"的根因
-    //   （名字逐字等于某个模式显示名 ⇒ 被当成我们自己写的 ✗）。现在"要不要写"由上面那套
-    //   「按模式记名字 + 玩家改名永久让位」的规则决定，不再有任何"猜名字归属"的判据 ✓。
-
-    /**
-     * ★ 2026-10-14：**"本总成自己负责的模式"的权威取值** —— 自动命名只认这一个来源。
-     *
-     * <p><b>为什么权威从控制器换成本总成</b>（用户口径原话：「<b>每个总成绑定一个固定模式</b>」）：
-     * 一台主机有两（多）个模式时，玩家放两（多）个样板总成、<b>各自负责一种模式</b>，
-     * 名字必须**固定显示自己负责的那个模式**、<b>不随主机当前在跑什么而变</b> ✗。
-     * 上一版读控制器 {@code getActiveRecipeType()} ⇒ 同一主机下所有总成必然显示同一个名字
-     * （队长实测：「车床（大型切割机）」两台撞车 ✗）。
-     *
-     * <p>取值顺序（逐条都有依据）：
-     * <ol>
-     *   <li><b>{@link #modeCursorIndex} = 权威</b> —— 它就是"<b>这台总成自己的模式</b>"：
-     *       模式页（{@code RecipeModeConfigurator}/{@code ModeScaleConfigurator}）上 ◀/▶ 选中的那一个，
-     *       也是「指定」按钮真正写下去的那个（{@link #assignManualType(int, boolean)} 读的就是它，
-     *       :1273）；{@link #syncCustomNameToMode(int)} 的另一个调用点给的也是它（:1291）。
-     *       ⇒ "用户在总成上选定、并用于决定这台总成匹配/推送哪个模式"的那个就是它 ✓。
-     *       <b>已知边界</b>：它带 {@code @DescSynced}、<b>无</b> {@code @Persisted}（:285），
-     *       既不在 {@link #saveCustomPersistedData} 也不在 {@link #loadCustomPersistedData} 里
-     *       ⇒ <b>读档后回默认值 0</b>（随后由 tick 里的"游标跟随控制器"改写，见 :2289）。
-     *       这一条<b>本轮不动</b>（不新增/不改任何 {@code @Persisted} 字段 ⇒ 存档格式零变化是硬纪律 ✗），
-     *       所以"重启后名字要重新跟随玩家在本总成上选的那次操作"这一点<b>未取证/未解决</b>，
-     *       详见 _census/命名绑定自有模式_执行记录.md 的「未取证项」；</li>
-     *   <li>调用点给的 {@code modeIndexHint} —— 只在 {@link #modeCursorIndex} <b>非法</b>时兜底
-     *       （换控制器导致类型表变短、下标越界等）。调用点：
-     *       {@link #assignManualType(int, boolean)} 给 {@link #modeCursorIndex}；
-     *       tick / 读档路径给本类缓存下标 {@link #activeRecipeTypeIndex}；</li>
-     *   <li>{@link #activeRecipeTypeIndex}（同样要求下标合法）—— 再退一档的本机缓存；</li>
-     *   <li><b>控制器的 {@code getActiveRecipeType()} 只作最后兜底</b>（★ 2026-10-14 从"权威"降级）：
-     *       本机模式完全不可得时（例如刚成形、类型表刚换实例）宁可显示"主机现在的模式"，
-     *       也不要空着/不动 —— 这是<b>兜底</b>、不是权威，正常路径永不走到它 ✓；</li>
-     *   <li>以上全不成立 ⇒ 回落 <b>{@code 0}</b>（= "机器自己的第 0 个类型"，★ 注释义务：
-     *       类型表非空时下标 0 恒合法，所以"类型表非空"必然能给出一个合法下标；
-     *       这是最保守的兜底 —— 宁可显示第 1 个模式名，也好过完全不起名）。</li>
-     * </ol>
-     *
-     * <p><b>注意</b>：{@link #modeCursorIndex} 与主机实际模式<b>解耦</b>（0.3.2 的既定设计：
-     * 拨游标不打断正在跑的配方）—— 这正是本轮要的语义：<b>拨本总成的模式页 = 改这台总成负责谁</b>
-     * ⇒ 名字跟着变 ✓；主机真的切了模式（主机模式页 / 自动切换 / 推送锁模式）⇒ <b>名字不动</b> ✓。
-     *
-     * @return 合法的模式下标；类型表为空 ⇒ {@code -1}
-     *         （调用方据此**保持当前名字不动** ✗）
-     */
-    private int currentModeIndexForNaming(int modeIndexHint) {
-        List<GTRecipeType> types = getAvailableRecipeTypes();
-        int size = types.size();
-        if (size <= 0) {
-            return -1;
-        }
-        // ① ★ 2026-10-14 权威：**本总成自己的模式**（模式页选中 / 「指定」写下去的那个）
-        if (modeCursorIndex >= 0 && modeCursorIndex < size) {
-            return modeCursorIndex;
-        }
-        // ② 调用点给的兜底下标
-        if (modeIndexHint >= 0 && modeIndexHint < size) {
-            return modeIndexHint;
-        }
-        // ③ 本机缓存下标
-        if (activeRecipeTypeIndex >= 0 && activeRecipeTypeIndex < size) {
-            return activeRecipeTypeIndex;
-        }
-        // ④ ★ 2026-10-14 降级为**最后兜底**：控制器（主机）当前的模式。
-        //    正常路径永不走到这里（①-③ 至少有一条成立）；只在"本机模式完全不可得"时兜底，
-        //    确保"类型表非空 ⇒ 一定有名字"，绝不因为本机模式暂缺而让总成一直无名 ✓。
-        IRecipeLogicMachine controller = firstRecipeLogicController();
-        if (controller != null) {
-            int live = controller.getActiveRecipeType();
-            if (live >= 0 && live < size) {
-                return live;
-            }
-        }
-        // ⑤ 最后：机器自己的第 0 个类型（类型表非空 ⇒ 下标 0 恒合法）
-        return 0;
-    }
-
-    /**
-     * ★ 2026-10-04b：一个配方类型 ⇒ **可以写进自定义名的显示名**；<b>取不到就返回 {@code null}</b>
-     * （调用方立刻放弃本次命名 ⇒ 保持当前名字不动 ✗）。
-     *
-     * <p>与 {@link #tableNameOf(GTRecipeType)} 的区别**只有一处**、但很关键：
-     * {@code tableNameOf} 是**日志/界面**口径 —— 查不到译文就退回路径名（如 {@code nanochip_conversion}），
-     * 那在日志里很好读；而**自定义名是显示给玩家看的**，写一个英文路径名比不写更糟
-     * （任务纪律：取不到 ⇒ 保持当前名字不动；不要写空、不要写英文键名 ✗）⇒ 这里返回 {@code null}。
-     *
-     * <p>判定顺序：① {@link #nameOverride}（我们自己的覆盖表，例如 {@code gtceu:circuit_assembly}
-     * ⇒「电路组装」，**不依赖语言文件**）；②
-     * {@code Component.translatable(registryName.toLanguageKey())} 真翻译 —— 译文为空、或
-     * <b>等于键名本身</b>（= 语言文件里没有这个键，{@code translatable} 回落成原文）⇒ 返回 {@code null}；
-     * ③ 抛异常 ⇒ 同样返回 {@code null}。<b>不硬编码任何中文</b> ✓。
-     */
-    private static String modeNameForNaming(GTRecipeType type) {
-        if (type == null || type.registryName == null) {
-            return null;
-        }
-        String overridden = nameOverride(type, null);
-        if (overridden != null && !overridden.isEmpty()) {
-            return overridden;
-        }
         try {
-            String key = type.registryName.toLanguageKey();
-            String translated = net.minecraft.network.chat.Component.translatable(key).getString();
-            if (translated == null || translated.isEmpty() || translated.equals(key)) {
-                // ★ 2026-10-15：**语言文件里连英文都没有这个键**时不再"整条不生效" ✗——
-                //   用户口径「取不到中文就退回英文/原文，不允许因为取不到就整条不生效」。
-                //   退回**原文路径名**（如 `circuit_assembler`）：可读、且不含命名空间；
-                //   绝不写空、也绝不把 `gtceu.xxx` 这种 lang 键写进玩家看到的名字 ✗。
-                //   （正常路径不会走到这里：`Language` 自带 en_us 兜底 ⇒ 有英文就有名字 ✓。）
-                String path = type.registryName.getPath();
-                return path == null || path.isEmpty() ? null : path;
-            }
-            return translated;
-        } catch (RuntimeException ignored) {
-            return null;
+            BufferAutoNaming.onManualRename(this, naming, namingContext(this.activeRecipeTypeIndex), name);
+        } catch (RuntimeException | Error ignored) {
+            // 改名失败绝不影响机器
         }
-    }
-
-    /**
-     * ★ 2026-10-04：这个字符串是不是上游 Enhancedcore 写的兜底串「未命名加工模式」。
-     *
-     * <p><b>为什么在我们自己的代码里用 Unicode 转义字面量</b>（而不是直接写那四个汉字）：
-     * 与上游 {@code SuperBufferChineseNames:13} 的写法**逐字同款**，好处是
-     * ① 一眼能看出"这就是上游那个常量"，② 不受本仓库文件编码/工具链的任何影响，
-     * ③ 用中文字面 grep 本仓库时不会把它当成我们的文案。
-     * 判据是**全等**（{@code String.equals}），**不含"是否含汉字"这种猜测** ✓。
-     */
-    private static boolean isUpstreamPlaceholderName(String name) {
-        return name != null && AUTO_NAME_FALLBACK_UPSTREAM.equals(name);
-    }
-
-    /**
-     * ★ 0.3.38：自动命名的**名字覆盖表**（队长要求）。
-     *
-     * <p>只列需要特殊处理的模式，其余一律走 {@code tableNameOf} 给的默认中文名。
-     * <b>刻意不做"统一去掉末尾的『机』"</b> —— 那会把「线材轧机」变成「线材轧」✗。
-     *
-     * <p>现有条目：
-     * <ul>
-     *   <li>{@code gtceu:circuit_assembly} ⇒ 「**电路组装**」（队长：不叫「电路组装机」）</li>
-     * </ul>
-     */
-    private static String nameOverride(GTRecipeType type, String fallback) {
-        if (type != null && type.registryName != null) {
-            String path = type.registryName.getPath();
-            if ("circuit_assembly".equals(path) || "circuit_assembler".equals(path)) {
-                return "电路组装";
-            }
-            // ★ 0.3.223：本模组运行期注册的配方表 —— 不依赖语言文件（服务端命名时译文不一定取得到）。
-            if ("disposable_tool_printing".equals(path)) {
-                return "3D打印：一次性工具";
-            }
-        }
-        return fallback;
-    }
-
-    /**
-     * ★ 0.3.38：找出**通用厂结构里"塞入的那台机器"**（通用加工厂/组装厂/分离厂/混合厂靠塞机器定身份）。
-     *
-     * <p>依据（GTCEu 字节码实证）：
-     * <ul>
-     *   <li>这四台的结构里有一个 {@code Predicates.blocks(IMachineBlock...)} 的**机器方块槽**；</li>
-     *   <li>{@code MultiblockControllerMachine.getMultiblockState()} 的 {@code cache} 字段
-     *       存着**本次已匹配的全部结构位置**（{@code LongOpenHashSet}，公开字段）；</li>
-     *   <li>逐位 {@code MetaMachine.getMachine(world, pos)}：**不是部件（{@code IMultiPart}）、也不是自己**
-     *       的那台，就是"塞入的机器"。</li>
-     * </ul>
-     * 找不到（普通非通用主机、结构未成型、扫描异常）就返回 {@code null} ⇒ 命名退回原来的"只按模式"行为 ✓。
-     */
-    private com.gregtechceu.gtceu.api.machine.MetaMachine findInsertedMachine(IRecipeLogicMachine controller) {
-        try {
-            if (!(controller instanceof com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController mc)) {
-                return null;
-            }
-            var state = mc.getMultiblockState();
-            if (state == null || state.cache == null || state.world == null) {
-                return null;
-            }
-            var it = state.cache.longIterator();
-            while (it.hasNext()) {
-                com.gregtechceu.gtceu.api.machine.MetaMachine candidate = com.gregtechceu.gtceu.api.machine.MetaMachine.getMachine(state.world, net.minecraft.core.BlockPos.of(it.nextLong()));
-                if (candidate == null || candidate == this) {
-                    continue;
-                }
-                if (candidate instanceof com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart) {
-                    continue;   // 部件（仓/总线）跳过
-                }
-                return candidate;   // ★ 塞入的整台机器
-            }
-        } catch (Throwable ignored) {
-            // 拿不到就当没有：命名退回"只按模式"
-        }
-        return null;
-    }
-
-    /** 塞入的机器是否支持这个配方模式（＝队长说的"塞入机器和当前机器模式一样"）。 */
-    private static boolean insertedSupportsType(com.gregtechceu.gtceu.api.machine.MetaMachine machine, GTRecipeType type) {
-        if (machine == null || type == null) {
-            return false;
-        }
-        try {
-            if (machine instanceof IRecipeLogicMachine logic) {
-                for (GTRecipeType t : logic.getRecipeTypes()) {
-                    if (t == type) {
-                        return true;
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-            // 判定失败 ⇒ 视为不一致（宁可不命名，也不乱命名）
-        }
-        return false;
-    }
-
-    /** 塞入机器的显示名（用于拼进样板总成的名字）。 */
-    private static String insertedName(com.gregtechceu.gtceu.api.machine.MetaMachine machine) {
-        try {
-            var definition = machine.getDefinition();
-            if (definition != null) {
-                return definition.asStack().getHoverName().getString();
-            }
-        } catch (Throwable ignored) {
-            // 取不到名字就不拼
-        }
-        return "";
-    }
-
-    /** 这个名字是不是已经被「**同一控制器下别的样板总成**」用了（队长口径里的「已经有了」）。 */
-    private boolean isNameTakenByOther(String name) {
-        if (name == null || name.isEmpty()) {
-            return false;
-        }
-        IRecipeLogicMachine controller = firstRecipeLogicController();
-        if (!(controller instanceof com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine mb)) {
-            return false;
-        }
-        try {
-            for (com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart part : mb.getParts()) {
-                if (part == this) {
-                    continue;
-                }
-                if (part instanceof org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPartMachineBase other
-                        && name.equals(other.getCustomName())) {
-                    return true;
-                }
-            }
-        } catch (RuntimeException ignored) {
-            // 枚举不到就当没占用（宁可重名，也不要因为枚举失败而不起名）
-        }
-        return false;
     }
 
     /** 这个槽有没有被手动指定过（UI 提示用）。 */
@@ -2284,7 +2880,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     /**
      * 「读样板的配方类型」：把样板解成 AE 样板，然后在每一种配方类型的配方里找**身份匹配**的那一条
-     * （{@link #patternIdentityMatches}：非电路输入被样板输入覆盖 + 配方主产物落在样板输出里）。
+     * （{@link #patternIdentityMatches}：非电路输入被样板输入覆盖 + 样板产物 ⊆ 配方产物；
+     * 2026-11-07 前是「只认首个主产物」，见该方法的注释）。
      *
      * <p>为什么不用"产物集合完全相等"：gtlcore 的样板身份在 {@code keepByProduct=false} 时**会裁掉副产物**，
      * 拿它去和"配方全部产物集合"比相等会永远不相等 → 识别全失败（实测就是这么翻车的）。
@@ -2310,7 +2907,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         IPatternDetails pattern;
         try {
             pattern = getRealPatternHelper().processPatternWithCircuit(stack, count -> {
-            }, level, keepByProduct);
+            }, level, IDENTITY_KEEP_ALL_OUTPUTS);
         } catch (Throwable ignored) {
             return -1;
         }
@@ -2338,9 +2935,27 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 return only;
             }
         }
+        // ★ 2026-11-05：**精确配方 ID 优先**（对齐山海 §3.6 精确 ID 策略）——样板 NBT 带我们/山海
+        //   写回的 gt_shanhai_recipe_id 时，直接按 id 找配方，不再靠「输入覆盖 + 主产物」反推，
+        //   多表同产物也不会歧义（老样板第一次被识别后会自动写回 id，此后永久零歧义）。
+        String pinnedId = tagString(stack, TAG_SHANHAI_RECIPE_ID);
+        if (!pinnedId.isEmpty()) {
+            GTRecipe pinned = recipeById(level, pinnedId);
+            if (pinned != null && pinned.recipeType != null) {
+                int pinnedIndex = typeIndexOfRecipeType(types, pinned.recipeType);
+                if (pinnedIndex >= 0) {
+                    this.lastMatchedSlotRecipe = pinned;
+                    noteSlotCandidates(slot, 1L << pinnedIndex);
+                    supplyResolvedRecipeToMachine(slot, pinnedIndex);
+                    writeDetectedTypeNbt(slot, pinnedIndex, pinned);
+                    return pinnedIndex;
+                }
+            }
+        }
         // ★ 2026-09-21 修（队长报「主机不知道为什么，会自动切换成纳米芯片组装复合体的模式」）：
         //   主机表 = NanochipRecipeTypes.ASSEMBLY_COMPLEX（`proxiedType` 代理给 GTCEu「电路组装机」，
-        //   实机日志里那 141 条）⇒ 本判据（输入只比身份/忽略数量、输出只看首个主产物）会让
+        //   实机日志里那 141 条）⇒ 本判据（输入只比身份/忽略数量、输出只看首个主产物；
+        //   ★ 2026-11-07 起输出侧已改为「看任一产物」，本段是加两遍扫描当时的历史口径）会让
         //   **任何产物是电路的样板**都命中主机表那一格 ⇒ 被误判成下标 0（= 主机自己的模式）。
         //   后果两条：① 自动切模式把主机切回自己的表；② 与换算表同时命中 ⇒ 判成"歧义"返回 -1，
         //   于是实机日志里大量 `类型已知=[]`（识别不出来）。
@@ -2354,12 +2969,19 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             int resolvedFirst = resolveAmbiguousTypeFromSlotCache(slot, types, withoutHost, pattern);
             noteSlotCandidates(slot, resolvedFirst >= 0 ? (1L << resolvedFirst) : lastScanCandidateMask);
             supplyResolvedRecipeToMachine(slot, resolvedFirst);   // ★ 2026-10-27【直供配方】
+            if (resolvedFirst >= 0) {
+                // ★ 2026-11-05：唯一命中 ⇒ 把身份写回样板 NBT，避免下次重扫再反推、来回改判（见方法注释）
+                writeDetectedTypeNbt(slot, resolvedFirst, lastMatchedSlotRecipe);
+            }
             return resolvedFirst;   // 唯一命中（>=0）／歧义被 ③ 解开（>=0）／仍是歧义（-1）
         }
         int hostTableOnly = scanTypesForMatch(types, pattern, level, false, declaredMask);
         int resolvedSecond = resolveAmbiguousTypeFromSlotCache(slot, types, hostTableOnly, pattern);   // ★ ③
         noteSlotCandidates(slot, resolvedSecond >= 0 ? (1L << resolvedSecond) : lastScanCandidateMask);
         supplyResolvedRecipeToMachine(slot, resolvedSecond);     // ★ 2026-10-27【直供配方】第二遍（只看主机表）
+        if (resolvedSecond >= 0) {
+            writeDetectedTypeNbt(slot, resolvedSecond, lastMatchedSlotRecipe);
+        }
         return resolvedSecond;
     }
 
@@ -2455,6 +3077,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         this.lastScanCandidateMask = 0L;
         int matched = MATCH_NONE;
         GTRecipe firstMatchedRecipe = null;
+        // 引擎侧规则：表里有 ASSEMBLY_COMPLEX 用它，没有则退化到下标 0
+        int hostIndex = HostTableRule.indexIn(types);
         for (int i = 0; i < types.size(); i++) {
             GTRecipeType type = types.get(i);
             if (type == null) {
@@ -2463,7 +3087,10 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             if (allowedMask != 0L && i < Long.SIZE - 1 && (allowedMask & (1L << i)) == 0L) {
                 continue;   // 样板声明了类型 ⇒ 声明之外的表不参与
             }
-            boolean isHostTable = type == com.gtlmodular.common.data.nanochip.NanochipRecipeTypes.ASSEMBLY_COMPLEX;
+            // ★ 2026-11-15：主机表口径交由引擎统一裁决（HostTableRule）。
+            //   旧写法硬编码 ASSEMBLY_COMPLEX，对不含该表的多类型机器（如奈亚的 3 张装配线表）
+            //   第二遍恒 MATCH_NONE ⇒ 样板认不出 ⇒ 机器死锁在 IDLE。
+            boolean isHostTable = HostTableRule.isHost(hostIndex, i);
             if (isHostTable == skipHostTable) {
                 continue;   // 第一遍跳过主机表；第二遍只看主机表
             }
@@ -2547,6 +3174,15 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         }
         GTRecipe cached = slotCachedRecipe(slot, pattern);
         if (cached == null) {
+            // ★ 2026-11-05：歧义时用「宿主当前模式」兜底（对齐山海：歧义配方只在宿主支持/当前使用的类型里落）。
+            //   前提：当前宿主模式本身就在这次扫描的候选集里（lastScanCandidateMask），否则不猜、照旧告警。
+            int hostMode = hostActiveTypeIndex(types);
+            if (hostMode >= 0 && hostMode < Long.SIZE - 1
+                    && (lastScanCandidateMask & (1L << hostMode)) != 0L) {
+                GTLModular.LOGGER.debug("[gtlmodular] 歧义按宿主当前模式定类型: 槽 {} ⇒ 下标 {} @{}",
+                        slot + 1, hostMode, getPos());
+                return hostMode;
+            }
             noteAmbiguousSlotType(slot);   // 仍无法定位 ⇒ 保持 -1，但**必须有可见告警**
             return -1;
         }
@@ -2632,8 +3268,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *   <li>不做的话，「总成<b>本来就要解析</b>出配方、却把它丢掉、让机器再翻一遍配方表」这件事永远没解
      *       ⇒ 与本模组既有的一排默认开开关（{@code LOOKUP_SIDE_SLOT_NARROWING}、NAC 侧那几个）口径一致。</li>
      * </ol>
-     * <b>一行回退</b>：把本行置 {@code false} ⇒ 立刻全关（两台总成各一行，见下）。
-     * ⚠️ 两台总成（本类 与 {@link LazyPatternAssemblyPartMachine}）的这个开关<b>口径必须一致</b>
+     * <b>一行回退</b>：把本行置 {@code false} ⇒ 立刻全关（各总成各一行，见下）。
+     * ⚠️ 这个开关的<b>口径必须与同类机制一致</b>
      * （都默认开；与 {@code LOOKUP_SIDE_SLOT_NARROWING} 那条"两台必须同时改"的纪律同源）。
      */
     public static boolean DIRECT_SLOT_RECIPE_SUPPLY = true;
@@ -2713,19 +3349,23 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *                          才恢复"必须 {@code >= 0} 才算唯一识别"的旧口径。
      */
     private void supplyResolvedRecipeToMachine(int slot, int detectedTypeIndex) {
-        if (!DIRECT_SLOT_RECIPE_SUPPLY) {
-            return;   // 开关关 ⇒ 本功能整体不执行（逐字退回加这段之前的机器行为）
-        }
-        if (DIRECT_SLOT_RECIPE_SUPPLY_REQUIRES_TYPE_INDEX && detectedTypeIndex < 0) {
-            return;   // ①（回退口径）没识别出唯一类型（含歧义 -1）⇒ 不直供
-        }
         // ★ 2026-10-27【①】新口径（默认）：**不再看类型下标**，只看"这条配方有没有被解出来"。
         //   依据 = 山海（`gtShanhai$slotAllowsRecipe` 只比配方身份、没有"先确认类型下标"这一步，
         //   见上面 DIRECT_SLOT_RECIPE_SUPPLY_REQUIRES_TYPE_INDEX 的取证）。
-        //   安全性由下面 ②③④⑤ 四道既有纪律兜住（尤其 ④：该槽已有缓存就绝不覆盖上游记账）。
+        //   安全性由下面 ④⑤ 两道既有纪律兜住（尤其 ④：该槽已有缓存就绝不覆盖上游记账）。
         GTRecipe recipe = this.lastMatchedSlotRecipe;
         if (recipe == null || isRemote()) {
-            return;   // ② 没有唯一命中的配方 / ③ 客户端 ⇒ 不直供
+            return;   // 没有唯一命中的配方 / 客户端 ⇒ 什么都不做
+        }
+        // ★ 2026-11-21【塞入样板不工作】：唯一解出的配方若带编程电路，就顺手给该槽补上槽级电路缓存。
+        //   它刻意放在「直供」开关之前 —— 这是机器"认得出配方却跑不了"的独立修法，
+        //   关掉直供（DIRECT_SLOT_RECIPE_SUPPLY=false）不该把电路自愈一起关掉。
+        applyRecipeCircuitIfNeeded(slot, recipe);
+        if (!DIRECT_SLOT_RECIPE_SUPPLY) {
+            return;   // 开关关 ⇒ 直供整体不执行（逐字退回加这段之前的机器行为）
+        }
+        if (DIRECT_SLOT_RECIPE_SUPPLY_REQUIRES_TYPE_INDEX && detectedTypeIndex < 0) {
+            return;   // ①（回退口径）没识别出唯一类型（含歧义 -1）⇒ 不直供
         }
         try {
             if (getMETrait().hasCacheInSlot(slot)) {
@@ -2781,7 +3421,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * 本类 {@code getMETrait()} 的静态类型就是 {@code IMEPatternTrait}
      * （{@code _census/_javap_simple_gtlcore_bufferbase.txt:686}
      * 「{@code public IMEPatternTrait getMETrait();}」）⇒ <b>无需任何强转</b>
-     * （惰性机那条 {@code (LazyMEPatternTrait)} 强转在本机上是 {@code ClassCastException}，
+     * （原惰性总成那条 {@code (LazyMEPatternTrait)} 强转在本机上是 {@code ClassCastException}，
      * 见 {@link #clearSlotRecipeCache(int)} 的注释 ⇒ 这里绝不再犯）。
      *
      * <p><b>判据</b>：该槽缓存里**只能有一种** {@code recipeType} 才返回那一条；
@@ -2854,7 +3494,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 return null;
             }
             return getRealPatternHelper().processPatternWithCircuit(stack, count -> {
-            }, level, keepByProduct);
+            }, level, IDENTITY_KEEP_ALL_OUTPUTS);
         } catch (Throwable ignored) {
             return null;
         }
@@ -2876,6 +3516,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         IRecipeLogicMachine lockController = firstRecipeLogicController();
         if (lockController != null && EnhancedcoreIvModeCompat.suppressesModeSwitch(lockController,
                 getLevel() == null ? 0L : getLevel().getGameTime())) {
+            return;
+        }
+        // ★ 0.3.568：引擎主机停锁模式（同 autoSwitchTickInner 的判据）——
+        //   推样板时锁模式也会 resetRecipeLogic() 清批次，而引擎本来就跨表扫描，不需要锁。
+        if (isEngineManagedHost(lockController)) {
             return;
         }
         // ★ 0.3.223：SUPB 可变配方机器上不锁模式（它按 IPatternAssemblyHatch 派工）。
@@ -2933,7 +3578,9 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         RecipeLogic logic = controller.getRecipeLogic();
         // 正在跑配方时不动：配方一旦开始，输入就已经扣掉了，这时候打断（reset）会让已扣的料直接蒸发。
         // 等它做完自然会回到 WAITING，下一批样板再切。
-        if (logic.isWorking()) {
+        // ★ 2026-11-05：线程引擎的批次也可能「在跑但 isWorking()=false」（等 EU/等料时状态不是 WORKING）
+        //   ⇒ 必须连批次表一起看，否则一次推样板就能把整批料清没。
+        if (controllerCannotSwitchNow(logic)) {
             return;
         }
         controller.setActiveRecipeType(index);
@@ -2966,13 +3613,21 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     @Override
     public boolean pushPattern(IPatternDetails patternDetails, KeyCounter[] inputHolder) {
-        // AE 推回来的可能是我们改写过的样板对象，先翻译回仓里那个原样板，槽位才认得出来
-        IPatternDetails original = rewrittenToOriginal.getOrDefault(patternDetails, patternDetails);
-        boolean aePushedOriginal = original == patternDetails;
+        // AE 推回来的可能是我们改写过的样板对象（倍率/神锻改写、或催化剂过滤视图），
+        // 先翻译回仓里那个原样板，槽位才认得出来。
+        IPatternDetails unwrapped = patternDetails instanceof PatternCatalystFilter filter
+                ? filter.unwrap() : catalystFilterToOriginal.getOrDefault(patternDetails, patternDetails);
+        IPatternDetails original = rewrittenToOriginal.getOrDefault(unwrapped, unwrapped);
+        boolean aePushedFiltered = patternDetails instanceof PatternCatalystFilter
+                || catalystFilterToOriginal.containsKey(patternDetails);
+        boolean aePushedOriginal = original == unwrapped;
         int mul = effectiveMul();
         int div = effectiveDiv();
         Level pushLevel = getLevel();
-        boolean scalingApplies = aePushedOriginal && isRewriteEnabled() && inputHolder != null && (mul != 1 || div != 1);
+        // ★ 2026-11-05：神锻现在把改写样板真正报给 AE（输出×N），AE 推回来的就是改写样板，
+        //   机器侧不需要也不应该再放大 ⇒ 这条「两侧同倍在机器侧没生效」的告警只属于旧的倍率路径。
+        boolean scalingApplies = !PATTERN_REWRITE_DISABLED && !isFoaRewriteActive()
+                && aePushedOriginal && isRewriteEnabled() && inputHolder != null && (mul != 1 || div != 1);
 
         // ===== (b) 存量不足就拒收 =====
         // 解决"AE 把中间品搬进合成 CPU 交给供应器、而 gtlcore 样板总成只能从网络取料"造成的死锁：
@@ -3198,15 +3853,27 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             }
             pushedToMachineFluidTotal = pushedToMachineFluidTotal > Long.MAX_VALUE - pushedFluid
                     ? Long.MAX_VALUE : pushedToMachineFluidTotal + pushedFluid;
-            GTLModular.LOGGER.info("[gtlmodular] AE 推送样板 @{}: 是否缩放样板={} 机器侧放大={} 输入总量={} 有效缩放[{}] 累计推来[物品={}；流体={}] 明细:{}",
-                    getPos(), !aePushedOriginal, machineSideScaled, pushed, describeEffectiveScale(),
+            GTLModular.LOGGER.info("[gtlmodular] AE 推送样板 @{}: 是否缩放样板={} 是否催化剂过滤视图={} 机器侧放大={} 输入总量={} 有效缩放[{}] 累计推来[物品={}；流体={}] 明细:{}",
+                    getPos(), !aePushedOriginal, aePushedFiltered, machineSideScaled, pushed, describeEffectiveScale(),
                     pushedToMachineTotal, pushedToMachineFluidTotal, detail);
         }
         Integer slot = getSlotIndexForPattern(original);
         if (slot != null && slot >= 0) {
             lockRecipeTypeForSlot(slot);
+            // ★ 库存催化剂：推料当 tick 确保该槽的催化剂已自动供给；
+            //   若 AE 的旧计划仍把催化剂当输入推来，就从输入里摘掉并原样退回 ME 网络（绝不吞）。
+            applyCatalystSupplyForPush(slot, original, inputHolder);
         }
         boolean pushedOk = super.pushPattern(original, inputHolder);
+        // ★ 2026-11-07：推送成功当 tick 就把线程引擎的扫描冷却清掉 ——
+        //   旧版要等 IDLE_COOLDOWN_TICKS 才重扫，首单会被玩家感知成「下单卡住」。
+        if (pushedOk) {
+            IRecipeLogicMachine ctrl = firstRecipeLogicController();
+            if (ctrl != null && ctrl.getRecipeLogic()
+                    instanceof com.gtlmodular.common.machine.engine.ThreadedRecipeLogic threaded) {
+                threaded.pokeScan();
+            }
+        }
         // 诊断（临时）：推送后立刻看机器内部槽到底拿到了多少料 —— 用来区分
         // "网络里没有料（内部槽为空）" 与 "料拉进来了但配方/类型不认（内部槽有料）"。
         if (logThisPush && slot != null && slot >= 0) {
@@ -3293,6 +3960,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         if (isRemote()) {
             return;
         }
+        // ★★ 2026-11-25：读档后先补槽级电路缓存（SlotCacheManager 不落盘 circuitCache）。
+        //   不补 ⇒ 任何要「编程电路」的配方都会在 gtlcore 的模拟闸门 `leftCircuit != circuitCache`
+        //   被当场判「原料不足」，而且本类的「槽级电路自愈」也要先解出配方才动手 ⇒ 死锁 ⇒ 永久 IDLE。
+        //   有界：每 tick 最多 CIRCUIT_BACKFILL_PER_TICK 个槽，扫完一遍即停，恢复过就打一条 INFO。
+        backfillSlotCircuits();
         // ★ 2026-10-14（绑定模式持久化）：读档拿到的"本总成负责的模式"在这里落到模式页游标上
         //   （见 applyBoundModeTypeIfPossible 的注释）。放在本方法**最前面**的两条理由：
         //   ① 读档期类型表还没就绪 ⇒ 那时只记 id，这里等类型表就绪后补解析；
@@ -3301,6 +3973,13 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   解析成功即置 modeCursorTouched=true ⇒ 下面「游标跟随控制器」绝不再覆盖它；
         //   已解析过 / 无绑定时它只做一次引用比较 + 一次布尔判断（零开销）✓。
         applyBoundModeTypeIfPossible();
+        // ★ 0.3.310：**新放的总成自动轮流绑定一个模式**（见 autoBindModeIfUnbound 的注释）。
+        //   落点选在"读档绑定解析"之后、"起名"之前，理由三条：
+        //   ① 读档/存档里的绑定优先：它解析成功即置 modeCursorTouched=true ⇒ 这里第一句就返回，绝不覆盖；
+        //   ② 绑完置 modeCursorTouched=true ⇒ 下面「游标跟随控制器」与自动切换收尾都不会把它改回主机模式；
+        //   ③ 紧跟着的 syncCustomNameToMode 立刻按绑定模式起名 ⇒ 新放/读档后第一 tick 名字就对（不会先按
+        //      types[0] 误命名一次再改回来）✓。幂等：绑过一次之后本行只有两次字段读 + 两次布尔判断（零分配）。
+        autoBindModeIfUnbound();
         // 成型材质补丁：重进世界后让客户端补一次烘焙（见 FormedRenderSyncNudge 的取证注释）
         if (formedNudgeTicks > 0) {
             formedNudgeTicks = FormedRenderSyncNudge.tick(this, formedNudgeTicks, "猪咪");
@@ -3315,6 +3994,9 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             needPatternSync = false;
             refreshPatternsNow();
         }
+        // ★ 库存催化剂（免塞催化剂）巡检：每 20 tick 一次，只处理「新样板热队列 + 缺催化剂重试队列」，
+        //   把解配方/放虚拟标记的重活全放在这里（绝不在 getAvailablePatterns / pushPattern 之外的热路径里扫表）。
+        catalystSupplyTick();
         // ★ 2026-10-02：读档容量修复后的**一次性**全量重扫 + 通知 AE（放在这个每 tick 的服务端订阅里，
         //   因为读档期机器还没挂到 level / 节点上，那会儿做等于白做 ✗）。
         //   afterArchiveBulkChange() = refreshAllByProduct() + 作废改写缓存 + 置 needPatternSync ⇒
@@ -3334,7 +4016,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   模式往往没变 ⇒ 一次切换都没有 ⇒ 名字永远空着。这里在**每 tick 的同一订阅里**顺带补一次：
         //   · ★ 2026-10-15（本轮重做）：判据不再是任何"白名单"，而是**按「本总成 + 模式」查名字表**：
         //     该模式已有名字（我们设过 / 玩家改过）⇒ 用它；没有 ⇒ 用该模式的显示名写一次；
-        //     玩家改过名（{@link #lockedName}）⇒ 永久让位 ✗。**名字与"控制器当前模式"解耦** ✗：
+        //     玩家改过名（{@link BufferAutoNaming.State#lockedName}）⇒ 永久让位 ✗。**名字与"控制器当前模式"解耦** ✗：
         //     主机在跑别的模式 ⇒ 本行不改名字 ✓；本总成换绑定 ⇒ 换成新绑定模式的名字 ✓。
         //     **这是主落点**：任何"结构成形后"的服务端 tick 都会走到这一行。
         //   · 一开始取不到控制器/类型表时静默返回，下一 tick 再试 ⇒ 结构一成形就会自动起名（自愈，不需要再切一次模式）；
@@ -3346,7 +4028,10 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             SupbMutableMachineCompat.notifyUnsupported(this, supbController);
             return;
         }
-        syncCustomNameToMode(activeRecipeTypeIndex);
+        // ★ 2026-11-03：自动命名**唯一落点** —— 本仓自研的 {@link BufferAutoNaming}（见 naming 包）。
+        //   名字 = 本总成"自己负责的那个模式"的显示名（绑定优先、未绑定才跟随控制器）；
+        //   玩家亲手改过的名字永久保留，绝不覆盖。
+        syncCustomNameToMode(this.modeCursorIndex);
         // ★ 2026-09-26：让 activeRecipeTypeIndex **跟随控制器**（只读同步，自动切换关掉也照样执行）。
         //   玩家在界面里手动改模式、或结构重成形把模式重置时，我们的缓存不能继续停在旧值 ——
         //   否则 lockRecipeTypeForSlot / 起名 / 模式页都会用错模式（就是"车床被抢回卷板机"的另一半原因）。
@@ -3362,7 +4047,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 clearRecipeCacheForMode(live);
                 this.activeRecipeTypeIndex = live;
             }
-            // ★ 0.3.2（同惰性机 0.3.2 的修法）：模式页游标在玩家**还没拨过**模式页时也一起跟随控制器
+            // ★ 0.3.2（同原惰性总成 0.3.2 的修法）：模式页游标在玩家**还没拨过**模式页时也一起跟随控制器
             //   （打开界面看到的默认值就等于「机器现在的模式」）；玩家拨过之后游标归玩家管，
             //   **绝不被这一行改回去** —— 这一行就是「选车床、指定下去却是切割机」的根因。
             if (!this.modeCursorTouched && this.modeCursorIndex != live) {
@@ -3402,6 +4087,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         if (!GTLModularConfig.isAutoRecipeModeSwitchEnabled()) {
             return;
         }
+        // ★ 0.3.568：引擎主机本来就轮转扫描全部配方表，主动切模式纯属多余且会清批次 ⇒ 停手。
+        //   放在玩家手动选择落盘之后 —— 玩家显式指定模式不受影响，这里只拦「自动策略」。
+        if (isEngineManagedHost(controller)) {
+            return;
+        }
         List<GTRecipeType> types = getAvailableRecipeTypes();
         if (types.size() <= 1) {
             return;
@@ -3410,10 +4100,12 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             return;
         }
         RecipeLogic logic = controller.getRecipeLogic();
-        if (logic.isWorking()) {
+        // ★ 2026-11-05：线程引擎里还有批次（含等 EU/等料、isWorking()=false 的）就不许自动切模式——
+        //   切模式会 resetRecipeLogic() 清批次且不退料。等引擎真空了再走下面的空转判据。
+        if (controllerCannotSwitchNow(logic)) {
             pendingAutoSwitchType = -1;   // 跑起来了，观察结束
             // ★ 0.3.4：跑动中**不算空转** —— 把宽限期清零，等它做完、真的空转满 30 秒才允许切走。
-            //   （比惰性机的写法更保守一档：那边的计时从"第一次看到没料"起算，长配方跑完时可能已经过 600 tick
+            //   （比原惰性总成的写法更保守一档：那边的计时从"第一次看到没料"起算，长配方跑完时可能已经过 600 tick
             //     ⇒ 一停下来就立刻切走。这里让"空转 30 秒"字面成立，方向上只会等更久、不会更早切。）
             activeModeBusySince = -1L;
             return;
@@ -3438,26 +4130,31 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
         int active = controller.getActiveRecipeType();
         int target = findModeWithWaitingStock(types, active, now);
-        // 诊断日志：只在「状态摘要发生变化」时打印一条（原来每 5 秒刷一条，日志噪声大）。
-        // 摘要包含：当前模式 / 目标模式 / RecipeLogic 状态 / 样板与来料情况。
-        // ★ 0.3.4 追加「空转 tick + 当前模式样板/有料/未认配方」三维（同惰性机；**只诊断、不参与判据**），
-        //   让"为什么还没切"能一眼读出来：空转 < 600 tick 时本来就**不该**切。
-        String stock = describeAutoSwitchState();
-        long idleTicks = activeModeBusySince < 0L ? 0L : now - activeModeBusySince;
-        String signature = active + "|" + target + "|" + logic.getStatus() + "|" + stock + "|" + (idleTicks / 100);
-        if (!signature.equals(lastAutoSwitchSignature)) {
-            lastAutoSwitchSignature = signature;
-            GTLModular.LOGGER.info("[gtlmodular] 自动切模式检查: 当前={}/{} 状态={} 找到目标={} {} "
-                            + "空转={}tick（满 {}tick 才允许切走） 当前模式样板={} 其中有料={} 未认配方={}",
-                    active, types.size(), logic.getStatus(), target, stock, idleTicks,
-                    AUTO_SWITCH_STOCKLESS_TICKS, diagActivePatterns, diagActiveStock, diagActiveCold);
+        // ★ 0.3.563 日志降噪：这条「自动切模式检查」只服务于排障，受既有
+        //   patternAssembly.debugPatternLogs（默认关）统一管辖；默认不再刷屏。
+        //   另外签名里**绝不放入每 tick 都在变的空转 tick**——旧口径把 idleTicks/100 塞进签名，
+        //   于是任何一台空等料的机器每 100 tick 就必然换一次签名、每 5 秒吐一行，
+        //   即使模式/目标/状态/样板/来料一个字都没变。现在签名只由「真实状态」组成，
+        //   只在状态摘要变化时打一条；空转时长仍会显示在日志正文里（开 debug 时可见），
+        //   但不再驱动重复打印。
+        if (GTLModularConfig.isPatternDebugLogsEnabled()) {
+            String stock = describeAutoSwitchState();
+            long idleTicks = activeModeBusySince < 0L ? 0L : now - activeModeBusySince;
+            String signature = active + "|" + target + "|" + logic.getStatus() + "|" + stock;
+            if (!signature.equals(lastAutoSwitchSignature)) {
+                lastAutoSwitchSignature = signature;
+                GTLModular.LOGGER.info("[gtlmodular] 自动切模式检查: 当前={}/{} 状态={} 找到目标={} {} "
+                                + "空转={}tick（满 {}tick 才允许切走） 当前模式样板={} 其中有料={} 未认配方={}",
+                        active, types.size(), logic.getStatus(), target, stock, idleTicks,
+                        AUTO_SWITCH_STOCKLESS_TICKS, diagActivePatterns, diagActiveStock, diagActiveCold);
+            }
         }
         if (target < 0 || target == active) {
             return;
         }
         controller.setActiveRecipeType(target);
         logic.resetRecipeLogic();
-        // ★ 0.3.2 后半（同惰性机）：模式真的换了 ⇒ 把主机学到的**旧模式配方缓存**作废，否则
+        // ★ 0.3.2 后半（同原惰性总成）：模式真的换了 ⇒ 把主机学到的**旧模式配方缓存**作废，否则
         //   「上一个模式被配上过的配方」还在缓存里，而快路径不校验谓词 ⇒ 切了模式却还在跑旧模式的配方。
         //   清两边的槽：旧模式（离开）与新模式（进入）各自"非空且类型属于该模式"的槽，按需清、绝不全清 640 次。
         clearRecipeCacheForMode(active);
@@ -3476,7 +4173,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * 找一个「类型已识别 + 槽里有料等着 + 不是当前模式 + 没被拉黑」的模式下标。
      *
-     * <p>★ 0.3.4（<b>同惰性机 0.3.4 的判据</b>）：第一遍从「<b>当前模式还有样板就绝不切走</b>」改成
+     * <p>★ 0.3.4（<b>同原惰性总成 0.3.4 的判据</b>）：第一遍从「<b>当前模式还有样板就绝不切走</b>」改成
      * 「<b>当前模式还有活（有料在等）才绝不切走</b>」，料没了先<b>空转
      * {@value #AUTO_SWITCH_STOCKLESS_TICKS} tick（30 秒）</b>再放行：
      * <ol>
@@ -3621,6 +4318,16 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 }
                 return super.meHandleRecipeInner(recipe, left, simulate, slot);
             }
+
+            /**
+             * ★ 2026-11-25（输出池）：产物不再进 gtlcore 的 {@code buffer}，改投本机的
+             * {@code pending}（{@link Int128} 宽表）。返回空表 = "全部收下"，与父类契约一致。
+             */
+            @Override
+            public java.util.List<Ingredient> meHandleRecipeOutputInner(java.util.List<Ingredient> left,
+                                                                       boolean simulate) {
+                return machine.collectItemOutputs(left, simulate);
+            }
         }
 
         /** 流体侧：同物品侧。 */
@@ -3641,6 +4348,13 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                     return false;
                 }
                 return super.meHandleRecipeInner(recipe, left, simulate, slot);
+            }
+
+            /** ★ 2026-11-25（输出池）：流体产物也投 {@code pending}。 */
+            @Override
+            public java.util.List<FluidIngredient> meHandleRecipeOutputInner(java.util.List<FluidIngredient> left,
+                                                                            boolean simulate) {
+                return machine.collectFluidOutputs(left, simulate);
             }
         }
     }
@@ -3675,6 +4389,9 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *       {@code detectRecipeType} 的过近似判据（输入只比身份、忽略数量；输出只看首个主产物）
      *       在主机表那一格里匹配到了某条电路组装机配方 ⇒ 误判成下标 0（主机表）。</li>
      * </ol>
+     * <p>★ 2026-11-07：上面第 2 条里「输出只看首个主产物」的描述已过时 —— 现口径是
+     * 「输入身份 + 样板产物 ⊆ 配方产物」（见 {@link #patternOutputsCoveredByRecipe}）；
+     * 下面这段只读判读本身没有改，仍按当时的过近似口径解释日志。
      * 下面这一行只在 {@code patternAssembly.debugPatternLogs=true} 时打（<b>默认关</b>，不进热路径），
      * 且每个"（槽位 → 配方类型）"组合<b>只打一次</b>（台账在实例字段里，不刷屏），
      * 用来把上面两种可能当场分开 —— <b>它只读、只打印，不改判定、不改返回值</b>。
@@ -3720,6 +4437,127 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 recipe == null ? "null" : String.valueOf(recipe.recipeType));
         noteIfHostTableMisidentified(slot, recipe);
     }
+
+    /**
+     * ★ 2026-11-05：强匹配判据（对齐山海 PatternRecipeIdMatchPolicy /
+     * StellarPatternStrongMatchMessages）：只认「配方类型 + 完整配方 ID」，不做内容推断。
+     *
+     * @return {@code null} = 放行；否则 missing / prefix / unresolved / identity
+     */
+    private String strongMatchRejectReason(int slot, GTRecipe recipe) {
+        ItemStack stack = patternStackForSlot(slot);
+        if (stack.isEmpty() || recipe == null || recipe.recipeType == null
+                || recipe.recipeType.registryName == null) {
+            return null;   // fail-open：拿不到样板本身就不拦
+        }
+        String patternType = tagString(stack, TAG_SHANHAI_RECIPE_TYPE);
+        String patternId = tagString(stack, TAG_SHANHAI_RECIPE_ID);
+        if (patternType.isEmpty() || patternId.isEmpty()) {
+            return "missing";
+        }
+        net.minecraft.resources.ResourceLocation patternRl =
+                net.minecraft.resources.ResourceLocation.tryParse(patternId);
+        if (patternRl == null) {
+            return "missing";
+        }
+        if (!canonicalTypeId(patternType).equals(canonicalTypeId(recipe.recipeType.registryName.toString()))) {
+            return "identity";   // 声明的类型与候选配方类型不符
+        }
+        net.minecraft.resources.ResourceLocation recipeRl = recipe.getId();
+        if (recipeRl != null && patternRl.equals(recipeRl)) {
+            return null;   // 精确一致 ⇒ 放行
+        }
+        String prefix = recipe.recipeType.registryName.getPath() + "/";
+        if (!patternRl.getPath().startsWith(prefix)) {
+            return "prefix";
+        }
+        Level level = getLevel();
+        if (level == null || level.getRecipeManager().byKey(patternRl).isEmpty()) {
+            return "unresolved";
+        }
+        return "identity";
+    }
+
+    /**
+     * ★ 2026-11-05：同一槽连续被「跨表」拒绝很多次 ⇒ 这个槽的类型识别很可能判错了（老样板没有身份 NBT 时只能靠
+     * 「输入覆盖 + 主产物」反推，多表同产物时会认错 ⇒ 正确配方每次都被跨表闸挡住 ⇒ 机器零产出。
+     *
+     * <p>连续 ≥ {@value #CROSS_REJECT_REIDENTIFY_THRESHOLD} 次且该槽的类型<b>不是</b>「手动指定 /
+     * 样板 NBT 声明」时，作废该槽的推断缓存，让下一次重新识别
+     * （并按「歧义时用宿主当前模式兜底」重判）。手动指定与样板声明是权威 ⇒ 永远不动。
+     */
+    private void noteCrossRejectForReidentify(int slot) {
+        try {
+            ensureSlotRecipeTypeArray();
+            if (slot < 0 || slot >= slotRecipeType.length) {
+                return;
+            }
+            List<GTRecipeType> types = getAvailableRecipeTypes();
+            if (manualTypeIndexOf(slot, types) >= 0) {
+                return;   // 手动指定：不重判
+            }
+            if (!tagString(patternStackForSlot(slot), TAG_SHANHAI_RECIPE_TYPE).isEmpty()) {
+                return;   // 样板自带类型声明：不重判
+            }
+            if (crossRejectCounts == null || crossRejectCounts.length < slotRecipeType.length) {
+                crossRejectCounts = new int[slotRecipeType.length];
+            }
+            if (++crossRejectCounts[slot] < CROSS_REJECT_REIDENTIFY_THRESHOLD) {
+                return;
+            }
+            long nowTick = getLevel() == null ? 0L : getLevel().getGameTime();
+            if (crossRejectCooldownUntil == null || crossRejectCooldownUntil.length < crossRejectCounts.length) {
+                long[] grown = new long[crossRejectCounts.length];
+                if (crossRejectCooldownUntil != null) {
+                    System.arraycopy(crossRejectCooldownUntil, 0, grown, 0, crossRejectCooldownUntil.length);
+                }
+                crossRejectCooldownUntil = grown;
+            }
+            if (nowTick < crossRejectCooldownUntil[slot]) {
+                return;   // 冷却中：该槽 20 秒内已重识别过，不再反复清缓存
+            }
+            crossRejectCooldownUntil[slot] = nowTick + CROSS_REJECT_COOLDOWN_TICKS;
+            crossRejectCounts[slot] = 0;
+            clearSlotTypeCache(slot);
+            GTLModular.LOGGER.info("[​gtlmodular] 同槽连续跨表拒绝 {} 次 ⇒ 重新识别该槽类型: 槽 {} @{}",
+                    CROSS_REJECT_REIDENTIFY_THRESHOLD, slot + 1, getPos());
+        } catch (Throwable ignored) {
+            // 识别自愈失败不影响闸门本身
+        }
+    }
+
+    /** 强匹配拒绝日志（2 秒节流；四个原因各自一条文案，对齐山海的四类）。 */
+    private void logStrongMatchReject(int slot, GTRecipe recipe, String kind) {
+        Level level = getLevel();
+        long now = level == null ? 0L : level.getGameTime();
+        if (now - lastStrongMatchLogTick < 40L) {
+            return;
+        }
+        lastStrongMatchLogTick = now;
+        String key = switch (kind) {
+            case "missing" -> "gtlmodular.pattern_assembly.strong_match.missing";
+            case "prefix" -> "gtlmodular.pattern_assembly.strong_match.prefix";
+            case "unresolved" -> "gtlmodular.pattern_assembly.strong_match.unresolved";
+            default -> "gtlmodular.pattern_assembly.strong_match.identity";
+        };
+        ItemStack stack = patternStackForSlot(slot);
+        GTLModular.LOGGER.info("[gtlmodular] {} 槽位[{}] 样板类型=『{}』 样板ID={} 候选配方={} 候选类型=『{}』 @{}",
+                net.minecraft.network.chat.Component.translatable(key).getString(),
+                slot + 1,
+                tagString(stack, TAG_SHANHAI_RECIPE_TYPE),
+                tagString(stack, TAG_SHANHAI_RECIPE_ID),
+                recipe == null || recipe.getId() == null ? "null" : recipe.getId(),
+                tableNameOf(recipe == null ? null : recipe.recipeType),
+                getPos());
+    }
+
+    /** 取槽位样板（强匹配用；越界/空仓一律返回 EMPTY）。 */
+    private ItemStack patternStackForSlot(int slot) {
+        com.lowdragmc.lowdraglib.misc.ItemStackTransfer inventory = getPatternInventory();
+        return inventory != null && slot >= 0 && slot < inventory.getSlots()
+                ? inventory.getStackInSlot(slot) : ItemStack.EMPTY;
+    }
+
 
     /**
      * ★ 2026-09-21 <b>只读判读</b>：识别到"主机表"但配方类型是别的表时，记一条（默认关，每个组合只记一次）。
@@ -3815,7 +4653,17 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             }
             if (crossType) {
                 logGateReject(slot, recipe, "跨表");
+                noteCrossRejectForReidentify(slot);
                 return false;
+            }
+
+            // ---- ①.5 强匹配闸（玩家显式开启；对齐山海：只按「配方类型 + 完整配方 ID」执行）----
+            if (GTLModularConfig.isPatternStrongMatchEnabled()) {
+                String strongKind = strongMatchRejectReason(slot, recipe);
+                if (strongKind != null) {
+                    logStrongMatchReject(slot, recipe, strongKind);
+                    return false;
+                }
             }
 
             if (!GTLModularConfig.isPatternIdentityGateEnabled()) {
@@ -3846,10 +4694,10 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             if (level == null) {
                 return true;
             }
-            // 解出来的就是 gtlcore 存在 slot2PatternMap 里的那份样板身份（已剥电路、按 keepByProduct 裁副产）
+            // ★ 0.3.338：身份判据固定按「保留全部产物」解码（已剥电路；见 IDENTITY_KEEP_ALL_OUTPUTS）
             IPatternDetails pattern = getRealPatternHelper().processPatternWithCircuit(
                     stack, count -> {
-                    }, level, keepByProduct);
+                    }, level, IDENTITY_KEEP_ALL_OUTPUTS);
             if (pattern == null) {
                 return true;
             }
@@ -3860,9 +4708,27 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     }
 
     /**
+     * ★ 0.3.338：<b>身份判据解码样板时是否保留全部产物</b>（默认 {@code true}）。
+     *
+     * <p>为什么必须保留：0.3.338 把输出侧改成了「样板产物 ⊆ 配方产物」的子集判据，
+     * 它需要看到样板声明的<b>每一个</b>产物。而 gtlcore 的 {@code processPatternWithCircuit(..., keepByProduct)}
+     * 在 {@code keepByProduct=false} 时会把样板输出<b>裁成首个</b>（`MEBufferPatternHelper.createPatternWithoutCircuit`
+     * 的 `findFirst()`），那时"子集"退化成"只认首个产物"，等于回到 0.3.336 之前的坑。
+     * 所以身份判据的<b>解码</b>一律用 {@code true}（只影响身份比对，不影响样板给 AE 的展示 ——
+     * 展示仍走 {@code keepByProduct} 设置）。
+     *
+     * <p><b>一行回退</b>：把本行置 {@code false} ⇒ 解码处退回 {@code keepByProduct} 的原口径
+     * （同时把 {@link #patternIdentityMatches} 的输出侧换回 0.3.337 的 any 判据才会完全等价）。
+     */
+    private static final boolean IDENTITY_KEEP_ALL_OUTPUTS = true;
+
+    /**
      * 样板身份匹配（语义对齐 gtlcore 的样板裁剪口径；本仓库自写实现）。
      * <ol>
-     *   <li><b>输出</b>：配方首个物品（或首个流体）主产物要能在<b>样板输出</b>里找到；</li>
+     *   <li><b>输出</b>：<b>样板声明的每一个</b>物品 / 流体产物都要能在<b>配方产物</b>里找到
+     *       （样板产物 ⊆ 配方产物；★ 2026-11-07 起不再是「只认首个主产物」——
+     *       多产物配方（镧系精炼 16 连产、稀土离心 17 连产、脱水机 4 连产）的玩家样板
+     *       可以只保留其中一部分产物，见 {@link #patternOutputsCoveredByRecipe} 的注释）；</li>
      *   <li><b>输入</b>：配方每一路硬性输入（{@code chance > 0}）都要被<b>样板输入</b>覆盖，
      *       其中<b>编程电路那一路跳过</b>（gtlcore 的样板身份已把电路剥掉，不跳过会大面积误判）。</li>
      * </ol>
@@ -3898,10 +4764,28 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             return false;
         }
 
-        // 输出：配方主产物（物品或流体，任一命中即可）要落在样板输出里
-        boolean itemMatches = !patternOutItems.isEmpty() && primaryItemOutputCovered(recipe, patternOutItems);
-        boolean fluidMatches = !patternOutFluids.isEmpty() && primaryFluidOutputCovered(recipe, patternOutFluids);
-        return itemMatches || fluidMatches;
+        // 输出：**样板声明的每一个产物都必须是配方产物**（样板产物 ⊆ 配方产物）。
+        // ★★ 2026-11-07 修（玩家「灰蛊黎明」B 站实机报告）★★
+        //   原话：「逐一写了镧系金属的样板，点掉了所有副产物；在猪咪样板总成里下单时，只有原配方的
+        //   第一个产物镧可以运行，其他配方哪怕原料正确也不工作；在 gtl 原版样板总成中则没有这个问题」。
+        //   实证：GTL-Enhancedcore 4.8.5 的 `LanthanideRefiningRecipeLoader` ——
+        //   `LANTHANIDE_REFINING` 只有一条配方：monazite_dust 128 + carbon_dust 128 + 水/硫酸各 1000 mB
+        //   → 16 种镧系粉各 128，**首个产物正是 `gtceu:lanthanum_dust`**。玩家逐产物写样板、删掉其余
+        //   15 个输出 ⇒ 每张样板只剩 1 个输出；旧口径只比配方的**首个**产物 ⇒ 除镧以外的 15 张全不吻合
+        //   （带 gtlcore 声明类型 NBT 的样板会在扣料闸被直接拒绝 ⇒ 表现为「原料正确也不工作」）。
+        //   同类多产物配方还有 `rare_earth_centrifugal`（1 份稀土金属粉 → 17 种小堆粉）、
+        //   脱水机（1 份氧化物溶液 → 4 种氧化物粉）等。
+        //
+        //   口径（★ 0.3.338 起；对齐山海 4.9.0
+        //   `VirtualPatternEncodingHelper.selectPartialTypeScopedCandidate` 的 partial 语义）：
+        //   样板里写了的产物，配方必须**都**产得出来（只比物品/流体身份，不比数量、不比 NBT）；
+        //   样板允许只写配方的一部分产物 ⇒ 兼容「删掉副产物、只留自己想要的」这种写法。
+        //   为什么不是「配方的任一产物命中样板输出」：那会放过「样板输出={A,B}、配方只产 A」这种半错
+        //   样板 ⇒ 认到配方、AE 却永远等不到 B。子集判据两头都收得住。
+        //   一行回退：把下面这行换回 0.3.337 的口径
+        //   （`itemMatches = 配方的任一产物命中样板输出` 的 any 判据，见 0.3.337 构建/git 记录），
+        //   并把 identity 解码处改回 keepByProduct（见 IDENTITY_KEEP_ALL_OUTPUTS 的注释）。
+        return patternOutputsCoveredByRecipe(recipe, patternOutItems, patternOutFluids);
     }
 
     private static void collectFingerprint(GenericStack[] stacks, Set<Item> items, Set<Fluid> fluids) {
@@ -3962,6 +4846,125 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return true;
     }
 
+    /**
+     * 输出侧总判据（★ 0.3.338）：<b>样板声明的每一个产物都必须是配方产物</b>
+     * —— 样板产物集合 ⊆ 配方产物集合（只比物品/流体身份，不比数量、不比 NBT）。
+     *
+     * <p>为什么是子集而不是「任一命中」（0.3.337 口径）：样板可以只写配方的一部分产物
+     * （玩家删副产物、只留自己想要的），但不该写配方根本不产的东西；否则会「认到配方、
+     * AE 永远等不到那个产物」。为什么也不是「集合全等」：现实样板只写自己关心的那些产物，
+     * 配方往往还有概率副产物。
+     *
+     * <p>样板一个输出都没写（物品与流体都空）⇒ 没有身份依据 ⇒ 返回 {@code false}（与旧口径一致）。
+     */
+    private static boolean patternOutputsCoveredByRecipe(GTRecipe recipe, Set<Item> patternOutItems,
+                                                         Set<Fluid> patternOutFluids) {
+        if ((patternOutItems == null || patternOutItems.isEmpty())
+                && (patternOutFluids == null || patternOutFluids.isEmpty())) {
+            return false;
+        }
+        return allItemOutputsCovered(recipe, patternOutItems) && allFluidOutputsCovered(recipe, patternOutFluids);
+    }
+
+    /** 样板里写的<b>每一个</b>物品产物，都要能在配方的物品产物里找到。 */
+    private static boolean allItemOutputsCovered(GTRecipe recipe, Set<Item> patternItems) {
+        if (patternItems == null || patternItems.isEmpty()) {
+            return true;   // 这一维度样板没写 ⇒ 不构成约束
+        }
+        List<Content> contents = recipe.getOutputContents(ItemRecipeCapability.CAP);
+        if (contents == null || contents.isEmpty()) {
+            return false;
+        }
+        for (Item item : patternItems) {
+            if (item == null) {
+                continue;
+            }
+            if (!itemCoveredByOutputContents(item, contents)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean itemCoveredByOutputContents(Item item, List<Content> contents) {
+        ItemStack probe = new ItemStack(item);
+        for (Content content : contents) {
+            if (content == null || !(content.getContent() instanceof Ingredient ingredient)) {
+                continue;
+            }
+            if (ingredientAcceptsItem(ingredient, probe)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 这个 Ingredient 接不接受这个物品：先 {@code test}（能正确走标签 / 自定义 Ingredient），
+     * 异常或拒绝再退回 {@code getItems()} 的身份比较（与旧口径一致）；空 Ingredient 视为不构成约束。
+     */
+    private static boolean ingredientAcceptsItem(Ingredient ingredient, ItemStack probe) {
+        try {
+            if (ingredient.test(probe)) {
+                return true;
+            }
+        } catch (RuntimeException | Error ignored) {
+            // 某些自定义 Ingredient 的 test 会抛 ⇒ 退回身份比较
+        }
+        ItemStack[] stacks = ingredient.getItems();
+        if (stacks == null || stacks.length == 0) {
+            return true;   // 空 Ingredient 不构成约束（与旧 ingredientCoveredByItems 同口径）
+        }
+        for (ItemStack stack : stacks) {
+            if (stack != null && !stack.isEmpty() && stack.getItem() == probe.getItem()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 样板里写的<b>每一个</b>流体产物，都要能在配方的流体产物里找到。 */
+    private static boolean allFluidOutputsCovered(GTRecipe recipe, Set<Fluid> patternFluids) {
+        if (patternFluids == null || patternFluids.isEmpty()) {
+            return true;
+        }
+        List<Content> contents = recipe.getOutputContents(FluidRecipeCapability.CAP);
+        if (contents == null || contents.isEmpty()) {
+            return false;
+        }
+        for (Fluid fluid : patternFluids) {
+            if (fluid == null || fluid == Fluids.EMPTY) {
+                continue;
+            }
+            if (!fluidCoveredByOutputContents(fluid, contents)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean fluidCoveredByOutputContents(Fluid fluid, List<Content> contents) {
+        for (Content content : contents) {
+            if (content == null || !(content.getContent() instanceof FluidIngredient ingredient)) {
+                continue;
+            }
+            FluidStack[] stacks = ingredient.getStacks();
+            if (stacks == null || stacks.length == 0) {
+                return true;   // 空 FluidIngredient 不构成约束
+            }
+            for (FluidStack stack : stacks) {
+                if (stack != null && !stack.isEmpty() && stack.getFluid() == fluid) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 旧口径（2026-11-07 起不再被调用，保留供「一行回退」）：
+     * 只看配方的<b>首个</b>物品产物是否命中样板输出。
+     */
     private static boolean primaryItemOutputCovered(GTRecipe recipe, Set<Item> patternItems) {
         List<Content> contents = recipe.getOutputContents(ItemRecipeCapability.CAP);
         if (contents == null) {
@@ -3975,6 +4978,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return false;
     }
 
+    /** 旧口径（2026-11-07 起不再被调用，保留供「一行回退」）：只看首个流体产物。 */
     private static boolean primaryFluidOutputCovered(GTRecipe recipe, Set<Fluid> patternFluids) {
         List<Content> contents = recipe.getOutputContents(FluidRecipeCapability.CAP);
         if (contents == null) {
@@ -4085,8 +5089,25 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      */
     private boolean machineScaleDisabledWarned;
 
+    /** ★ 2026-11-05 神锻：上游 FOA 改写入口调用失败的 WARN 是否已经打过（有界，不刷屏）。 */
+    private boolean foaBridgeWarned;
+
+    /** ★ 2026-11-05 神锻：主机不是伪神之煅炉的 WARN 是否已经打过（有界，不刷屏）。 */
+    private boolean foaControllerWarned;
+
     /** 「身份闸拒绝」诊断日志的最后记录 tick（2 秒最多一条）。 */
     private long lastGateRejectLogTick = -1000;
+    /** 强匹配拒绝日志节流（2 秒最多一条，同 identityGate 口径）。 */
+    private long lastStrongMatchLogTick = -1000;
+
+    /** ★ 2026-11-05：同一槽被「跨表」拒绝的连续次数（≥阈值 就作废该槽的
+     * 推断类型重判一次，防止「样板没 NBT → 反推认错表 → 正确配方永远被闸门挡」）。 */
+    private int[] crossRejectCounts;
+    /** ★ 2026-11-05：每槽重识别的冷却时刻（防止「跨表一直拒 ⇒ 一直重识别」的抖动）。 */
+    private long[] crossRejectCooldownUntil;
+    private static final int CROSS_REJECT_REIDENTIFY_THRESHOLD = 10;
+    /** 同一槽重识别后的冷却 tick 数（20 秒）。 */
+    private static final int CROSS_REJECT_COOLDOWN_TICKS = 400;
 
     /**
      * ★ 2026-09-21 <b>只读判读台账</b>：已经记过的「槽位 → 该槽被误判成主机表时正在跑的那个配方类型」组合。
@@ -4101,17 +5122,19 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     @Override
     public List<IPatternDetails> getAvailablePatterns() {
-        // ★★ 0.3.132【倍增交给 AE】开关打开时：直接返回仓里的原样板，绝不把改写样板报给 AE。★★
+        // ★★ 0.3.132【倍增交给 AE】开关打开时：直接返回仓里的原样板，绝不把「两侧同倍」的改写样板报给 AE。★★
         //   原版 gtlcore 的 getAvailablePatterns() 就是直接返回槽表（MEPatternBufferPartMachine:776-778），
         //   倍增由 AE 的自动翻倍承担（CraftingCpuLogicMixin @Overwrite executeCrafting + CraftingPatternAutoExpand）。
         //   为什么必须这样：我们改写样板会让"样板声明量"自身乘 N，与 AE 的 operations 放大重复且在相乘
         //   ⇒ 需求被推到天上去 ⇒ AE 提取全有或全无 ⇒ 本 tick 零推送 ⇒「被占用、没有任务」。
-        //   一行回退：把 PATTERN_REWRITE_DISABLED 改成 false。
-        if (PATTERN_REWRITE_DISABLED) {
-            return super.getAvailablePatterns();
+        //   ★ 2026-11-05：神锻（FOA）例外 —— 它只放大【输出】侧（输入保持原样），不会与 operations 相乘，
+        //   所以 isFoaRewriteActive() 时仍然要报改写样板，否则「神锻样板模式」形同虚设（玩家实机反馈）。
+        //   一行回退：把 PATTERN_REWRITE_DISABLED 改成 false（恢复两侧同倍的旧倍率）。
+        if (PATTERN_REWRITE_DISABLED && !isFoaRewriteActive()) {
+            return filterCatalystsForAe(super.getAvailablePatterns());
         }
         if (rewriteCacheBuilt && rewrittenPatterns != null) {
-            return rewrittenPatterns;   // 缓存有效且有改写结果：不必再让父类造一遍 Stream + List
+            return filterCatalystsForAe(rewrittenPatterns);   // 缓存有效且有改写结果：不必再让父类造一遍 Stream + List
         }
         List<IPatternDetails> base = super.getAvailablePatterns();
         if (base.isEmpty() || !isRewriteEnabled()) {
@@ -4138,20 +5161,41 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                             foaMultiplier, isOutputMode);
                 }
             }
-            return base;
+            return filterCatalystsForAe(base);
         }
         if (!rewriteCacheBuilt) {
             rebuildRewriteCache(base);
             rewriteCacheBuilt = true;
         }
-        return rewrittenPatterns == null || rewrittenPatterns.isEmpty() ? base : rewrittenPatterns;
+        return filterCatalystsForAe(rewrittenPatterns == null || rewrittenPatterns.isEmpty() ? base : rewrittenPatterns);
     }
 
     private boolean isRewriteEnabled() {
         return foaMode || patternScale > 1 || patternDivScale > 1;
     }
 
-    /** 有效倍率（神锻 × 倍率，两侧同倍）；与 {@link #rewritePattern} 同一套公式。 */
+    /**
+     * ★ 2026-11-05：神锻（FOA）视图改写是否生效。
+     *
+     * <p><b>口径与 gtladditions《超级样板总成 · 神锻样板模式》一致</b>：只把样板<b>输出</b>按
+     * 「伪神之煅炉（FOA）的配方倍增规则」放大；<b>输入保持原样</b>（只有少数带特殊输入规则 /
+     * 循环容器的配方会额外补料，由上游 helper 自己处理）。
+     *
+     * <p><b>为什么不能两侧同倍</b>：AE 的自动翻倍按 {@code operations}（还要推几次）一次性提取
+     * 「样板声明输入 × operations」。如果把输入也乘 N，需求会变成 N × operations 倍 ⇒ 永远凑不齐
+     * ⇒ 本 tick 零推送（0.3.132 实测的「被占用、没有任务」）。只放大输出则天然自洽：
+     * 一个配方出 N 倍产物 ⇒ AE 只排 1 次 ⇒ 按原输入推一次 ⇒ FOA 满效率产出 N 倍。
+     */
+    private boolean isFoaRewriteActive() {
+        return foaMode && foaMultiplier > 1;
+    }
+
+    /** 钳位后的神锻倍率（1~30）。 */
+    private int clampedFoaMultiplier() {
+        return Math.max(MIN_FOA_MULTIPLIER, Math.min(MAX_FOA_MULTIPLIER, foaMultiplier));
+    }
+
+    /** 旧「倍率」的有效倍率（只在 PATTERN_REWRITE_DISABLED=false 的旧两侧同倍路径里用）。 */
     private int effectiveMul() {
         int bothMul = foaMode ? Math.max(MIN_FOA_MULTIPLIER, Math.min(MAX_FOA_MULTIPLIER, foaMultiplier)) : 1;
         int sideMul = Math.max(MIN_SCALE, Math.min(MAX_SCALE, patternScale));
@@ -4166,10 +5210,12 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * 当前设置下的<b>有效</b>缩放（仅供日志判读）。
      *
-     * <p>倍率/除率与神锻一样<b>两侧同倍</b>（旧版"输出模式"只放大产物侧，已废弃）：
-     * 例如神锻 15 + 倍率 2 → 两侧 ×30；除率 3 → 两侧 ÷3。总量不变、合成次数按倍率下降。
+     * <p>神锻走 FOA 输出侧规则；旧「倍率/除率」是两侧同倍（已被 0.3.132 默认关闭）。
      */
     private String describeEffectiveScale() {
+        if (isFoaRewriteActive()) {
+            return "神锻输出×" + clampedFoaMultiplier() + "(FOA)";
+        }
         return "两侧×" + effectiveMul() + "÷" + effectiveDiv();
     }
 
@@ -4185,6 +5231,10 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         rewrittenPatterns = null;
         rewrittenToOriginal.clear();
         rewriteCacheBuilt = false;
+        // 样板内容变了 ⇒「摘催化剂」的 AE 样板表缓存也必须重建（否则 AE 会拿着旧过滤视图）
+        catalystFilteredPatterns = null;
+        catalystFilterFingerprint = Long.MIN_VALUE;
+        catalystFilterToOriginal.clear();
         notifyPatternsChanged();
     }
 
@@ -4310,20 +5360,68 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         // 诊断（临时）：改倍率/神锻后若这行不出现 = 缓存没失效（我的问题）；出现但"已改写=0" = 改写逻辑本身没产出。
         GTLModular.LOGGER.info("[gtlmodular] 缩放缓存重建 @{}: 样板={} 已改写={} 有效缩放[{}] 倍率={} 除率={} 神锻={}({})",
                 getPos(), base.size(), changedCount, describeEffectiveScale(), patternScale, patternDivScale, foaMode, foaMultiplier);
+        if (isFoaRewriteActive()) {
+            warnIfFoaNotOnForge();
+        }
+    }
+
+    /**
+     * ★ 2026-11-05：神锻模式只对「伪神之煅炉（forge_of_the_antichrist）」成立 ——
+     * 只有它的效率规则才是「输出 ×N、输入不变」。绑到别的多方块上开神锻 ⇒ AE 会按 N 倍产物排单，
+     * 而机器只产 1 倍 ⇒ 订单永远做不完（玩家眼里就是「开了神锻反而不能正常运行」）。
+     *
+     * <p>这里只提示一次，<b>不自动关模式</b>（玩家可能拿别的机器做特殊用途）；服务端、异常一律放过。
+     * 纯日志，不参与任何判定。
+     */
+    private void warnIfFoaNotOnForge() {
+        if (foaControllerWarned || isRemote()) {
+            return;
+        }
+        try {
+            var controllers = getControllers();
+            if (controllers == null || controllers.isEmpty()) {
+                return;
+            }
+            StringBuilder ids = new StringBuilder();
+            boolean hasForge = false;
+            for (var controller : controllers) {
+                String id = String.valueOf(controller.self().getDefinition().getId());
+                if (ids.length() > 0) {
+                    ids.append(", ");
+                }
+                ids.append(id);
+                if (id.contains("forge_of_the_antichrist")) {
+                    hasForge = true;
+                    break;
+                }
+            }
+            foaControllerWarned = true;
+            if (!hasForge) {
+                GTLModular.LOGGER.warn("[gtlmodular] 神锻模式 @{}：当前绑定的主机是 [{}]，不是「伪神之煅炉」"
+                                + "⇒ AE 会按输出×{} 排单，而主机只按原样产出，订单会对不上。"
+                                + "神锻样板模式只应在伪神之煅炉上开启（若确属特殊用途可忽略本条）。",
+                        getPos(), ids, clampedFoaMultiplier());
+            }
+        } catch (Throwable ignored) {
+            // 拿不到控制器（读档/未成形/渲染线程）就算了：本条纯提示，绝不影响功能
+        }
     }
 
     /**
      * 单个样板的缩放。
      *
-     * <p><b>两侧同倍</b>（与神锻一致）：输入和输出用<b>同一个</b>倍率/除率。
-     * 原因：AE 只会把"样板声明里要的输入量"推给机器，机器就按推来的量做 ——
-     * 如果只放大某一侧（旧的"输出模式"），AE 以为能拿到 N 倍产出、机器实际只跑 1 倍，
-     * 声明与实际执行就对不上了。两侧同倍则永远自洽（N 倍输出必然配 N 倍输入）。
+     * <p>★ 2026-11-05：神锻（{@link #isFoaRewriteActive()}）走 gtladditions 的 FOA 配方倍增规则
+     * —— <b>只放大输出侧</b>（见 {@link #rewriteFoaPattern}）。旧的「两侧同倍」（倍率/除率）原样保留，
+     * 但被 {@link #PATTERN_REWRITE_DISABLED} 默认关闭（两侧同倍会与 AE 的 operations 相乘 ⇒ 需求爆炸）。
      */
     private IPatternDetails rewritePattern(IPatternDetails details) {
         Level level = getLevel();
         if (level == null || !(details instanceof AEProcessingPattern pattern)) {
             return null;
+        }
+        if (isFoaRewriteActive()) {
+            IPatternDetails rewritten = rewriteFoaPattern(details, level, clampedFoaMultiplier());
+            return rewritten == null || rewritten == details ? null : rewritten;
         }
         int bothMul = foaMode ? Math.max(MIN_FOA_MULTIPLIER, Math.min(MAX_FOA_MULTIPLIER, foaMultiplier)) : 1;
         int sideMul = Math.max(MIN_SCALE, Math.min(MAX_SCALE, patternScale));
@@ -4343,6 +5441,87 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             return PatternDetailsHelper.decodePattern(encoded, level);
         } catch (RuntimeException ignored) {
             return null;
+        }
+    }
+
+    /**
+     * ★ 2026-11-05 神锻样板模式：按「伪神之煅炉（FOA）的配方倍增规则」改写样板。
+     *
+     * <p><b>规则来源</b>：gtladditions《超级样板总成 · 神锻样板模式》——
+     * 输出 × 倍率；输入<b>保持原样</b>，仅「循环容器（recipe cycle container）」类输入 × 倍率、
+     * 且少数带特殊输入规则的配方按 {@code (倍率-1)×量} 补一份输入。
+     * 这些细节直接复用上游 {@code MEBufferPatternHelperExtensions.rewriteForgeOfTheAntichristPattern}
+     * （它和我这边跑的是同一版 gtladditions，规则不会走样）。
+     *
+     * <p><b>为什么只放大输出</b>：AE 的自动翻倍按 {@code operations}（还要推几次）一次性提取
+     * 「样板声明输入 × operations」。输入若也乘 N ⇒ 需求变成 N×operations 倍 ⇒ 永远凑不齐。
+     * 只放大输出则自洽：一个配方出 N 倍产物 ⇒ AE 只排 1 次 ⇒ 按原输入推一次 ⇒ FOA 满效率产出 N 倍。
+     *
+     * <p>上游类缺失或调用失败时退回内置「仅输出×N」，并只 WARN 一次。
+     */
+    private IPatternDetails rewriteFoaPattern(IPatternDetails details, Level level, int multiplier) {
+        try {
+            IPatternDetails rewritten = FoaBridge.rewrite(details, level, multiplier);
+            if (rewritten != null) {
+                return rewritten;
+            }
+        } catch (Throwable failure) {
+            if (!foaBridgeWarned) {
+                foaBridgeWarned = true;
+                GTLModular.LOGGER.warn("[gtlmodular] 神锻模式: 调用 gtladditions 的 FOA 改写失败，"
+                        + "改用内置「仅输出×N」兜底（{}）", failure.toString());
+            }
+        }
+        return rewriteFoaOutputsOnly(details, level, multiplier);
+    }
+
+    /**
+     * gtladditions 的 FOA 改写入口（延迟解析 = 该类缺失时只会在真正调用时抛
+     * {@link NoClassDefFoundError}，被上面的 {@code catch (Throwable)} 兜住）。
+     */
+    private static final class FoaBridge {
+        private FoaBridge() {
+        }
+
+        static IPatternDetails rewrite(IPatternDetails details, Level level, int multiplier) {
+            return com.gtladd.gtladditions.integration.ae2.MEBufferPatternHelperExtensions
+                    .rewriteForgeOfTheAntichristPattern(details, level, multiplier);
+        }
+    }
+
+    /**
+     * 内置兜底：只把<b>输出</b> ×N（输入原样）。没有 gtladditions 时也能让神锻模式生效；
+     * 「循环容器 / 特殊输入规则」的精确处理仅上游 helper 有（缺了它时这几类配方需玩家留意）。
+     */
+    private static IPatternDetails rewriteFoaOutputsOnly(IPatternDetails details, Level level, int multiplier) {
+        if (!(details instanceof AEProcessingPattern pattern)) {
+            return details;
+        }
+        try {
+            GenericStack[] inputs = pattern.getSparseInputs();
+            GenericStack[] outputs = pattern.getSparseOutputs();
+            if (outputs == null) {
+                return details;
+            }
+            java.util.List<GenericStack> scaled = new java.util.ArrayList<>(outputs.length);
+            for (GenericStack output : outputs) {
+                if (output == null) {
+                    continue;
+                }
+                long amount = output.amount() > Long.MAX_VALUE / Math.max(1, multiplier)
+                        ? Long.MAX_VALUE
+                        : output.amount() * (long) multiplier;
+                scaled.add(new GenericStack(output.what(), amount));
+            }
+            ItemStack encoded = PatternDetailsHelper.encodeProcessingPattern(
+                    inputs, scaled.toArray(new GenericStack[0]));
+            if (encoded == null || encoded.isEmpty()) {
+                return details;
+            }
+            IPatternDetails decoded = PatternDetailsHelper.decodePattern(encoded, level);
+            return decoded == null ? details : decoded;
+        } catch (Throwable ignored) {
+            return details;
         }
     }
 
@@ -4456,13 +5635,14 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     // ================= 片 C：样板仓归档（复制 / 剪切 / 粘贴）=================
     //
     // ── 这一段是什么 ──
-    // 把惰性机那条**已被队长验收**的「样板仓归档」接到现役机上：同一套引擎
+    // 把原惰性总成那条**已被队长验收**的「样板仓归档」接到现役机上：同一套引擎
     // （{@link LazyPatternArchiveCodec#apply(PatternArchiveTarget, LazyPatternArchiveCodec.Payload,
     // boolean, boolean, LazyPatternArchiveCodec.PlaceMode)}）、同一套承诺
     // （**先算后写** / **装不下整体拒绝** / **绝不覆盖已有样板**），
     // 通过 {@link MoltenPatternArchiveTarget} 这个适配器转调本类的方法。
     //
-    // ── 现役机与惰性机的三条硬差异（逐条都在下面有落点）──
+    // ── 本机与「动态容量那一类总成」的三条硬差异（逐条都在下面有落点）──
+    //    （历史对照：原惰性总成已于 0.3.566 移除，下面保留差异说明以解释现有实现）
     //   ① **容量"起步 + 按需增长"**（★ 0.3.48 惰性 A 档第一步起；此前是构造期一次建满）：
     //      硬上限仍是 `slotsForTier(tier)` 注册期定死（1~5 页 × 128 = 128/256/384/512/640），
     //      但样板仓那张 `ItemStackTransfer` 现在**构造期收到** {@link #LAZY_INITIAL_CAPACITY}、
@@ -4478,7 +5658,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     //   ② **没有 `getCapacity()`/`onPatternInventoryChanged()`**：本机的容量就是
     //      `maxPatternCount`，仓就是 {@code getPatternInventory()}（public，槽数 == maxPatternCount）；
     //      收尾走本机既有通道 {@link #afterArchiveBulkChange()}。
-    //   ③ **坐标系固定 128/640**：档案里的槽下标就是本机真实槽下标（与惰性机的动态容量不同，
+    //   ③ **坐标系固定 128/640**：档案里的槽下标就是本机真实槽下标（与原惰性总成的动态容量不同，
     //      所以两边的档案**不能**喂给 gtlcore 的 pasteFromTag/copyToTag —— 反之亦然，见方案 §4.4）。
     //
     // ── 与 gtlcore 自带四方法的关系（**不碰**它们，方案 §4.4）──
@@ -4491,12 +5671,12 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
     /**
      * ★ 现役机归档：<b>本机容量 = 硬上限</b>（构造期定死）。
-     * <p>惰性机的 `getCapacity()` 是"会长的当前容量"，现役机没有这一档 ——
+     * <p>原惰性总成的 `getCapacity()` 是"会长的当前容量"，现役机没有这一档 ——
      * 它俩在这里是同一个值，写成两个方法只是为了让接口两侧语义对齐。
      */
     public int archiveCapacity() {
         ItemStackTransfer inventory = getPatternInventory();
-        // 构造期（super() 内部）字段还没赋值 ⇒ 容错返回 0（与惰性机 getCapacity() 同口径）
+        // 构造期（super() 内部）字段还没赋值 ⇒ 容错返回 0（与原惰性总成 getCapacity() 同口径）
         return inventory == null ? 0 : inventory.getSlots();
     }
 
@@ -4520,7 +5700,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * "**预检 + 拒绝**"的那一处落点。
      *
      * <p>判据就是"不许超过注册期定死的硬上限"。现役机 {@code archiveCapacity() == archiveMaxCapacity()}
-     * ⇒ 这个分支会比惰性机更早、更频繁地命中（128 槽的 MV 档装 200 张档案 ⇒ 直接整体拒绝），
+     * ⇒ 这个分支会比原惰性总成更早、更频繁地命中（128 槽的 MV 档装 200 张档案 ⇒ 直接整体拒绝），
      * 这是**正确行为**（设计稿第四条：容量装不下整体拒绝）。
      */
     public boolean archiveCanFit(int needed) {
@@ -4573,7 +5753,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         this.archiveIncludeName = value;
     }
 
-    /** 粘贴落位是否用"按原槽对齐"（{@code false} = 追加，默认）。★ 与惰性机同名同语义。 */
+    /** 粘贴落位是否用"按原槽对齐"（{@code false} = 追加，默认）。★ 与原惰性总成同名同语义。 */
     public boolean isArchiveAlignSlots() {
         return archiveAlignSlots;
     }
@@ -4618,14 +5798,14 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return new int[]{count, min + 1, max + 1};
     }
 
-    // ---------- 档案格式里的键名（★ 与惰性机的写侧**逐字一致**，档案才能两边互通）----------
+    // ---------- 档案格式里的键名（★ 与原惰性总成的写侧**逐字一致**，档案才能两边互通）----------
     //
-    // 催化剂三键与惰性机的 NBT_CATALYST_ITEMS/FLUIDS/COUNT 完全相同（"items"/"fluids"/"count"）。
-    // 设置类五键用的是**惰性机的落盘键名**（`gtlmodular$lazy_*`）—— 因为档案里那个
-    // `gtlmodular$archive_settings` 子标签的格式定义**已经在惰性机那边发布了**
-    // （LazyPatternAssemblyPartMachine.java:621-625），惰性机的读侧只认这五个键名；
+    // 催化剂三键与原惰性总成的 NBT_CATALYST_ITEMS/FLUIDS/COUNT 完全相同（"items"/"fluids"/"count"）。
+    // 设置类五键用的是**原惰性总成的落盘键名**（`gtlmodular$lazy_*`）—— 因为档案里那个
+    // `gtlmodular$archive_settings` 子标签的格式定义**已经在原惰性总成那边发布了**
+    // 读侧只认这五个键名；
     // 现役机若改用自己的键名（`gtlmodular$pattern_scale`…），
-    // "现役机 → 惰性机"这条迁移路就会**静默丢掉全部设置**。
+    // "现役机 → 原惰性总成"这条迁移路就会**静默丢掉全部设置**。
     // ★ 这是"档案内部的格式键"，不是任何机器的落盘键名（本机自己的 5 个落盘键是
     //   `gtlmodular$pattern_scale`…，见 save/loadCustomPersistedData，两者互不影响）。
     private static final String ARCHIVE_KEY_PATTERN_SCALE = "gtlmodular$lazy_pattern_scale";
@@ -4639,7 +5819,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     private static final String MOLTEN_KEY_FOA_MODE = "gtlmodular$foa_mode";
     private static final String MOLTEN_KEY_FOA_MULTIPLIER = "gtlmodular$foa_multiplier";
     private static final String MOLTEN_KEY_OUTPUT_MODE = "gtlmodular$output_mode";
-    /** 逐槽催化剂的三个子键（与 LazyPatternAssemblyPartMachine 的 NBT_CATALYST_* 逐字一致）。 */
+    /** 逐槽催化剂的三个子键。 */
     private static final String ARCHIVE_KEY_CATALYST_ITEMS = "items";
     private static final String ARCHIVE_KEY_CATALYST_FLUIDS = "fluids";
     private static final String ARCHIVE_KEY_CATALYST_COUNT = "count";
@@ -4650,10 +5830,10 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * ★ <b>取出全仓</b>（复制 / 剪切语义的读侧；<b>不动本机一个字节</b>）。
      *
      * <p>逐条搬走：样板本体 + 逐槽配方类型缓存（{@link #slotRecipeType}，
-     * {@code -1} = 没试过不写，与惰性机同口径）+ 手动指定（{@link #manualSlotTypes} 的 id）
+     * {@code -1} = 没试过不写，与原惰性总成同口径）+ 手动指定（{@link #manualSlotTypes} 的 id）
      * + 逐槽催化剂（items / fluids / 阈值）+（可选）设置类 +（可选）名字。
      *
-     * <p><b>搬不走 / 有意不搬</b>（对应物在惰性机上根本不存在，列表写清免得被当成漏做）：
+     * <p><b>搬不走 / 有意不搬</b>（对应物在原惰性总成上根本不存在，列表写清免得被当成漏做）：
      * gtlcore 的 {@code keepByProduct}、共享催化剂仓 {@code sharedCatalystInventory} /
      * {@code sharedCatalystTank}、共享电路 {@code sharedCircuitInventory}、镜像绑定
      * {@code proxies}、以及"按顺序填空槽"那套流水账语义。
@@ -4708,7 +5888,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * 打包一个槽的催化剂内容（含阈值）。
      * <p><b>只搬内容、不搬"空的仓"</b>：没有内容的槽返回 {@code null}，空催化剂仓不会被写进档案，
-     * 也就不会在粘贴时被实体化（与惰性机同口径）。
+     * 也就不会在粘贴时被实体化（与原惰性总成同口径）。
      */
     private CompoundTag buildArchivedCatalyst(int slot) {
         try {
@@ -4720,7 +5900,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 entry.put(ARCHIVE_KEY_CATALYST_FLUIDS, catalystFluids[slot].serializeNBT());
             }
             if (slot >= 0 && slot < cacheRecipeCount.length) {
-                // 阈值语义与惰性机 cacheRecipeCountAt(slot) 同口径（夹到 >=1，避免 byte 里的 0/负数被当成阈值）
+                // 阈值语义与原惰性总成 cacheRecipeCountAt(slot) 同口径（夹到 >=1，避免 byte 里的 0/负数被当成阈值）
                 int count = Math.max(1, (int) cacheRecipeCount[slot]);
                 if (count != DEFAULT_CACHE_RECIPE_COUNT) {
                     entry.putByte(ARCHIVE_KEY_CATALYST_COUNT, (byte) count);
@@ -4775,8 +5955,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *
      * <p><b>为什么用 {@code getPatternInventory().setStackInSlot} 而不是
      * {@code getTerminalPatternInventory().setItemDirect}（gtlcore 自己 pasteFromTag 用的那个）</b>：
-     * 现场取证（{@code LazyPatternAssemblyPartMachine.java:320-327} 对
-     * {@code MEPatternBufferPartMachine$1.setItemDirect} 的判读）—— 后者会显式补
+     * 现场取证（{@code MEPatternBufferPartMachine$1.setItemDirect} 的判读）—— 后者会显式补
      * {@code patternInventory.onContentsChanged(slot)} + {@code onPatternChange(slot)}，
      * 而本类的 {@code onPatternChange} 覆写会 {@code invalidateRewriteCache()}
      * → {@code refreshPatternsNow()}（AE 当场重读全部样板）⇒ <b>逐槽调 = 640 次 AE 刷新</b>、
@@ -4790,7 +5969,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             return;
         }
         // ★ 0.3.48（惰性 A 档第一步）：归档是**批量**落地 ⇒ 用批量扩容（一次到位 + RESERVE），
-        //   语义等同惰性机 growCapacityForBatchInsert（避免逐槽 +16 的抖动）。
+        //   语义等同原惰性总成 growCapacityForBatchInsert（避免逐槽 +16 的抖动）。
         if (slot >= 0 && slot < maxPatternCount && slot >= patternCapacity()) {
             growCapacityForBatchInsert(slot + 1);
         }
@@ -4983,7 +6162,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             if (name == null || name.isEmpty()) {
                 return;
             }
-            setCustomName(name);
+            // 归档还原 = 玩家选的名字 ⇒ 记成玩家锁定，自动命名不得覆盖。
+            BufferAutoNaming.adoptPlayerName(this, naming, name);
         } catch (Throwable ignored) {
             // 改名失败不影响样板
         }
@@ -5126,6 +6306,22 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             rewrittenPatterns = null;
             rewrittenToOriginal.clear();
             rewriteCacheBuilt = false;
+            // ②b 批量写入后催化剂供给/过滤缓存全部作废（虚拟标记随样板换了，收尾统一重建）
+            invalidateCatalystCaches();
+            // ②c 作废之后**必须把非空样板槽重新排进热队列**，否则归档/搬运后要等第一次 AE 推料
+            //     才会开始自动供给（VERIFICATION M2）。
+            try {
+                ItemStackTransfer inv = getPatternInventory();
+                if (inv != null) {
+                    for (int i = 0; i < inv.getSlots(); i++) {
+                        if (!inv.getStackInSlot(i).isEmpty()) {
+                            queueCatalystWarm(i);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+                // 排队失败由第一次推料兜底
+            }
             // ③ 置一次「样板表过期」（片 D 既有入口：只置 needPatternSync，由每 tick 的既有消费点合并通知 AE）
             markPatternTableStale("归档批量收尾(片C)");
         } catch (Throwable failure) {
@@ -5274,7 +6470,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * 该「文档与代码不一致」已登记为既存事实（{@code _census/收窄与多类型_冲突分析.md} §⑦-3）。
      * 现按代码订正为「默认开启」；<b>本行代码一个字未动</b>（仍是 {@code true}），
      * 回退方式依旧是把它置 {@code false} ✓。
-     * ⚠️ 两台总成（本类 与 {@link LazyPatternAssemblyPartMachine}）的这个开关<b>必须同时改</b>，
+     * ⚠️ 这个开关的<b>口径必须与同类机制一致</b>，
      * 否则两机行为不一致（{@code _census/逐槽隔离_查找侧_实施记录.md:790} 的既有纪律）。
      *
      * <p><b>当初为什么建议默认关</b>：方案 §4 步骤 4 与 §7-R5 建议「第一版默认关、先观察一轮」——
@@ -5304,7 +6500,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * ★ <b>只读</b>解析「本总成自己负责的模式」，<b>只认本总成自己的三档指示，绝不回落到控制器当权威</b>。
      *
-     * <p>判据顺序（与 {@link #currentModeIndexForNaming(int)} 的 ① ② ③ <b>逐条同源</b>，
+     * <p>判据顺序（与 {@link com.gtlmodular.common.machine.pattern.naming.BufferAutoNaming} 的
+     * 「绑定优先、未绑定才跟随控制器」<b>逐条同源</b>，
      * 保证「界面显示哪个模式」与「实际限哪个模式」是同一个下标 ✓）：
      * <ol>
      *   <li>{@link #modeCursorIndex}（模式页游标 = 本总成自己的模式，权威）；</li>
@@ -5312,7 +6509,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      *   <li>{@link #activeRecipeTypeIndex}（本机缓存下标）。</li>
      * </ol>
      *
-     * <p><b>为什么不用 {@link #currentModeIndexForNaming(int)} 的第 ④ ⑤ 档</b>：
+     * <p><b>为什么不像命名那样再退两档</b>（{@code BufferAutoNaming} 会退到"主机模式 / 第 0 个"）：
      * 那两档的语义是「宁可显示主机模式 / 宁可显示第 0 个」，用于**命名**是合适的兜底（显示错总比不显示好），
      * 但用于**收窄参与槽集合**是危险动作（收窄错 = 握着料不动 ✗）⇒ 这里一律 <b>fail-open</b> 返回 {@code -1}，
      * 让调用方退回 {@code super} 的全量口径 ✓（方案 §4 步骤 1 的「取不到 ⇒ -1 ⇒ 退回 super」）。
@@ -5344,7 +6541,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * <p><b>R6 是什么</b>（方案 §7-R6）：控制器的自动切模式
      * （{@code autoSwitchTick()} → {@code findModeWithWaitingStock()} → {@code lockRecipeTypeForSlot()}）
      * 改的是**控制器**的 {@code getActiveRecipeType()}，而本方案看的是**本总成自己的** {@link #modeCursorIndex}
-     * —— 两者按既有注释是**明确解耦**的（见 {@link #currentModeIndexForNaming(int)} 的「注意」段）。
+     * —— 两者按既有注释是**明确解耦**的（见 {@link #modeCursorIndex} 的「注意」段）。
      * 若控制器私底下切到了别的模式、而本总成模式不跟随 ⇒ 按本总成模式收窄会让「控制器正在跑的那个模式」
      * 的样板槽**被挡在原料树之外** ⇒ 表现就是「<b>握着料不动</b>」✗。
      *
@@ -5527,7 +6724,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * {@code getActiveAndUnCachedSlotsLimitContentsMap()} 的来源（{@code _javap_simple_handlerbase.txt:48-105}，
      * 调用在 {@code :63}），后者被**配平/维持（upkeep）扫描**消费（{@code _javap_simple_upkeep_after.txt:299-312}），
      * 而这条链的终点就是 gtlcore {@code GTRecipeLookupMixin} 构造的「按槽索引的原料树」
-     * —— 本仓库既有注释已写明（{@code LazyPatternAssemblyPartMachine.java:1413-1416}）⇒ 这条链就是查找侧本身 ✓。
+     * —— 既有注释已写明 ⇒ 这条链就是查找侧本身 ✓。
      */
     @Override
     protected int[] getActiveAndUnCachedSlots() {
@@ -5540,6 +6737,14 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     @Override
     public void saveCustomPersistedData(CompoundTag tag, boolean forDrop) {
         super.saveCustomPersistedData(tag, forDrop);
+        // ★ 2026-11-25（输出池）：池子与推送上限一起落盘（键名与上游同名，便于互导）。
+        //   拆机掉落（forDrop=true）时也写：料跟着方块走，绝不能凭空消失。
+        try {
+            tag.put(TAG_PENDING_OUTPUTS, WideAmounts.write(pending()));
+            tag.putInt(TAG_OUTPUT_TRANSFER_LIMIT, getOutputTransferLimit());
+        } catch (Throwable ignored) {
+            // 写不进就只丢这一份池子（不影响其它键）
+        }
         // 类型缓存格式版本：0.3.207 起「声明类型优先 + 候选集」会改变识别结论，
         // 旧版落盘的识别结果（可能已被"串表扣料"污染成车床）不能再采信，读档时按版本号清一次。
         tag.putInt("gtlmodular$slot_recipe_type_version", SLOT_TYPE_CACHE_VERSION);
@@ -5573,15 +6778,15 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   【为什么必须补】这五个字段只带 LDLib 的 @DescSynced、**不带 @Persisted**，而
         //   `ManagedFieldUtils.createKey` 只在带 @Persisted 时才把 isPersist 置真
         //   ⇒ 托管机制既不写世界存档、也不写掉落物 ⇒ 重启/重进世界后回默认值（功能 #6）。
-        //   【键名】用本机自己的 `gtlmodular$` 前缀、**不带 lazy_**（惰性机同名键是
-        //   `gtlmodular$lazy_pattern_scale`…，`LazyPatternAssemblyPartMachine.java:621-625`）。
+        //   【键名】用本机自己的 `gtlmodular$` 前缀、**不带 lazy_**（原惰性总成同名键是
+        //   `gtlmodular$lazy_pattern_scale`…）。
         //   已 grep 全仓确认这 5 个键名此前无人使用 ⇒ 与本方法既有键（`gtlmodular$slot_recipe_type_sparse`
         //   / `gtlmodular$manual_slot_types`）以及归档键（`gtlmodular$archive_*`）都不撞车。
         //   【forDrop 口径】**掉落也写**（设置类字段）——依据三条：
         //     ① 本方法既有约定：两个既有键组都**没有**任何 forDrop 分支；
         //     ② gtlcore 具体类 `saveCustomPersistedData`（_census/_gto_wildcard/javap_gtlcore/
         //        GTL_Buffer_full.txt:684-757）同样忽略 forDrop；
-        //     ③ 惰性机同款注释（LazyPatternAssemblyPartMachine.java:222-225 + :3726-3728）：
+        //     ③ 既有同款注释：
         //        「这五个都是**设置类**字段（不带任何物品/流体内容，抄不掉东西）⇒ 与 customName 同口径，
         //          **掉落时也写**（机器被拎起来再放下不该丢倍率）」，只有「按槽下标对齐的内容」才不写。
         tag.putInt("gtlmodular$pattern_scale", patternScale);
@@ -5593,7 +6798,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   【为什么需要】modeCursorIndex 只带 @DescSynced、**无 @Persisted**，也不在既有任何键里
         //     ⇒ 读档后归 0、modeCursorTouched=false ⇒ 每 tick 的「游标跟随控制器」把它改回主机模式
         //     ⇒ 重启后绑定失效（本键要修的就是这一条）。
-        //   【键名】**gtlmodular$bound_mode_type**：沿用本机 gtlmodular$ 前缀（不带 lazy_，那是惰性机的键位）；
+        //   【键名】**gtlmodular$bound_mode_type**：沿用本机 gtlmodular$ 前缀（不带 lazy_，那是原惰性总成的键位）；
         //     已 grep 全仓确认此前无人使用，与既有键 gtlmodular$slot_recipe_type_sparse / gtlmodular$slot_recipe_type
         //     / gtlmodular$manual_slot_types 以及归档键 gtlmodular$archive_* 都不撞车。
         //   【格式】单个字符串：ResourceLocation#toString()（例 `gtceu:lathe`）——
@@ -5610,15 +6815,15 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   【键名】`gtlmodular$mode_names`（CompoundTag：模式 id → 名字）与 `gtlmodular$locked_name`
         //     （String：玩家亲手改过的名字，空 = 没改过）。已 grep 全仓确认这两个键名此前无人使用，
         //     与 gtlmodular$bound_mode_type / slot_recipe_type* / manual_slot_types / archive_* 都不撞车；
-        //     惰性机用带 lazy_ 前缀的同名键（NBT_MODE_NAMES / NBT_LOCKED_NAME），两边格式独立、互不干扰。
+        //     原惰性总成用带 lazy_ 前缀的同名键（NBT_MODE_NAMES / NBT_LOCKED_NAME），两边格式独立、互不干扰。
         //   【向后兼容】键缺失 ⇒ 名字表为空 + 未锁定 = 改动前行为（该模式还没有名字 ⇒ 用显示名写一次）✓；
         //     既有键语义一个都没动（**只新增**）✓。
         //   【上界】名字表 ≤ {@value #MAX_SAVED_MODE_NAMES} 条、单条 ≤ {@value #MAX_SAVED_NAME_LENGTH} 字符。
         //   【forDrop】与上面 boundModeType / 5 个设置类键同口径：**掉落也写**（机器拎起来再放下不该丢名字）。
-        if (!modeNames.isEmpty()) {
+        if (!this.naming.modeNames.isEmpty()) {
             CompoundTag names = new CompoundTag();
             int written = 0;
-            for (java.util.Map.Entry<String, String> entry : modeNames.entrySet()) {
+            for (java.util.Map.Entry<String, String> entry : this.naming.modeNames.entrySet()) {
                 if (written >= MAX_SAVED_MODE_NAMES) {
                     break;
                 }
@@ -5634,15 +6839,42 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 tag.put("gtlmodular$mode_names", names);
             }
         }
-        if (!lockedName.isEmpty()) {
-            tag.putString("gtlmodular$locked_name", lockedName.length() > MAX_SAVED_NAME_LENGTH
-                    ? lockedName.substring(0, MAX_SAVED_NAME_LENGTH) : lockedName);
+        if (!this.naming.lockedName.isEmpty()) {
+            tag.putString("gtlmodular$locked_name", this.naming.lockedName.length() > MAX_SAVED_NAME_LENGTH
+                    ? this.naming.lockedName.substring(0, MAX_SAVED_NAME_LENGTH) : this.naming.lockedName);
+        }
+        // ★ 2026-11-03：锁定名是不是"玩家亲手确认"的（区分玩家真起了个模式同名 与 旧版误锁）。
+        //   键缺失 ⇒ 读侧按 false 处理（老存档），误锁自愈只会动这种条目。
+        if (this.naming.playerLocked && !this.naming.lockedName.isEmpty()) {
+            tag.putBoolean("gtlmodular$locked_by_player", true);
+        }
+        // 自动命名「上次写下的那串」也落盘 —— 读档后靠它区分
+        // 「名字归自动命名（可改写）」与「玩家自己起的名（不覆盖）」，见 naming 包 BufferAutoNaming。
+        if (this.naming.lastAutomaticName != null && !this.naming.lastAutomaticName.isEmpty()) {
+            tag.putString(NBT_AUTO_NAME, this.naming.lastAutomaticName.length() > MAX_SAVED_NAME_LENGTH
+                    ? this.naming.lastAutomaticName.substring(0, MAX_SAVED_NAME_LENGTH) : this.naming.lastAutomaticName);
         }
     }
 
     @Override
     public void loadCustomPersistedData(CompoundTag tag) {
         super.loadCustomPersistedData(tag);
+        // ★ 2026-11-25（输出池）：恢复池子与推送上限。读档期还没挂网 ⇒ 只装状态，
+        //   真正的刷网由 onLoad 装上的 ticker 负责（或下一次 poke）。
+        try {
+            pending().clear();
+            if (tag.contains(TAG_PENDING_OUTPUTS, Tag.TAG_LIST)) {
+                pending().putAll(WideAmounts.read(tag.getList(TAG_PENDING_OUTPUTS, Tag.TAG_COMPOUND)));
+            }
+            if (tag.contains(TAG_OUTPUT_TRANSFER_LIMIT)) {
+                // ★ 0.3.565：这里仍读旧值兼容旧档，但 getOutputTransferLimit() 每次都以全局配置为准并覆盖本字段，
+                //   所以老机器存档里写死的 64 不会挡住玩家后来改的配置（无需拆机重放）。
+                this.outputTransferLimit = Math.max(MIN_OUTPUT_TRANSFER_LIMIT,
+                        Math.min(MAX_OUTPUT_TRANSFER_LIMIT, tag.getInt(TAG_OUTPUT_TRANSFER_LIMIT)));
+            }
+        } catch (Throwable ignored) {
+            // 读不出来就当池子为空（旧档本来也没有这个键）
+        }
         // ★ 0.3.48（惰性 A 档第一步）：父类（含 Base）已经把样板仓反序列化完了 ⇒ 立刻按"已用最高槽"回填容量。
         //   这是防丢样板的关键一步：起步容量 32 < 存档里已有的样板数时，不回到足够容量就会被截断 ✗。
         backfillCapacityAfterLoad();
@@ -5734,11 +6966,11 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   ③ 读完必须把"上次观察到的名字"清空：否则读档恢复出来的名字会被当成"玩家改名"而误锁 ✗。
         try {
             if (!isRemote()) {
-                modeNames.clear();
-                this.lockedName = "";
-                this.observedName = null;
-                this.appliedModeKey = null;
-                this.lastNamingController = null;
+                this.naming.modeNames.clear();
+                this.naming.lockedName = "";
+                this.naming.observedName = null;
+                this.naming.appliedModeKey = null;
+                this.naming.lastController = null;
                 if (tag.contains("gtlmodular$mode_names", Tag.TAG_COMPOUND)) {
                     CompoundTag names = tag.getCompound("gtlmodular$mode_names");
                     int accepted = 0;
@@ -5750,18 +6982,40 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                         if (modeKey.isEmpty() || value.isEmpty() || value.length() > MAX_SAVED_NAME_LENGTH) {
                             continue;   // 坏条目 / 超长 ⇒ 跳过
                         }
-                        modeNames.put(modeKey, value);
+                        this.naming.modeNames.put(modeKey, value);
                         accepted++;
                     }
                 }
                 if (tag.contains("gtlmodular$locked_name", Tag.TAG_STRING)) {
                     String locked = tag.getString("gtlmodular$locked_name");
-                    this.lockedName = locked.length() > MAX_SAVED_NAME_LENGTH ? "" : locked;
+                    this.naming.lockedName = locked.length() > MAX_SAVED_NAME_LENGTH ? "" : locked;
                 }
+                // 玩家亲手确认过的锁定名（键缺失 = 老存档 = false ⇒ 允许误锁自愈，见 BufferAutoNaming.apply 开头）。
+                this.naming.playerLocked = tag.getBoolean("gtlmodular$locked_by_player");
+                // 读「上次自动写下的显示名」（与 save 的 NBT_AUTO_NAME 一一对应）。
+                //   ① 有键 ⇒ 直接用；
+                //   ② 老存档没有该键（0.3.341 及以前）且玩家没锁名 ⇒ 把现有 customName **一次性迁移**成
+                //      "上次自动写的串"：旧系统（按绑定模式命名）写下的名字由此交给新实现按当前模式重写。
+                //   ③ 玩家锁过名 ⇒ 不迁移（名字永久归玩家）。
+                if (tag.contains(NBT_AUTO_NAME, Tag.TAG_STRING)) {
+                    String auto = tag.getString(NBT_AUTO_NAME);
+                    this.naming.lastAutomaticName = auto.length() > MAX_SAVED_NAME_LENGTH ? "" : auto;
+                } else if (this.naming.lockedName.isEmpty()) {
+                    String existing = tag.contains("customName", Tag.TAG_STRING) ? tag.getString("customName") : "";
+                    this.naming.lastAutomaticName = existing.length() > MAX_SAVED_NAME_LENGTH ? "" : existing;
+                } else {
+                    this.naming.lastAutomaticName = "";
+                }
+                // ★ 2026-11-03：把"上次自动写下的名字"当作本机第一 tick 的观察基线 ——
+                //   读档后当前名若与之不同（玩家/别的代码改过），下一 tick 会被正确认成"玩家改名"（永久让位），
+                //   而不是像旧版 observedName=null 那样先当"没改过"、再被自动名覆盖掉。
+                this.naming.observedName = this.naming.lastAutomaticName.isEmpty()
+                        ? null : this.naming.lastAutomaticName;
             }
         } catch (Throwable failure) {
-            modeNames.clear();
-            this.lockedName = "";
+            this.naming.modeNames.clear();
+            this.naming.lockedName = "";
+            this.naming.lastAutomaticName = "";
             GTLModular.LOGGER.warn("[gtlmodular] 猪咪样板总成：名字表读档失败（已忽略，按「该模式还没有名字」处理）pos={} 原因={}",
                     getPos(), failure.toString());
         }
@@ -5769,15 +7023,15 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   【读侧纪律】
         //   ① 一律 `contains` 守卫（带类型）—— 老存档没有这些键 ⇒ **保持字段初值（默认）**，绝不改默认值：
         //      patternScale/patternDivScale=1、isOutputMode=true、foaMode=false、foaMultiplier=15（:345-362）；
-        //   ② 一律夹到合法区间：倍率/除率 1..100、神锻倍率 1..30（与惰性机读侧同口径，
-        //      LazyPatternAssemblyPartMachine.java:3825-3840）；
+        //   ② 一律夹到合法区间：倍率/除率 1..100、神锻倍率 1..30（与原惰性总成读侧同口径，
+        //      既有取证）；
         //   ③ 整体 try/catch(Throwable) 吞掉：一段设置坏掉绝不许把整台机器读挂；
         //   ④ **只读赋值、不调 setter**：本机三个 setter 末尾都调 `invalidateRewriteCache()`
         //      → `notifyPatternsChanged()` → `refreshPatternsNow()`（reCalculatePatternSlotMap +
         //      AE refreshNodeCraftingProvider/requestUpdate，:2262/:2276/:2306/:2318 + :2152-2183）——
-        //      读档期节点多半还没上线，那是白通知（一次读档最多白发 3 次）；惰性机读档同口径
+        //      读档期节点多半还没上线，那是白通知（一次读档最多白发 3 次）；原惰性总成读档同口径
         //      （Lazy…:3819-3823「直接用字段赋值、不用 setter」）；
-        //   ⑤ 收尾**只做一次**：静默作废改写缓存（只置空三个字段、不通知 AE，同惰性机
+        //   ⑤ 收尾**只做一次**：静默作废改写缓存（只置空三个字段、不通知 AE，同原惰性总成
         //      invalidateRewriteCacheQuietly，Lazy…:1709-1720）+ 置一次「样板表过期」（片 D 既有入口
         //      markPatternTableStale，:628；它只置 needPatternSync，由 autoSwitchTickInner :1329 每 tick
         //      合并消费一次 ⇒ AE 上线后自己重取一次样板表，缩放立刻生效；gtlcore 自己 onLoad 也这么做，
@@ -6066,7 +7320,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         //   上面那批页是一次性 `panel.attachConfigurators(pages)` 挂完的，催化剂页的 tab 下标
         //   按 `before + pages.size() - 1` 算出来再 `bindPanel`（现役机原本就是这套算法）；
         //   归档页在这句**之后**才挂 ⇒ 既不改任何已有页的下标、也不会把催化剂页绑到别的 tab 上。
-        //   （惰性机那条线因为"催化剂页 tab 下标"踩过坑，它现在的写法是"挂之前抓一次
+        //   （原惰性总成那条线因为"催化剂页 tab 下标"踩过坑，它现在的写法是"挂之前抓一次
         //     panel.getTabs().size()"，见 Lazy…:5062-5068；这里沿用同一条纪律：**先抓再挂**。）
         try {
             int archiveTabBefore = panel.getTabs().size();   // 挂之前抓一次：新页的下标必然 = 这个数
@@ -6285,7 +7539,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
          * ⇒ 文本框窄到放不下字（EditBox 还有内边距）⇒ 玩家看到"一片黑、没有数字"✗。
          * <p>工程内"数字看得见"的既有先例：{@code CatalystAccessConfigurator} 的
          * {@code new IntInputWidget(6, 18, 74, 20, ...)}（本文件 :4444）⇒ textW = 74-30-4 = 40 ✓；
-         * 惰性机模式页 {@code new IntInputWidget(46, 26, 92, 16, ...)}（Lazy :6500）⇒ textW = 52 ✓。
+         * 原惰性总成模式页 {@code new IntInputWidget(46, 26, 92, 16, ...)}（Lazy :6500）⇒ textW = 52 ✓。
          * <p>故本页两个输入框按 textW ≥ 28 布置（width ≥ 62）✓ —— 见下面 SLOT_INPUT_W / FOA_INPUT_W。
          */
         private static final int INPUT_MIN_READABLE_W = 62;
@@ -6411,7 +7665,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 tips.add(modeComponent(types.get(index)));
             }
             tips.add(Component.translatable("gtlmodular.pattern_assembly.mode_scale.tooltip.merge"));
-            tips.add(Component.translatable("gtlmodular.pattern_assembly.mode_scale.tooltip.scale"));   // 2026-10-02 专用键：合并页文案与倍率页/惰性机解耦 ✓
+            tips.add(Component.translatable("gtlmodular.pattern_assembly.mode_scale.tooltip.scale"));   // 2026-10-02 专用键：合并页文案与倍率页/原惰性总成解耦 ✓
             tips.add(Component.translatable("gtlmodular.pattern_assembly.foa.tooltip"));
             return tips;
         }
@@ -6807,7 +8061,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     //    它们承载的每一个控件都被搬进 ModeScaleConfigurator（见上面那个类的类注释与 createConfigurator
     //    里逐行的绑定说明：乘法/除法倍率 + 重新应用 + 神锻电源开关 + 神锻状态文字 + 神锻倍率 1..30）。
     //  · 删除前已 grep 全工程：这两个类名在 molten 里只有"定义处 + ScaleConfigurator 里那一处嵌入调用"
-    //    （本文件内 ✓）；LazyPatternAssemblyPartMachine 有**同名但各自独立**的嵌套类，不受影响 ✓。
+    //    （本文件内 ✓）；嵌套类各自独立，不受影响 ✓。
     //  · 文案键一个都没删：scale.* / foa.* 仍在用（分组标题、说明行、悬停、神锻开关的
     //    .enabled/.disabled）⇒ 语言文件里既有键的语义保持原样 ✓
 
@@ -7126,6 +8380,798 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         }
     }
 
+    // ==================== 库存催化剂（免塞催化剂）====================
+    //
+    // 设计要点（与 PatternCatalystSupply / PatternCatalystFilter 的类注释同源）：
+    //   ① 样板进槽（onPatternChange）→ 把旧虚拟标记作废 + 该槽排进「热队列」；
+    //   ② 每 20 tick 的既有服务端订阅（autoSwitchTickInner）里处理热队列：解配方 → 按 ME 存量放虚拟标记；
+    //   ③ AE 推料（pushPattern）当 tick 再兜一次：确保供给 + 把仍被推来的催化剂退回 ME（绝不吞）；
+    //   ④ 全部供给上的样板，在 getAvailablePatterns() 里摘掉催化剂输入后报给 AE，
+    //      于是 AE 的合成计划不会再按批数索要催化剂。
+    // 纪律：全链路 fail-open；不新增持久化字段；不逐槽刷新 AE（合并到既有 tick 标记）。
+
+    /** 该样板槽的催化剂物品仓（gtlcore 基类的每槽 9 格；槽位越界 ⇒ null）。包内可见，供 PatternCatalystSupply 调用。 */
+    ItemStackTransfer catalystItemInventory(int slot) {
+        return slot >= 0 && slot < catalystItems.length ? catalystItems[slot] : null;
+    }
+
+    /** 该样板槽的催化剂流体仓（同上）。 */
+    FluidTransferList catalystFluidInventory(int slot) {
+        return slot >= 0 && slot < catalystFluids.length ? catalystFluids[slot] : null;
+    }
+
+    /** 本机所在 ME 网格；没上线/取不到 ⇒ null（调用方一律按「没有网络」处理）。 */
+    IGrid catalystGrid() {
+        try {
+            return getMainNode() == null ? null : getMainNode().getGrid();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** 以本机身份操作 ME 网络的 action source。 */
+    IActionSource catalystActionSource() {
+        try {
+            return IActionSource.ofMachine(getMainNode()::getNode);
+        } catch (Throwable ignored) {
+            return IActionSource.empty();
+        }
+    }
+
+    /** 样板换了：清掉该槽所有虚拟原料标记（真实催化剂物品/流体不动）。返回是否真的清了东西。 */
+    private boolean clearCatalystMarkers(int slot) {
+        try {
+            return PatternCatalystSupply.pruneStaleMarkers(this, slot, java.util.Collections.emptySet());
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * 记下/撤销「该槽催化剂已全部供给」。
+     *
+     * @return 成员是否真的变了
+     */
+    private boolean setCatalystSupplied(int slot, boolean supplied) {
+        boolean changed = supplied ? catalystSuppliedSlots.add(slot) : catalystSuppliedSlots.remove(slot);
+        if (changed) {
+            // 成员变化本身可能改变「哪些样板该对 AE 摘催化剂」⇒ 版本 +1 让过滤缓存重建
+            catalystSupplyVersion++;
+            catalystFilteredPatterns = null;
+            catalystFilterFingerprint = Long.MIN_VALUE;
+        }
+        return changed;
+    }
+
+    /** 把槽位排进「解配方 + 自动供给」热队列（去重、有界；绝不在 onPatternChange 回调里扫配方表）。 */
+    private void queueCatalystWarm(int slot) {
+        try {
+            if (isRemote() || !GTLModularConfig.isPatternAssemblyCatalystAutoSupplyEnabled()) {
+                return;
+            }
+            if (slot < 0 || slot >= patternCapacity()) {
+                return;
+            }
+            if (catalystWarmQueued.size() >= 2048) {
+                return;   // 有界：超级总成 2048 槽也不会无限涨
+            }
+            catalystRetrySlots.remove(slot);
+            if (catalystWarmQueued.add(slot)) {
+                catalystWarmSlots.add(slot);
+            }
+        } catch (Throwable ignored) {
+            // 排队失败不影响机器
+        }
+    }
+
+    /**
+     * 读档后补一次催化剂表重算。
+     *
+     * <p>gtlcore 的 {@code onLoad} 只给催化剂仓挂监听，<b>不会</b>对仓里已有的物品跑一遍
+     * {@code reCalculateCatalystItemMap}；而虚拟原料标记对应的 {@code configuredVirtualItems}
+     * 是运行期集合、不落盘 ⇒ 不补这一下，<b>读档后虚拟催化剂全部失效</b>
+     * （实体催化剂物品有随 InternalSlot 存档的派生表，不受影响）。
+     * 只处理确实带虚拟标记的槽（不扫全仓、不动实体物品）。
+     */
+    private void catalystLoadWarm() {
+        try {
+            for (int slot = 0; slot < catalystItems.length; slot++) {
+                ItemStackTransfer items = catalystItems[slot];
+                if (items == null) {
+                    continue;
+                }
+                boolean hasMarker = false;
+                for (int i = 0; i < items.getSlots(); i++) {
+                    ItemStack stack = items.getStackInSlot(i);
+                    if (stack != null && !stack.isEmpty()
+                            && org.gtlcore.gtlcore.common.data.GTLItems.VIRTUAL_INGREDIENT.isIn(stack)) {
+                        hasMarker = true;
+                        break;
+                    }
+                }
+                if (hasMarker) {
+                    items.onContentsChanged();   // 重建 configuredVirtualItems / configuredVirtualFluids
+                    queueCatalystWarm(slot);     // 顺便让热队列接着核对配方
+                }
+            }
+            // ★ 读档后「槽级电路缓存」也不在了（SlotCacheManager 不落盘 circuitCache）；
+            //   对前若干个非空样板槽排一次热扫，让电路自愈与催化剂供给在机器没有 AE 推料时也能恢复
+            //   （VERIFICATION M6）。有界：最多 CATALYST_LOAD_WARM_LIMIT 个，避免 640 槽大仓读档卡顿。
+            ItemStackTransfer inventory = getPatternInventory();
+            if (inventory != null) {
+                int queued = 0;
+                for (int slot = 0; slot < inventory.getSlots() && queued < CATALYST_LOAD_WARM_LIMIT; slot++) {
+                    if (!inventory.getStackInSlot(slot).isEmpty()) {
+                        queueCatalystWarm(slot);
+                        queued++;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // 读档补算失败：下一次 pushPattern 还会补
+        }
+    }
+
+    /**
+     * 库存催化剂巡检（每 {@link PatternCatalystSupply#REFRESH_INTERVAL_TICKS} tick 一次）：
+     * 先处理热队列（可解配方、可首次供给），再用剩下的预算重试「上次没供给上」的槽。
+     * 复杂的解配方/扫表都在这里做，绝不在 onPatternChange / getAvailablePatterns 热路径里做。
+     */
+    private void catalystSupplyTick() {
+        try {
+            if (isRemote() || !GTLModularConfig.isPatternAssemblyCatalystAutoSupplyEnabled()) {
+                return;
+            }
+            if (!catalystLoadWarmDone) {
+                catalystLoadWarmDone = true;
+                catalystLoadWarm();
+            }
+            if (++catalystSupplyTicker < PatternCatalystSupply.REFRESH_INTERVAL_TICKS) {
+                return;
+            }
+            catalystSupplyTicker = 0;
+            Level level = getLevel();
+            ItemStackTransfer inventory = getPatternInventory();
+            if (level == null || inventory == null || inventory.getSlots() <= 0) {
+                return;
+            }
+            boolean changed = false;
+            int budget = PatternCatalystSupply.REFRESH_BATCH;
+            while (budget > 0) {
+                Integer slot = catalystWarmSlots.poll();
+                if (slot == null) {
+                    break;
+                }
+                catalystWarmQueued.remove(slot);
+                int flags = refreshCatalystSlot(slot, inventory, true);
+                changed |= (flags & CATALYST_CHANGED) != 0;
+                if ((flags & CATALYST_MISSING) != 0) {
+                    catalystRetrySlots.add(slot);
+                }
+                budget--;
+            }
+            int retries = Math.min(budget, Math.min(catalystRetrySlots.size(), PatternCatalystSupply.REFRESH_BATCH));
+            for (int n = 0; n < retries; n++) {
+                Integer slot = takeNextCatalystRetrySlot();
+                if (slot == null) {
+                    break;
+                }
+                int flags = refreshCatalystSlot(slot, inventory, false);
+                changed |= (flags & CATALYST_CHANGED) != 0;
+                if ((flags & CATALYST_MISSING) != 0) {
+                    catalystRetrySlots.add(slot);   // 还没齐 ⇒ 下轮再试（有界：只有缺催化剂的槽会进来）
+                }
+            }
+            if (changed) {
+                noteCatalystSupplyChanged();
+            }
+            // ★ 审计：玩家可能把催化剂槽里自动生成的虚拟原料标记拿走（UI 槽可拿可取）。
+            //   取走后基类只会重算催化剂表、不会通知本类 ⇒ 「已供给」台账与 AE 过滤器都不知情，
+            //   表现是 AE 不再要、机器又没有 ⇒ 永久 IDLE。这里每轮有界抽查 2 个已供给槽。
+            auditCatalystSuppliedSlots(inventory);
+        } catch (Throwable failure) {
+            // tick 路径一律不许把异常抛出去
+            long nowMs = System.currentTimeMillis();
+            if (nowMs - lastCatalystWarnTick >= 30_000L) {
+                lastCatalystWarnTick = nowMs;
+                GTLModular.LOGGER.warn("[gtlmodular] 库存催化剂巡检异常（已吞掉，不影响机器）：pos={} {}",
+                        getPos(), failure.toString());
+            }
+        }
+    }
+
+    private long lastCatalystWarnTick;
+
+    /** 环形取下一个重试槽（用 {@link #catalystRetryCursor} 往后找，绕回再从头；避免固定前 4 个）。 */
+    private Integer takeNextCatalystRetrySlot() {
+        if (catalystRetrySlots.isEmpty()) {
+            return null;
+        }
+        Integer slot = catalystRetrySlots.higher(catalystRetryCursor);
+        if (slot == null) {
+            slot = catalystRetrySlots.first();
+        }
+        catalystRetryCursor = slot;
+        catalystRetrySlots.remove(slot);
+        return slot;
+    }
+
+    /**
+     * 有界审计「已供给」台账：每轮最多 2 个槽，验一遍催化剂是否还都着落着。
+     *
+     * <p>为什么需要：催化剂槽 UI 是<b>可拿可取</b>的（gtlcore 的 {@code SlotWidget(..., true, true)}），
+     * 玩家把自动写的虚拟原料标记拿走以后，基类只会重算催化剂表，<b>不会</b>通知本类；
+     * 台账仍认为「已供给」⇒ AE 样板继续摘掉催化剂、机器又没有 ⇒ 该槽永久 IDLE。
+     *
+     * <p>只抽查、不全量扫描；不合格就撤销台账并排回热/重试队列。
+     */
+    private void auditCatalystSuppliedSlots(ItemStackTransfer inventory) {
+        if (catalystSuppliedSlots.isEmpty()) {
+            catalystAuditCursor = 0;
+            return;
+        }
+        try {
+            catalystAuditScratch.clear();
+            catalystAuditScratch.addAll(catalystSuppliedSlots);
+            int size = catalystAuditScratch.size();
+            if (catalystAuditCursor >= size) {
+                catalystAuditCursor = 0;
+            }
+            int audits = Math.min(2, size);
+            boolean changed = false;
+            for (int i = 0; i < audits; i++) {
+                int slot = catalystAuditScratch.get((catalystAuditCursor + i) % size);
+                boolean ok = false;
+                try {
+                    if (slot >= 0 && slot < inventory.getSlots()
+                            && !inventory.getStackInSlot(slot).isEmpty()) {
+                        IPatternDetails pattern = decodeSlotPattern(slot);
+                        GTRecipe recipe = pattern == null ? null : slotCachedRecipe(slot, pattern);
+                        if (recipe == null && pattern != null) {
+                            recipe = resolveCatalystRecipe(slot, pattern);   // 允许一次识别（有退避）
+                        }
+                        ok = pattern != null && recipe != null
+                                && PatternCatalystSupply.allSupplied(this, slot, recipe, pattern);
+                    }
+                } catch (Throwable ignored) {
+                    // 审计失败按「不合格」处理：撤销台账，交给热队列重新核
+                }
+                if (!ok) {
+                    if (setCatalystSupplied(slot, false)) {
+                        changed = true;
+                    }
+                    catalystWarmQueued.remove(slot);
+                    catalystRetrySlots.add(slot);
+                }
+            }
+            catalystAuditCursor = (catalystAuditCursor + audits) % Math.max(1, size);
+            if (changed) {
+                noteCatalystSupplyChanged();
+            }
+        } catch (Throwable ignored) {
+            // 审计绝不影响机器
+        }
+    }
+
+    /** {@link #refreshCatalystSlot} 的位标志：有变化。 */
+    private static final int CATALYST_CHANGED = 1;
+
+    /** {@link #refreshCatalystSlot} 的位标志：还有催化剂没供给上（进重试队列）。 */
+    private static final int CATALYST_MISSING = 2;
+
+    /**
+     * 刷新一个槽的催化剂供给。
+     *
+     * @param allowDetect {@code true} = 允许触发一次「类型识别 + 配方解出」（热队列用，每槽一辈子一次）；
+     *                    {@code false} = 只读已解出的配方缓存（重试队列用，绝不在巡检里扫配方表）
+     * @return 位标志（{@link #CATALYST_CHANGED} / {@link #CATALYST_MISSING}）
+     */
+    private int refreshCatalystSlot(int slot, ItemStackTransfer inventory, boolean allowDetect) {
+        try {
+            if (slot < 0 || slot >= inventory.getSlots()) {
+                return 0;
+            }
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack == null || stack.isEmpty()) {
+                // 槽空了 ⇒ 旧虚拟标记全部作废
+                boolean changed = setCatalystSupplied(slot, false);
+                return clearCatalystMarkers(slot) || changed ? CATALYST_CHANGED : 0;
+            }
+            IPatternDetails pattern = decodeSlotPattern(slot);
+            if (pattern == null) {
+                return 0;
+            }
+            GTRecipe recipe = allowDetect ? resolveCatalystRecipe(slot, pattern) : slotCachedRecipe(slot, pattern);
+            if (recipe == null) {
+                return 0;   // 还没解出配方（类型未识别/歧义）⇒ 不动标记，等推料或下次
+            }
+            int flags = PatternCatalystSupply.refreshSlot(this, slot, recipe, pattern) ? CATALYST_CHANGED : 0;
+            boolean allSupplied = PatternCatalystSupply.missingSuppliers(this, slot, recipe, pattern).isEmpty();
+            if (setCatalystSupplied(slot, allSupplied)) {
+                flags |= CATALYST_CHANGED;
+            }
+            if (!allSupplied) {
+                flags |= CATALYST_MISSING;
+            }
+            return flags;
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    /**
+     * 推料当 tick 的催化剂兜底：确保该槽催化剂已供给，并把 AE 推来的催化剂输入退回 ME 网络。
+     * 失败一律 fail-open（交给基类与下一次巡检），绝不影响这一单推料本身。
+     */
+    private void applyCatalystSupplyForPush(int slot, IPatternDetails pattern, KeyCounter[] inputHolder) {
+        try {
+            // ★ 先解配方（顺带触发「槽级电路自愈」）—— 电路自愈与催化剂开关**相互独立**：
+            //   即使玩家把 catalystAutoSupply 关了，这个坑（样板不带电路 ⇒ 机器不工作）也照样要修。
+            GTRecipe recipe = resolveCatalystRecipe(slot, pattern);
+            if (recipe == null) {
+                return;
+            }
+            if (!GTLModularConfig.isPatternAssemblyCatalystAutoSupplyEnabled()) {
+                return;   // 催化剂自动供给关闭 ⇒ 退回玩家手动塞催化剂的老行为（电路自愈已在上一步做完）
+            }
+            boolean changed = PatternCatalystSupply.ensureForPush(this, slot, recipe, pattern);
+            changed |= PatternCatalystSupply.stripAndRefund(this, recipe, pattern, inputHolder);
+            boolean allSupplied = PatternCatalystSupply.missingSuppliers(this, slot, recipe, pattern).isEmpty();
+            changed |= setCatalystSupplied(slot, allSupplied);
+            if (!allSupplied) {
+                catalystRetrySlots.add(slot);
+            }
+            if (changed) {
+                noteCatalystSupplyChanged();
+            }
+        } catch (Throwable ignored) {
+            // 催化剂供给/退回失败 ⇒ 退回玩家手动塞的老行为
+        }
+    }
+
+    /**
+     * 解出「该样板槽对应的那条 GT 配方」，用于提取不消耗输入。
+     *
+     * <p>顺序：① gtlcore 槽级配方缓存（已解出的唯一配方）；② 触发一次既有的类型识别
+     * （{@link #recipeTypeOfSlot(int)}：声明类型优先 + 身份扫描，零新增逻辑）后再读缓存；
+     * ③ 本次识别刚解出的 {@link #lastMatchedSlotRecipe}；④ 单类型/识别失败时按身份在控制器类型表里
+     * 直接找一遍。全都拿不到 ⇒ {@code null}（不供给，fail-open）。
+     *
+     * <p>只在推料与热队列里调用（每槽一次量级）；{@code 2048} 槽的批量归档路径绝不走这里。
+     */
+    GTRecipe resolveCatalystRecipe(int slot, IPatternDetails pattern) {
+        if (slot < 0 || pattern == null) {
+            return null;
+        }
+        try {
+            GTRecipe cached = slotCachedRecipe(slot, pattern);
+            if (cached != null) {
+                catalystResolveBackoff.remove(slot);
+                applyRecipeCircuitIfNeeded(slot, cached);
+                return cached;
+            }
+            List<GTRecipeType> types = getAvailableRecipeTypes();
+            if (types.isEmpty()) {
+                return null;
+            }
+            recipeTypeOfSlot(slot);   // 既有识别入口；缓存过就零开销
+            cached = slotCachedRecipe(slot, pattern);
+            if (cached != null) {
+                catalystResolveBackoff.remove(slot);
+                applyRecipeCircuitIfNeeded(slot, cached);
+                return cached;
+            }
+            if (this.lastMatchedSlotRecipe != null && patternIdentityMatches(this.lastMatchedSlotRecipe, pattern)) {
+                catalystResolveBackoff.remove(slot);
+                applyRecipeCircuitIfNeeded(slot, this.lastMatchedSlotRecipe);
+                return this.lastMatchedSlotRecipe;
+            }
+            // ★ 退避：解不出来时不要每次推料都全表扫一遍（大包里几十万次 patternIdentityMatches）。
+            //   只挡「全表兜底」这一段，前面的槽缓存/识别入口不受影响；换样板时清（onPatternChange）。
+            Level level = getLevel();
+            long now = level == null ? 0L : level.getGameTime();
+            Long until = catalystResolveBackoff.get(slot);
+            if (until != null && now < until) {
+                return null;
+            }
+            for (GTRecipeType type : types) {
+                if (type == null) {
+                    continue;
+                }
+                GTRecipe recipe = uniqueIdentityRecipe(type, pattern, level);
+                if (recipe != null) {
+                    catalystResolveBackoff.remove(slot);
+                    applyRecipeCircuitIfNeeded(slot, recipe);
+                    return recipe;
+                }
+            }
+            catalystResolveBackoff.put(slot, now + CATALYST_RESOLVE_BACKOFF_TICKS);
+        } catch (Throwable ignored) {
+            // 解不出来 ⇒ 不供给
+        }
+        return null;
+    }
+
+    /**
+     * 给 AE 的样板表：把「催化剂已全部自动供给」的样板换成摘掉催化剂输入的过滤视图。
+     *
+     * <p>不换的情况（原样返回）：自动供给/过滤开关关、客户端、样板还没解出配方、催化剂没齐、
+     * 或这张样板根本不需要催化剂 —— 行为与老版本逐字一致。结果按「样板槽内容 + 供给版本」缓存，
+     * AE 每秒轮询不会反复构造。
+     */
+    private List<IPatternDetails> filterCatalystsForAe(List<IPatternDetails> base) {
+        if (base == null || base.isEmpty() || isRemote()) {
+            return base;
+        }
+        if (!GTLModularConfig.isPatternAssemblyCatalystAutoSupplyEnabled()
+                || !GTLModularConfig.isPatternAssemblyCatalystAeFilterEnabled()) {
+            return base;
+        }
+        // ★★ 只在 gtlcore 的「LEGACY 合成引擎」下包装。★★
+        //   gtlcore 1.2.3.3 的 GRAPH 引擎会用 `pattern.getClass() == AEProcessingPattern.class`
+        //   做匹配（GtlExecutionAdapter.matches / GraphProviderSnapshot），我们的 IPatternDetails 过滤视图
+        //   不是 AEProcessingPattern ⇒ 图引擎可能认不出这张样板、整单卡住。
+        //   GRAPH 是 1.2.3.3 的默认引擎 ⇒ 判不出来时一律**不包装**（宁可 AE 多要几份催化剂，也不能让机器不干活）。
+        //   机器侧「不用手动塞催化剂」不受这条影响（自动供给照旧）。
+        if (!isLegacyAeCraftingEngine()) {
+            return base;
+        }
+        try {
+            long fingerprint = catalystFilterFingerprintOf() * 31L + catalystSourceFingerprint(base);
+            if (catalystFilteredPatterns != null && catalystFilterFingerprint == fingerprint) {
+                return catalystFilteredPatterns;
+            }
+            List<IPatternDetails> filtered = new ArrayList<>(base.size());
+            catalystFilterToOriginal.clear();
+            boolean any = false;
+            boolean incomplete = false;
+            for (IPatternDetails pattern : base) {
+                IPatternDetails wrapped = pattern;
+                try {
+                    IPatternDetails original = pattern instanceof PatternCatalystFilter filter ? filter.unwrap() : pattern;
+                    Integer slot = getSlotIndexForPattern(original);
+                    if (slot != null && slot >= 0 && catalystSuppliedSlots.contains(slot)) {
+                        GTRecipe recipe = slotCachedRecipe(slot, original);
+                        if (recipe == null) {
+                            // 「台账说已供给，但槽配方缓存刚好被 onContentsChanged 清掉了」——
+                            // 这一次不算完整信息，**不写指纹**，下一次强制重建（VERIFICATION H1）。
+                            incomplete = true;
+                        } else {
+                            java.util.Set<AEKey> keys = PatternCatalystSupply
+                                    .collectCatalystKeys(recipe, original).keySet();
+                            if (!keys.isEmpty()
+                                    && PatternCatalystSupply.allSupplied(this, slot, recipe, original)) {
+                                IPatternDetails candidate = PatternCatalystFilter.wrap(original, keys, getLevel());
+                                if (candidate != null && candidate != original) {
+                                    wrapped = candidate;
+                                    any = true;
+                                    catalystFilterToOriginal.put(candidate, original);
+                                }
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // 单张样板处理失败 ⇒ 原样报给 AE（宁可不摘）
+                }
+                filtered.add(wrapped);
+            }
+            catalystFilteredPatterns = any ? filtered : base;
+            catalystFilterFingerprint = incomplete ? Long.MIN_VALUE : fingerprint;
+            return catalystFilteredPatterns;
+        } catch (Throwable ignored) {
+            return base;   // 过滤整体失败 ⇒ 老行为
+        }
+    }
+
+    /** 当前 gtlcore 合成引擎是不是 LEGACY（判不出来按「不是」处理 ⇒ 不包装，安全优先）。 */
+    private static boolean isLegacyAeCraftingEngine() {
+        try {
+            org.gtlcore.gtlcore.config.ConfigHolder holder = org.gtlcore.gtlcore.config.ConfigHolder.INSTANCE;
+            if (holder == null || holder.ae == null) {
+                return false;
+            }
+            return holder.ae.ae2CraftingEngine == org.gtlcore.gtlcore.config.AECraftingEngine.LEGACY;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** AE 样板表缓存的指纹：样板表版本 + 催化剂供给版本 + 已供给槽集合（成员变化同样会改变包装结果）。 */
+    private long catalystFilterFingerprintOf() {
+        long h = 17L + patternTableVersion * 31L + catalystSupplyVersion * 131L;
+        try {
+            h = h * 31L + catalystSuppliedSlots.hashCode();
+        } catch (Throwable ignored) {
+            // 取不到就只按版本号
+        }
+        return h;
+    }
+
+    /**
+     * 报给 AE 的样板表<b>来源</b>指纹（base 或 FOA 改写后的列表）。
+     *
+     * <p>为什么必须进缓存键：`getAvailablePatterns()` 有两条来源（原样板 / 神锻改写样板），
+     * 两者的元素对象不同但样板仓内容与催化剂供给版本可以完全相同。若不把「来源列表」算进指纹，
+     * 切一次神锻就会命中另一来源的旧过滤缓存 ⇒ AE 拿到错误的样板表。
+     * 元素对象的 hashCode 在这两条来源里都是稳定的（缓存里存的是同一批对象）。
+     */
+    private static long catalystSourceFingerprint(List<IPatternDetails> base) {
+        long h = 7L;
+        if (base != null) {
+            for (IPatternDetails pattern : base) {
+                h = h * 31L + (pattern == null ? 0 : pattern.hashCode());
+            }
+        }
+        return h;
+    }
+
+    /** 催化剂供给状态变了：让 AE 样板表缓存失效，并在下一 tick 由既有通道通知 AE 重新取样板。 */
+    private void noteCatalystSupplyChanged() {
+        catalystSupplyVersion++;
+        catalystFilteredPatterns = null;
+        catalystFilterFingerprint = Long.MIN_VALUE;
+        catalystFilterToOriginal.clear();
+        if (!GTLModularConfig.isPatternAssemblyCatalystAeFilterEnabled()) {
+            return;
+        }
+        markPatternTableStale("催化剂供给变化");   // 只置标记；消费在每 tick 的既有通道（绝不在热路径刷 AE）
+    }
+
+    /** 批量路径（归档/拆机/读档）用：把催化剂相关的运行期缓存全部作废，下一次自然重建。 */
+    private void invalidateCatalystCaches() {
+        catalystSupplyVersion++;
+        patternTableVersion++;
+        catalystFilteredPatterns = null;
+        catalystFilterFingerprint = Long.MIN_VALUE;
+        catalystFilterToOriginal.clear();
+        catalystWarmSlots.clear();
+        catalystWarmQueued.clear();
+        catalystRetrySlots.clear();
+        catalystSuppliedSlots.clear();
+        clearAllAutoCircuits();
+    }
+
+    /**
+     * 给该槽补上「配方要求的、且不消耗的」槽级电路缓存。
+     *
+     * <p>触发条件（全部满足才动，任何一条不满足就静默返回 —— fail-open）：
+     * <ol>
+     *   <li>服务端、配方非空、{@link #AUTO_CIRCUIT_FROM_RECIPE} 开；</li>
+     *   <li>配方里确实有编程电路输入，且它是<b>不消耗</b>输入（chance == 0；否则等于凭空造电路）；</li>
+     *   <li>该槽的电路缓存为空，或现有值就是<b>本类自己</b>之前补的（允许跟着换样板更新）；</li>
+     *   <li>样板自身没带电路（那样 gtlcore 会自己写缓存）、共享电路仓也是空的（玩家已给出电路来源）；</li>
+     *   <li>配方里所有电路输入的值一致（有多个不同电路 ⇒ 不猜）。</li>
+     * </ol>
+     */
+    private void applyRecipeCircuitIfNeeded(int slot, GTRecipe recipe) {
+        if (!AUTO_CIRCUIT_FROM_RECIPE || recipe == null || isRemote()) {
+            return;
+        }
+        try {
+            if (slot < 0 || slot >= getInternalSlotCount()) {
+                return;
+            }
+            if (recipeCircuitIsConsumed(recipe)) {
+                return;   // 电路是消耗输入 ⇒ 不虚拟供给（防作弊）
+            }
+            int circuit = circuitOfRecipe(recipe);
+            if (circuit <= 0) {
+                return;   // 配方不需要电路 ⇒ 不动
+            }
+            var internal = getInternalSlotOrNull(slot);
+            if (internal == null || internal.getCacheManager() == null) {
+                return;
+            }
+            var cache = internal.getCacheManager();
+            int current = cache.getCircuitCache();
+            if (current == circuit) {
+                // 已经是这个电路值：可能来自样板自带电路 / 共享电路 / 上游设置 ——
+                // **不记成我们的台账**（否则归档收尾的 clearAllAutoCircuits 会把合法来源误清）。
+                return;
+            }
+            if (current > 0) {
+                Integer ours = autoCircuitSlots.get(slot);
+                if (ours == null || ours != current) {
+                    return;   // 不是本类设的值（玩家/上游/样板自带）⇒ 绝不抢
+                }
+                // 本类设的旧值：允许跟着这次解出的配方更新（同一槽换了配方）
+            }
+            if (getRealPatternHelper().haveSharedPatternCircuit()) {
+                return;   // 共享电路仓已有电路来源：交给上游那条路，不抢
+            }
+            cache.setCircuitCache(circuit);
+            autoCircuitSlots.put(slot, circuit);
+            if (GTLModularConfig.isPatternAssemblyDebugLogsEnabled()) {
+                GTLModular.LOGGER.info("[gtlmodular] 槽级电路自动补齐：槽 {} ⇒ 电路 {}（配方唯一命中、电路不消耗）@{}",
+                        slot + 1, circuit, getPos());
+            }
+        } catch (Throwable ignored) {
+            // 补不上就退回老行为（玩家共享电路 / 点应用电路）
+        }
+    }
+
+    /**
+     * ★ 2026-11-25：读档补齐槽级电路缓存（完整说明见字段区那段 javadoc）。
+     *
+     * <p>与 {@link #applyRecipeCircuitIfNeeded} 的分工：那条是「解出配方后按配方补」，
+     * 这条是「读档后按<b>样板自带电路</b>补」——后者是唯一能打破死锁的入口。
+     */
+    private void backfillSlotCircuits() {
+        if (circuitBackfillDone || isRemote()) {
+            return;
+        }
+        ItemStackTransfer inventory = getPatternInventory();
+        if (inventory == null) {
+            circuitBackfillDone = true;
+            return;
+        }
+        int capacity = Math.min(getInternalSlotCount(), inventory.getSlots());
+        if (capacity <= 0) {
+            circuitBackfillDone = true;
+            return;
+        }
+        int restored = 0;
+        int budget = CIRCUIT_BACKFILL_PER_TICK;
+        while (budget-- > 0) {
+            if (circuitBackfillCursor >= capacity) {
+                circuitBackfillCursor = 0;
+                circuitBackfillDone = true;
+                break;
+            }
+            if (restoreSlotCircuitFromPattern(circuitBackfillCursor++)) {
+                restored++;
+            }
+        }
+        if (circuitBackfillDone) {
+            // 不受 debugLogs 控制：这条是"读档后电路链到底恢复了没有"的唯一实证。
+            GTLModular.LOGGER.info("[gtlmodular] 读档补齐槽级电路缓存：本次恢复 {} 个槽（样板自带电路；"
+                    + "SlotCacheManager 不落盘 circuitCache）pos={}", restored, getPos());
+        }
+    }
+
+    /**
+     * 单个槽：样板自带电路 → 槽级电路缓存。只在「该槽电路缓存为空」时动手（不覆盖上游/玩家设过的值）。
+     *
+     * @return 是否真的写入了
+     */
+    private boolean restoreSlotCircuitFromPattern(int slot) {
+        try {
+            ItemStackTransfer inventory = getPatternInventory();
+            if (inventory == null || slot < 0 || slot >= inventory.getSlots()) {
+                return false;
+            }
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack.isEmpty()) {
+                return false;
+            }
+            var internal = getInternalSlotOrNull(slot);
+            if (internal == null || internal.getCacheManager() == null) {
+                return false;
+            }
+            if (internal.getCacheManager().getCircuitCache() > 0) {
+                return false;   // 已有电路来源（上游已设 / 共享电路仓 / 玩家）⇒ 不抢
+            }
+            Level level = getLevel();
+            if (level == null) {
+                return false;
+            }
+            int[] captured = new int[] { 0 };
+            getRealPatternHelper().processPatternWithCircuit(stack,
+                    value -> captured[0] = value == null ? 0 : value,
+                    level, IDENTITY_KEEP_ALL_OUTPUTS);
+            if (captured[0] <= 0) {
+                return false;   // 这张样板没写电路 ⇒ 保持上游语义，不动
+            }
+            internal.getCacheManager().setCircuitCache(captured[0]);
+            autoCircuitSlots.put(slot, captured[0]);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** 配方要求的编程电路号；没有 / 多个不同值 ⇒ -1（不猜）。 */
+    private static int circuitOfRecipe(GTRecipe recipe) {
+        if (recipe == null) {
+            return -1;
+        }
+        int found = -1;
+        try {
+            for (Content content : recipe.getInputContents(ItemRecipeCapability.CAP)) {
+                if (content == null || content.content == null) {
+                    continue;
+                }
+                Ingredient ingredient = ItemRecipeCapability.CAP.of(content.content);
+                if (ingredient == null || ingredient.isEmpty()) {
+                    continue;
+                }
+                for (ItemStack stack : ingredient.getItems()) {
+                    if (stack == null || stack.isEmpty() || !IntCircuitBehaviour.isIntegratedCircuit(stack)) {
+                        continue;
+                    }
+                    int value = IntCircuitBehaviour.getCircuitConfiguration(stack);
+                    if (value <= 0) {
+                        continue;
+                    }
+                    if (found < 0) {
+                        found = value;
+                    } else if (found != value) {
+                        return -1;   // 配方里有多个不同电路 ⇒ 不猜
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            return -1;
+        }
+        return found;
+    }
+
+    /** 配方里的电路输入会不会被消耗（chance > 0 才算消耗；正常电路都是 chance == 0 的催化剂）。 */
+    private static boolean recipeCircuitIsConsumed(GTRecipe recipe) {
+        if (recipe == null) {
+            return false;
+        }
+        try {
+            for (Content content : recipe.getInputContents(ItemRecipeCapability.CAP)) {
+                if (content == null || content.content == null || content.chance <= 0) {
+                    continue;
+                }
+                Ingredient ingredient = ItemRecipeCapability.CAP.of(content.content);
+                if (ingredient == null || ingredient.isEmpty()) {
+                    continue;
+                }
+                for (ItemStack stack : ingredient.getItems()) {
+                    if (stack != null && !stack.isEmpty() && IntCircuitBehaviour.isIntegratedCircuit(stack)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+        return false;
+    }
+
+    /** 回收本类给该槽补的电路缓存（只清值仍等于我们设过的那个；玩家/上游改过的一概不动）。 */
+    private void clearAutoCircuit(int slot) {
+        Integer ours = autoCircuitSlots.remove(slot);
+        if (ours == null) {
+            return;
+        }
+        try {
+            var internal = getSlotInternalOrNull(slot);
+            if (internal == null || internal.getCacheManager() == null) {
+                return;
+            }
+            if (internal.getCacheManager().getCircuitCache() == ours) {
+                internal.getCacheManager().clearCircuitCache();
+            }
+        } catch (Throwable ignored) {
+            // 清不掉就留着（下一次识别会按新配方覆盖/沿用）
+        }
+    }
+
+    /** 槽位越界安全的 internal slot 访问（客户端/容量未建满时一律 null）。 */
+    private org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPartMachineBase.InternalSlot
+    getSlotInternalOrNull(int slot) {
+        try {
+            if (slot < 0 || slot >= getInternalSlotCount()) {
+                return null;
+            }
+            return getInternalSlot(slot);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** 回收全部"本类自动补"的电路缓存（批量归档/拆机用；只动我们自己设过的值）。 */
+    private void clearAllAutoCircuits() {
+        for (Integer slot : new java.util.ArrayList<>(autoCircuitSlots.keySet())) {
+            clearAutoCircuit(slot);
+        }
+        autoCircuitSlots.clear();
+    }
+
     /** 供 UI/日志显示的等级名（MV/HV/.../UIV）。 */
     public static String tierName(int tier) {
         return switch (tier) {
@@ -7149,7 +9195,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * ★ <b>「归档」页</b>：复制 / 剪切 / 粘贴 / 清空工具 + 「含设置」「含名字」「落位模式」三个开关
      * + 本机仓与手上工具档案的<b>只读</b>张数展示。
      *
-     * <p>与惰性机那个页面<b>同款版式、同一批语言键</b>（惰性机那条线已被队长验收 ⇒ 直接沿用，
+     * <p>与原惰性总成那个页面<b>同款版式、同一批语言键</b>（原惰性总成那条线已被队长验收 ⇒ 直接沿用，
      * 片 C <b>零新增语言键</b>）；差别只有机器类型与"机器侧那一半"
      * （现役机容量<b>注册期固定</b> ⇒ 装不下时整体拒绝，页面与提示里都没有任何"扩容"字样）。
      *
@@ -7179,7 +9225,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         /** ★ 0.3.37：按队长要求收窄（240 → 172）—— 内容最宽只到 156（两列 74 按钮），右边全是空白。 */
         private static final int PAGE_WIDTH = 172;
         /**
-         * ★ 0.3.25 回滚：<b>改回 134（与惰性机 {@code LazyPatternAssemblyPartMachine} 的归档页同版式）</b>
+         * ★ 0.3.25 回滚：<b>改回 134（既有归档页版式）</b>
          * —— 上一轮（0.3.24）把它压到 118，已被队长实机证明<b>无效</b>。
          *
          * <h4>为什么"压页高"这条路是错的（现读字节码，不是推断）</h4>
@@ -7343,9 +9389,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             //   粘贴恒为"追加到后面"（默认值就是追加；togglePlaceMode 已改成 no-op）。
 
             // ---- 第五 / 六 / 七行：只读展示（本机读的是活仓，工具读的是手上那份 NBT）----
-            //   ★ 0.3.25：随 PAGE_HEIGHT 回滚到 134，本三行也回到与惰性机归档页逐字相同的
-            //   86 / 100 / 114（惰性机：LazyPatternAssemblyPartMachine 的
-            //   `new LabelWidget(4, 86/100/114, ...)`；0.3.24 曾为 118 的页高把它们改成
+            //   ★ 0.3.25：随 PAGE_HEIGHT 回滚到 134，本三行也回到与原惰性总成归档页逐字相同的
+            //   86 / 100 / 114（`new LabelWidget(4, 86/100/114, ...)`；0.3.24 曾为 118 的页高把它们改成
             //   84/96/108，那次改动随本轮回滚一并作废）。
             group.addWidget(new LabelWidget(4, 64, this::machineLineText));
             group.addWidget(new LabelWidget(4, 100, this::toolLineText));
@@ -7421,7 +9466,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
 
         private void toggleSettings() {
             if (machine.isRemote()) {
-                // 客户端只发按钮事件、不改本侧字段（服务端权威，与惰性机同口径）
+                // 客户端只发按钮事件、不改本侧字段（服务端权威，与原惰性总成同口径）
                 return;
             }
             machine.setArchiveIncludeSettings(!machine.isArchiveIncludeSettings());

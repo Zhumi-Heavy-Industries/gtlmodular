@@ -40,7 +40,7 @@ import net.minecraft.resources.ResourceLocation;
  * </ul>
  *
  * <p><b>机制独立性</b>：机器配方处理不使用 gtlcore / gtladditions 的任何类；
- * 多方块走本模组自己的 {@code ThreadedRecipeLogic} 独立线程引擎。
+ * 多方块走本模组自己的 {@code ThreadedRecipeLogic} 跨配方线程引擎。
  */
 public final class DisposableToolPrintMachines {
 
@@ -63,12 +63,12 @@ public final class DisposableToolPrintMachines {
         LV_PRINTER = GTLModularMachines.REGISTRATE
                 .machine("lv_disposable_tool_printer", holder -> new DisposableToolPrinterMachine(holder, 1))
                 .rotationState(RotationState.NON_Y_AXIS)
-                .recipeType(DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING_BASIC)
+                .recipeType(DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING)
                 .recipeModifier(GTRecipeModifiers.ELECTRIC_OVERCLOCK
                         .apply(OverclockingLogic.NON_PERFECT_OVERCLOCK))
                 .editableUI(SimpleTieredMachine.EDITABLE_UI_CREATOR.apply(
                         DisposableToolPrintTypes.id("lv_disposable_tool_printer"),
-                        DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING_BASIC))
+                        DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING))
                 .workableTieredHullRenderer(DisposableToolPrintTypes.id("block/machines/disposable_tool_printer"))
                 .tier(1)
                 .langValue("基础3D工具打印机")
@@ -78,12 +78,12 @@ public final class DisposableToolPrintMachines {
         MV_PRINTER = GTLModularMachines.REGISTRATE
                 .machine("mv_disposable_tool_printer", holder -> new DisposableToolPrinterMachine(holder, 2))
                 .rotationState(RotationState.NON_Y_AXIS)
-                .recipeType(DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING_BASIC)
+                .recipeType(DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING)
                 .recipeModifier(GTRecipeModifiers.ELECTRIC_OVERCLOCK
                         .apply(OverclockingLogic.NON_PERFECT_OVERCLOCK))
                 .editableUI(SimpleTieredMachine.EDITABLE_UI_CREATOR.apply(
                         DisposableToolPrintTypes.id("mv_disposable_tool_printer"),
-                        DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING_BASIC))
+                        DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING))
                 .workableTieredHullRenderer(DisposableToolPrintTypes.id("block/machines/disposable_tool_printer_mv"))
                 .tier(2)
                 .langValue("进阶3D工具打印机")
@@ -100,7 +100,7 @@ public final class DisposableToolPrintMachines {
                 tier,
                 GTValues.V[tier],
                 GTValues.V[tier] * 64L,
-                DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING_BASIC,
+                DisposableToolPrintTypes.DISPOSABLE_TOOL_PRINTING,
                 DisposableToolPrinterMachine.TANK_SIZE.apply(tier),
                 true);
         Component[] out = new Component[standard.length + 1];
@@ -192,11 +192,21 @@ public final class DisposableToolPrintMachines {
     // ------------------------------------------------------------------ 公共
 
     /**
-     * 机壳格：钛稳定机壳 + 配方 IO 能力 + 维护仓/并行仓（并行仓最多 1 个）。
+     * 机壳格：钛稳定机壳 + 配方 IO 能力 + 维护仓/并行仓（并行仓最多 1 个）+ 线程仓（最多 1 个）。
+     *
+     * <p>★ 2026-11-05：线程仓是本模组的自定义 {@code PartAbility}，{@code autoAbilities} 不会带它，
+     * 所以这里显式补一条；装仓后引擎线程数 = 仓的当前设定值（见
+     * {@link DisposableToolPrinterMultiblockMachine#baseThreads()}）。
      */
     private static TraceabilityPredicate casing(MultiblockMachineDefinition definition) {
         return Predicates.blocks(GTBlocks.CASING_TITANIUM_STABLE.get())
                 .or(Predicates.autoAbilities(definition.getRecipeTypes()))
-                .or(Predicates.autoAbilities(true, false, true));
+                .or(Predicates.autoAbilities(true, false, true))
+                .or(Predicates.abilities(
+                        com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH)
+                        .setMaxGlobalLimited(1))
+                // 超频仓：凡可插线程仓的机器都同样可插
+                .or(com.gtlmodular.common.data.fuel.OverclockHatches.predicate())
+                .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate());
     }
 }

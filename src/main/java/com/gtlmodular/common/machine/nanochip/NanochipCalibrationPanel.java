@@ -453,7 +453,7 @@ public final class NanochipCalibrationPanel {
             armedMark.setVisible(clearArmed());
             group.addWidget(armedMark);
             // 按钮面：GT 标准按钮 + supplier 文字（居中、逐帧重读）
-            //   先例：LazyPatternAssemblyPartMachine.java:8093-8105（同一模板）、
+            //   先例：既有同类界面（同一模板）、
             //        NanochipModuleMachine.java:2328-2330（buttonTexture(String)）
             TextTexture text = new TextTexture(() -> Component.translatable(clearArmed()
                     ? "gtlmodular.nanochip.calibration.reset.armed"
