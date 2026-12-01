@@ -125,7 +125,7 @@ final class BatchSupport {
     }
 
     /** 该 ME 样板部件是否至少有一个「活跃槽」（有样板且槽里有料）。 */
-    private static boolean hasActiveMeSlot(IMEPatternPartMachine me) {
+    static boolean hasActiveMeSlot(IMEPatternPartMachine me) {
         try {
             var pair = me.getMERecipeHandlerTraits();
             return pair != null && (hasActiveSlot(pair.left()) || hasActiveSlot(pair.right()));

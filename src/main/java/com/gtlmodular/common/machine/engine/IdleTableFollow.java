@@ -6,6 +6,9 @@ import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.machine.MoltenPatternAssemblyPartMachine;
+import org.gtlcore.gtlcore.api.machine.trait.MEPart.IMEPatternPartMachine;
+import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferProxyPartMachine;
+import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MERecipePatternBufferPartMachine;
 
 /**
  * ★ 2026-11-25：<b>多配方表机器「空闲时跟随样板轮换模式」</b> —— 「只能挂猪咪样板总成才能工作」的
@@ -32,10 +35,16 @@ import com.gtlmodular.common.machine.MoltenPatternAssemblyPartMachine;
  * </table>
  *
  * <h2>本类做什么</h2>
- * <p>控制器有 2 张以上配方表、结构里挂了 ME 样板仓、<b>且那台样板仓不是本模组的猪咪</b>时：
- * 只要引擎<b>一条批次都没有</b>（含等料/等电的 WAITING 批次也算有）并持续 {@value #IDLE_DWELL_TICKS}
- * tick，就把控制器激活的配方表按圈往后挪一格。转一圈之后，每家总成都会轮到「样板所属那张表」，
- * 于是各自按自己的口径把样板展开 / 认上 ⇒ 不再依赖玩家的手动切模式。
+ * <p>控制器有 2 张以上配方表、结构里挂了 <b>配方类型统合样板仓</b>
+ * （{@link MERecipePatternBufferPartMachine}，含其代理）、<b>且该仓有活跃槽</b>（样板 + 料都在槽里）、
+ * <b>且不是本模组的猪咪</b>时：只要引擎<b>一条批次都没有</b>（含等料/等电的 WAITING 批次也算有）
+ * 并持续 {@value #IDLE_DWELL_TICKS} tick，就把控制器激活的配方表按圈往后挪一格。
+ * 转一圈之后，统合样板仓会轮到「样板所属那张表」⇒ 不再依赖玩家的手动切模式。
+ *
+ * <p><b>0.3.587 修复（模式来回跳）</b>：旧版把「任何 {@code IMEPatternPartMachine}」都当成轮转条件，
+ * 原生 ME 样板仓 / 空仓 / 槽里没料时也会每 5 秒切一次模式，玩家看到模式自己来回跳；
+ * 而这些仓根本不需要激活表来展开样板（见上表），轮转纯属多余。现在只有真正按激活表展开样板的
+ * 统合仓、且它至少有一个活跃槽时才轮转；普通样板仓 / 无料空仓一律停手。
  *
  * <h2>纪律（每条都是「不动现有能跑的路径」）</h2>
  * <ol>
@@ -103,7 +112,13 @@ final class IdleTableFollow {
         }
     }
 
-    /** 多表 + 已成形 + 挂了 ME 样板仓 + 那台仓不是本模组的猪咪。 */
+    /**
+     * 多表 + 已成形 + 挂了「配方类型统合样板仓」且有活跃槽 + 没有猪咪在场。
+     *
+     * <p>★ 0.3.587：只认真正依赖 {@code activeRecipeType} 展开样板的
+     * {@link MERecipePatternBufferPartMachine}（及其代理）。原生 ME 样板仓不按类型过滤，
+     * 轮转只会让界面模式乱跳；空仓 / 槽里没料的仓也轮不出活，同样不该动模式。
+     */
     private static boolean isEligible(IRecipeLogicMachine machine) {
         // ★ 选择加入（不是「凡是多表机器都轮换」）：只有自己声明了「我是多表跨配方主机」的机器才轮换。
         //   判据复用 {@link IIndependentThreadHost} 标记接口（2026-11-26 起它只作标记，
@@ -119,18 +134,35 @@ final class IdleTableFollow {
         if (!(machine.self() instanceof IMultiController controller) || !controller.isFormed()) {
             return false;
         }
-        boolean hasMePatternPart = false;
         for (IMultiPart part : controller.getParts()) {
             // 猪咪在场：它有自己的「自动切模式」全套（含手动择时 / 引擎有批次不切 / SUPB 停手），
             // 本类必须让位，否则两边同时对 activeRecipeType 下手。
             if (part instanceof MoltenPatternAssemblyPartMachine) {
                 return false;
             }
-            if (part instanceof org.gtlcore.gtlcore.api.machine.trait.MEPart.IMEPatternPartMachine) {
-                hasMePatternPart = true;
+            if (hasActiveRecipeBuffer(part)) {
+                return true;
             }
         }
-        return hasMePatternPart;
+        return false;
+    }
+
+    /** 该部件（或其代理的本体）是不是「有活跃槽的配方类型统合样板仓」。 */
+    private static boolean hasActiveRecipeBuffer(IMultiPart part) {
+        // 源码级别对齐本仓库的 Java 17 口径：不用 instanceof 绑定模式。
+        if (part instanceof MERecipePatternBufferPartMachine) {
+            IMEPatternPartMachine me = (IMEPatternPartMachine) part;
+            return BatchSupport.hasActiveMeSlot(me);
+        }
+        if (part instanceof MEPatternBufferProxyPartMachine) {
+            org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPartMachineBase buffer =
+                    ((MEPatternBufferProxyPartMachine) part).getBuffer();
+            if (buffer instanceof MERecipePatternBufferPartMachine) {
+                IMEPatternPartMachine me = (IMEPatternPartMachine) buffer;
+                return BatchSupport.hasActiveMeSlot(me);
+            }
+        }
+        return false;
     }
 
     private static String nameOf(GTRecipeType[] types, int index) {
