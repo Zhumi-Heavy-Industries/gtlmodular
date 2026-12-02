@@ -6,6 +6,7 @@ import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
 
 import net.minecraft.resources.ResourceLocation;
 
+import com.gtl.enhancedcore.common.structure.GtlMegastructurePatterns;
 import com.gtlmodular.common.machine.fuel.ExtendHatchPredicate;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.lang.reflect.Field;
 
-@Mixin(targets = "com.gtl.enhancedcore.common.structure.GtlMegastructurePatterns", remap = false)
+@Mixin(value = GtlMegastructurePatterns.class, remap = false)
 public abstract class EnhancedcoreReplaceHatchMixin {
 
     private static final Field GTLMODULAR$MATCHES = gtlmodular$findMatches();

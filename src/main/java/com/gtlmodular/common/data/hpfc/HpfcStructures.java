@@ -4043,11 +4043,7 @@ public final class HpfcStructures {
         TraceabilityPredicate plainCasing = blocksOf("gtlcore", "dimensionally_transcendent_casing");
 
         TraceabilityPredicate hatchableCasing = blocksOf("gtlcore", "dimensionally_transcendent_casing")
-            .or(
-                ability(PartAbility.PARALLEL_HATCH)
-                    .setMaxGlobalLimited(1)
-                    .setPreviewCount(1)
-            )
+            .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1))
             .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
             .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))
             .or(ability(PartAbility.IMPORT_FLUIDS).setPreviewCount(1))

@@ -111,7 +111,7 @@ public final class GTLModularMachines {
                             new ResourceLocation(
                                 GTLModular.MOD_ID, "creative_tab"
                             ),
-                            "更多实用设备-机器"
+                            "GTL Modular"
                         )
                     );
                     builder.icon(

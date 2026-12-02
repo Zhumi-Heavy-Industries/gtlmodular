@@ -382,7 +382,7 @@ public final class BatchFinder {
                 }
                 if (pre.getType() == type) {
                     prefetched.add(pre);
-                } else {
+                } else if (owner.crossTableScan()) {
                     prefetchPending.add(pre);
                 }
             }

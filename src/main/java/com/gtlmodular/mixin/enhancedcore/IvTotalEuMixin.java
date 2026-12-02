@@ -8,12 +8,13 @@ import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
 
 import com.gtlmodular.common.machine.fuel.AccelerateHatchLogic;
 import com.gtlmodular.common.machine.fuel.OverclockHatchLogic;
+import org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(targets = "org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic", remap = false)
+@Mixin(value = MultipleRecipesLogic.class, remap = false)
 public abstract class IvTotalEuMixin {
 
     @Inject(method = "getTotalEuOfRecipe", at = @At("RETURN"), cancellable = true, remap = false)

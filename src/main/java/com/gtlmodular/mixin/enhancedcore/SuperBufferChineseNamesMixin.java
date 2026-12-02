@@ -1,5 +1,6 @@
 package com.gtlmodular.mixin.enhancedcore;
 
+import com.gtl.enhancedcore.common.recipe.iv.SuperBufferChineseNames;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -8,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.Locale;
 import java.util.Map;
 
-@Mixin(targets = "com.gtl.enhancedcore.common.recipe.iv.SuperBufferChineseNames", remap = false)
+@Mixin(value = SuperBufferChineseNames.class, remap = false)
 public class SuperBufferChineseNamesMixin {
 
     private static boolean ENABLED = true;

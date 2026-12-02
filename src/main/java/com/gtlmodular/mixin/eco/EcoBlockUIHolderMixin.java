@@ -3,6 +3,7 @@ package com.gtlmodular.mixin.eco;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 
+import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.factory.BlockUIMenuType;
 import com.gtlmodular.common.item.RemoteTerminalGuard;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(
-    targets = "cn.dancingsnow.neoecoae.platform.ui.runtime.gui.factory.BlockUIMenuType$BlockUIHolder",
+    value = BlockUIMenuType.BlockUIHolder.class,
     remap = false
 )
 public abstract class EcoBlockUIHolderMixin {

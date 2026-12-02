@@ -184,8 +184,16 @@ public class ThreadedRecipeLogic extends RecipeLogic
         }
     }
 
+    protected boolean useNativeRecipeLogic() {
+        return false;
+    }
+
     @Override
     public void serverTick() {
+        if (useNativeRecipeLogic()) {
+            super.serverTick();
+            return;
+        }
         if (isSuspend()) {
             return;
         }
@@ -209,7 +217,7 @@ public class ThreadedRecipeLogic extends RecipeLogic
         engine.tick(new HostImpl());
 
         watchdog.tick(engine, machine);
-        diag.logIdle(isCrossTable(), engine.size());
+        diag.logIdle(crossTableScan(), engine.size());
         idleTableFollow.tick(machine, engine.size());
         writeDisplay();
         writeStatus();
@@ -223,7 +231,9 @@ public class ThreadedRecipeLogic extends RecipeLogic
             prefetch.enable();
         }
         if (need) {
-            prefetch.setScanTypes(machine.getRecipeTypes());
+            GTRecipeType[] types = crossTableScan() ? machine.getRecipeTypes() :
+                new GTRecipeType[] { machine.getRecipeType() };
+            prefetch.setScanTypes(types);
         }
         prefetch.tick(need);
     }
@@ -311,6 +321,10 @@ public class ThreadedRecipeLogic extends RecipeLogic
         if (!ownsTickSubscription()) {
             return;
         }
+        if (useNativeRecipeLogic()) {
+            super.updateTickSubscription();
+            return;
+        }
         if (wantsTick()) {
             if (subscription == null || !subscription.isStillSubscribed()) {
                 subscription = machine.self().subscribeServerTick(this::serverTick);
@@ -343,7 +357,7 @@ public class ThreadedRecipeLogic extends RecipeLogic
     }
 
     boolean needsWake() {
-        if (!GTLModularConfig.isThreadingDemandSubscribe() || !ownsTickSubscription()) {
+        if (useNativeRecipeLogic() || !GTLModularConfig.isThreadingDemandSubscribe() || !ownsTickSubscription()) {
             return false;
         }
         if (subscription != null && subscription.isStillSubscribed()) {
@@ -379,6 +393,11 @@ public class ThreadedRecipeLogic extends RecipeLogic
     }
 
     public void pokeScan() {
+        if (useNativeRecipeLogic()) {
+            markLastRecipeDirty();
+            updateTickSubscription();
+            return;
+        }
         finder.clearCooldowns();
         engine.pokeOpen();
         diag.onPoke();
@@ -391,6 +410,9 @@ public class ThreadedRecipeLogic extends RecipeLogic
 
     @Override
     public boolean isActive() {
+        if (useNativeRecipeLogic()) {
+            return super.isActive();
+        }
         return engine.size() > 0 || (originalActive() && original.isActive());
     }
 
@@ -613,10 +635,6 @@ public class ThreadedRecipeLogic extends RecipeLogic
     @Override
     public long originParallel() {
         return originalActive() ? 0L : trait.originParallel();
-    }
-
-    private boolean isCrossTable() {
-        return true;
     }
 
     public List<GTRecipe> meCachedCandidates(GTRecipeType type) {

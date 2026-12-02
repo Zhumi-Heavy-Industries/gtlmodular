@@ -2,6 +2,7 @@ package com.gtlmodular.mixin.enhancedcore;
 
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 
+import com.gtl.enhancedcore.common.assembly.AssemblyManagerIndex;
 import com.gtlmodular.common.compat.PatternAssemblyManagerTargets;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -11,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Pseudo
 @Mixin(
-    targets = "com.gtl.enhancedcore.common.assembly.AssemblyManagerIndex",
+    value = AssemblyManagerIndex.class,
     remap = false,
     priority = 1300
 )

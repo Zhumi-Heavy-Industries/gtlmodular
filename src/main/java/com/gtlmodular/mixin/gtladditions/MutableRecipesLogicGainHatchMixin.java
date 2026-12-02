@@ -3,6 +3,7 @@ package com.gtlmodular.mixin.gtladditions;
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 
+import com.gtladd.gtladditions.api.machine.logic.MutableRecipesLogic;
 import com.gtlmodular.common.machine.fuel.AccelerateHatchLogic;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
 
-@Mixin(targets = "com.gtladd.gtladditions.api.machine.logic.MutableRecipesLogic", remap = false)
+@Mixin(value = MutableRecipesLogic.class, remap = false)
 public abstract class MutableRecipesLogicGainHatchMixin {
 
     @Inject(method = "findAndHandleRecipe", at = @At("RETURN"), remap = false)

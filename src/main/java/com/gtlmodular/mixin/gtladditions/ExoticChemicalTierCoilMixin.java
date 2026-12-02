@@ -1,5 +1,6 @@
 package com.gtlmodular.mixin.gtladditions;
 
+import com.gtladd.gtladditions.common.machine.multiblock.structure.layout.ExoticChemicalBlockLayout;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -8,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.lang.reflect.Method;
 
 @Mixin(
-    targets = "com.gtladd.gtladditions.common.machine.multiblock.structure.layout.ExoticChemicalBlockLayout",
+    value = ExoticChemicalBlockLayout.class,
     remap = false
 )
 public abstract class ExoticChemicalTierCoilMixin {

@@ -5,6 +5,7 @@ import com.gregtechceu.gtceu.api.machine.feature.IOverclockMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
 
+import com.gtl.enhancedcore.common.recipe.iv.IvNativeEngine;
 import com.gtlmodular.common.machine.fuel.AccelerateHatchLogic;
 import com.gtlmodular.common.machine.fuel.OverclockHatchLogic;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.lang.reflect.Field;
 
-@Mixin(targets = "com.gtl.enhancedcore.common.recipe.iv.IvNativeEngine", remap = false)
+@Mixin(value = IvNativeEngine.class, remap = false)
 public abstract class IvNativeEngineGainHatchMixin {
 
     @Redirect(

@@ -1,6 +1,7 @@
 package com.gtlmodular.mixin.gtceu;
 
 import com.gregtechceu.gtceu.api.blockentity.MetaMachineBlockEntity;
+import com.gregtechceu.gtceu.integration.jade.provider.WorkableBlockProvider;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,7 +22,7 @@ import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
 
 @Mixin(
-    targets = "com.gregtechceu.gtceu.integration.jade.provider.WorkableBlockProvider",
+    value = WorkableBlockProvider.class,
     remap = false
 )
 public class MixinWorkableProgressBar {
