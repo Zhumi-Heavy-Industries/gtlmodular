@@ -3,7 +3,7 @@ package com.gtlmodular.common.data.fuel;
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.data.RotationState;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
-import com.gregtechceu.gtceu.client.renderer.machine.WorkableTieredHullMachineRenderer;
+import com.gregtechceu.gtceu.client.renderer.machine.OverlayTieredMachineRenderer;
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.data.GTLModularMachines;
 import com.gtlmodular.common.machine.fuel.AdaptiveAccelerateHatchPartMachine;
@@ -39,9 +39,8 @@ public final class AdaptiveBoostHatches {
                 .rotationState(RotationState.ALL)
                 .abilities(AccelerateHatches.ACCELERATE_HATCH)
                 .tier(GTValues.MAX)
-                .renderer(() -> new WorkableTieredHullMachineRenderer(GTValues.MAX,
-                        new ResourceLocation(GTLModular.MOD_ID,
-                                "block/machines/accelerate_hatch/accelerate_hatch_mk14")))
+                .renderer(() -> new OverlayTieredMachineRenderer(GTValues.MAX,
+                        new ResourceLocation(GTLModular.MOD_ID, "block/machines/adaptive_accelerate_hatch")))
                 .langValue("Adaptive Accelerate Hatch")
                 .tooltips(Component.translatable("gtlmodular.adaptive_hatch.hatch.tooltip.accelerate"))
                 .register();
@@ -52,9 +51,8 @@ public final class AdaptiveBoostHatches {
                 .rotationState(RotationState.ALL)
                 .abilities(OverclockHatches.OVERCLOCK_HATCH)
                 .tier(GTValues.MAX)
-                .renderer(() -> new WorkableTieredHullMachineRenderer(GTValues.MAX,
-                        new ResourceLocation(GTLModular.MOD_ID,
-                                "block/machines/overclock_hatch/overclock_hatch_mk7")))
+                .renderer(() -> new OverlayTieredMachineRenderer(GTValues.MAX,
+                        new ResourceLocation(GTLModular.MOD_ID, "block/machines/adaptive_overclock_hatch")))
                 .langValue("Adaptive Overclock Hatch")
                 .tooltips(Component.translatable("gtlmodular.adaptive_hatch.hatch.tooltip.overclock"))
                 .register();
