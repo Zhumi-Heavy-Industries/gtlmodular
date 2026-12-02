@@ -14,7 +14,7 @@
           "type": "gtceu:sized",
           "count": 1,
           "ingredient": {
-            "item": "gtlmodular:accelerate_hatch_max"
+            "item": "gtlmodular:accelerate_hatch_lv"
           }
         }
       },
@@ -23,7 +23,7 @@
           "type": "gtceu:sized",
           "count": 4,
           "ingredient": {
-            "item": "gtlcore:max_sensor"
+            "item": "gtceu:lv_sensor"
           }
         }
       },
@@ -73,7 +73,7 @@
   "tickInputs": {
     "eu": [
       {
-        "content": 2097152
+        "content": 30
       }
     ]
   }
