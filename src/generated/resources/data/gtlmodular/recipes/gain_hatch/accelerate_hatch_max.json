@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": {
+      "item": "gtceu:max_machine_hull"
+    },
+    "C": {
+      "item": "gtlcore:max_sensor"
+    },
+    "F": {
+      "item": "gtlcore:max_field_generator"
+    }
+  },
+  "pattern": [
+    "CFC",
+    "FAF",
+    "CFC"
+  ],
+  "result": {
+    "item": "gtlmodular:accelerate_hatch_max"
+  }
+}

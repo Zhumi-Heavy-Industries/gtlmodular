@@ -5,21 +5,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * 按 key 轮转刷 {@link PendingProducts}，支持 simulate 与真实刷两种模式。
- *
- * <p>为什么不能“固定前 64 条”：前面的 key 一旦被拒收就会反复占住额度，后面的 key 永远轮不到。
- * 这里每轮从队首取 key、无论成功还是拒收都放回队尾，拒收的 key 自然轮到队尾。</p>
- */
 public final class FairPendingFlusher<K> {
+
     /** 下游写入与模拟；simulate 必须反映真实可用量，不能默认全收。 */
     public interface Sink<K> {
+
         long insert(K key, long amount);
 
         long simulate(K key, long amount);
     }
 
     public record Budget(int maxKeys, long maxAmountPerKey) {
+
         public Budget {
             if (maxKeys <= 0) {
                 throw new IllegalArgumentException("maxKeys 必须为正");
@@ -59,7 +56,8 @@ public final class FairPendingFlusher<K> {
             long accepted = simulate ? sink.simulate(key, chunk) : sink.insert(key, chunk);
             if (accepted < 0 || accepted > chunk) {
                 throw new IllegalStateException(
-                        "下游返回了非法接受量: key=" + key + " 请求=" + chunk + " 接受=" + accepted);
+                    "下游返回了非法接受量: key=" + key + " 请求=" + chunk + " 接受=" + accepted
+                );
             }
             if (accepted > 0) {
                 if (!simulate) {
@@ -69,17 +67,15 @@ public final class FairPendingFlusher<K> {
                 movedKeys++;
             }
             if (pending.amount(key).isZero()) {
-                // 已清空：不再排队
                 continue;
             }
             rotation.addLast(key);
             if (accepted < chunk) {
-                break; // 拒收：本轮停手，下一轮从下一个 key 起
+                break;
             }
         }
 
         if (simulate) {
-            // 模拟不改变 pending，但也不能让轮转队列被永久打乱：重新按当前表同步。
             syncRotation(pending);
         }
         return new Result(tried, movedKeys, moved, !pending.isEmpty());

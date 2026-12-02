@@ -11,7 +11,6 @@ import mezz.jei.common.Internal;
 
 import java.util.List;
 
-/** 直接打开 JEI 的 GTCEu 多方块预览页（之前的稳定路径）。 */
 public final class TerminalPreviewOpener {
 
     private TerminalPreviewOpener() {}
@@ -23,11 +22,13 @@ public final class TerminalPreviewOpener {
         try {
             IJeiRuntime runtime = Internal.getJeiRuntime();
             if (runtime == null) return false;
-            IRecipeCategory<MultiblockInfoWrapper> category =
-                    runtime.getRecipeManager().getRecipeCategory(MultiblockInfoCategory.RECIPE_TYPE);
+            IRecipeCategory<MultiblockInfoWrapper> category = runtime.getRecipeManager()
+                .getRecipeCategory(MultiblockInfoCategory.RECIPE_TYPE);
             if (category == null) return false;
-            runtime.getRecipesGui().showRecipes(category,
-                    List.of(new MultiblockInfoWrapper(definition)), List.of());
+            runtime.getRecipesGui()
+                .showRecipes(
+                    category, List.of(new MultiblockInfoWrapper(definition)), List.of()
+                );
             return true;
         } catch (Throwable ignored) {
             return false;

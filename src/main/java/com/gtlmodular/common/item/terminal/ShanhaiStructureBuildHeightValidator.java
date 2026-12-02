@@ -1,5 +1,3 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
 
 import net.minecraft.core.BlockPos;
@@ -9,11 +7,12 @@ public final class ShanhaiStructureBuildHeightValidator {
     private static final int GTCEU_MAX_BUILD_HEIGHT = 320;
 
     public record Result(
-            int minBuildHeight,
-            int maxBuildHeight,
-            int violationCount,
-            BlockPos firstViolation,
-            boolean upperLimitExceeded) {
+        int minBuildHeight,
+        int maxBuildHeight,
+        int violationCount,
+        BlockPos firstViolation,
+        boolean upperLimitExceeded
+    ) {
 
         public boolean valid() {
             return violationCount == 0;
@@ -26,20 +25,26 @@ public final class ShanhaiStructureBuildHeightValidator {
 
     private ShanhaiStructureBuildHeightValidator() {}
 
-    public static Result validateForGtceu(ShanhaiStructurePlan plan, int minBuildHeight,
-                                          int worldMaxBuildHeight) {
-        return validatePositions(plan.entries().stream()
+    public static Result validateForGtceu(
+        ShanhaiStructurePlan plan, int minBuildHeight, int worldMaxBuildHeight
+    ) {
+        return validatePositions(
+            plan.entries().stream()
                 .filter(entry -> !entry.candidates().isEmpty())
-                .map(ShanhaiStructurePlan.Entry::pos).toList(), minBuildHeight,
-                effectiveMaxBuildHeight(worldMaxBuildHeight));
+                .map(ShanhaiStructurePlan.Entry::pos)
+                .toList(),
+            minBuildHeight,
+            effectiveMaxBuildHeight(worldMaxBuildHeight)
+        );
     }
 
     static int effectiveMaxBuildHeight(int worldMaxBuildHeight) {
         return Math.min(worldMaxBuildHeight, GTCEU_MAX_BUILD_HEIGHT);
     }
 
-    static Result validatePositions(Iterable<BlockPos> positions,
-                                    int minBuildHeight, int maxBuildHeight) {
+    static Result validatePositions(
+        Iterable<BlockPos> positions, int minBuildHeight, int maxBuildHeight
+    ) {
         if (maxBuildHeight <= minBuildHeight) {
             throw new IllegalArgumentException("无效的世界建造高度范围");
         }
@@ -55,7 +60,8 @@ public final class ShanhaiStructureBuildHeightValidator {
                 if (y >= maxBuildHeight) upperLimitExceeded = true;
             }
         }
-        return new Result(minBuildHeight, maxBuildHeight, violationCount,
-                firstViolation, upperLimitExceeded);
+        return new Result(
+            minBuildHeight, maxBuildHeight, violationCount, firstViolation, upperLimitExceeded
+        );
     }
 }

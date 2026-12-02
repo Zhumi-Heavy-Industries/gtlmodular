@@ -1,12 +1,9 @@
 package com.gtlmodular.common.machine.output;
 
-/**
- * 无符号 128 位计数：应付“单 key 待交付量超过 {@link Long#MAX_VALUE}”的情况。
- *
- * <p>不给饱和语义——溢出直接抛 {@link ArithmeticException}。静默饱和会把“少交付”伪装成“已交付”，
- * 比崩一次更难查。</p>
- */
+import java.math.BigInteger;
+
 public final class Int128 implements Comparable<Int128> {
+
     public static final Int128 ZERO = new Int128(0L, 0L);
 
     private final long high;
@@ -40,7 +37,6 @@ public final class Int128 implements Comparable<Int128> {
         return low;
     }
 
-    /** 加；超过 2^128-1 抛异常（不饱和）。 */
     public Int128 add(Int128 other) {
         long lowSum = low + other.low;
         long carry = Long.compareUnsigned(lowSum, low) < 0 ? 1L : 0L;
@@ -63,7 +59,6 @@ public final class Int128 implements Comparable<Int128> {
         return new Int128(high - other.high - borrow, lowDiff);
     }
 
-    /** 取不超过它的最大 long（分片交付时用）；超过 Long.MAX 时返回 Long.MAX_VALUE。 */
     public long toLongClamped() {
         if (high != 0L || low < 0L) {
             return Long.MAX_VALUE;
@@ -97,8 +92,9 @@ public final class Int128 implements Comparable<Int128> {
             return Long.toString(low);
         }
         // 只用于日志/调试：按 2^64 进制手拼，避免引入 BigInteger 依赖风格差异
-        java.math.BigInteger value = java.math.BigInteger.valueOf(high).shiftLeft(64)
-                .add(new java.math.BigInteger(Long.toUnsignedString(low)));
+        BigInteger value = BigInteger.valueOf(high)
+            .shiftLeft(64)
+            .add(new BigInteger(Long.toUnsignedString(low)));
         return value.toString();
     }
 }

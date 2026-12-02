@@ -1,12 +1,4 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
@@ -15,8 +7,15 @@ import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import org.gtlcore.gtlcore.api.machine.multiblock.IModularMachineModule;
+
 import org.gtlcore.gtlcore.api.machine.multiblock.IModularMachineHost;
+import org.gtlcore.gtlcore.api.machine.multiblock.IModularMachineModule;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 public final class ShanhaiModuleClassifier {
 
@@ -50,14 +49,20 @@ public final class ShanhaiModuleClassifier {
         if (cached != null) return cached;
 
         Set<Block> result = new LinkedHashSet<>();
-        GTRegistries.MACHINES.forEach(definition -> {
-            Block block = definition.getBlock();
-            var blockEntity = definition.getBlockEntityType().create(BlockPos.ZERO, block.defaultBlockState());
-            if (blockEntity instanceof IMachineBlockEntity machineBlockEntity
-                    && definition.createMetaMachine(machineBlockEntity) instanceof IModularMachineModule<?, ?>) {
-                result.add(block);
+        GTRegistries.MACHINES.forEach(
+            definition -> {
+                Block block = definition.getBlock();
+                var blockEntity = definition
+                    .getBlockEntityType()
+                    .create(BlockPos.ZERO, block.defaultBlockState());
+                if (
+                    blockEntity instanceof IMachineBlockEntity machineBlockEntity &&
+                        definition.createMetaMachine(machineBlockEntity) instanceof IModularMachineModule<?, ?>
+                ) {
+                    result.add(block);
+                }
             }
-        });
+        );
         moduleBlocks = Collections.unmodifiableSet(result);
         return moduleBlocks;
     }

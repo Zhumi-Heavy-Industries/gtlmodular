@@ -1,10 +1,5 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.network;
 
-import com.gtlmodular.common.data.GTLModularItems;
-import com.gtlmodular.common.item.ShanhaiUltimateTerminalConfig;
-import com.gtlmodular.common.item.terminal.ShanhaiTerminalCraftingManager;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -12,22 +7,52 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.common.util.Lazy;
 import net.minecraftforge.network.NetworkEvent;
+
+import com.gtlmodular.common.data.GTLModularItems;
+import com.gtlmodular.common.item.ShanhaiUltimateTerminalConfig;
+import com.gtlmodular.common.item.terminal.ShanhaiTerminalCraftingManager;
 import org.gtlcore.gtlcore.common.block.BlockMap;
+
 import java.util.function.Supplier;
 
-/** 山海終極終端：玻璃設定介面的單項設定寫回（客戶端至伺服器）。伺服器重新驗證手持物與數值。 */
-public record UltimateTerminalConfigPacket(InteractionHand hand, Field field, int value, String text) {
-    public enum Field { REPEAT, MIRROR, REPLACE, ABSOLUTE_REPLACE, AE_MODE, ORDER_MODE, NO_CHAMBER, DISMANTLE, MODULE_CHECK, REPLACEMENT }
+public record UltimateTerminalConfigPacket(
+    InteractionHand hand, Field field, int value, String text
+) {
+
+    public enum Field {
+        REPEAT,
+        MIRROR,
+        REPLACE,
+        ABSOLUTE_REPLACE,
+        AE_MODE,
+        ORDER_MODE,
+        NO_CHAMBER,
+        DISMANTLE,
+        MODULE_CHECK,
+        REPLACEMENT
+    }
+
     private static final int MAX_FAMILY = 32;
 
     public UltimateTerminalConfigPacket(FriendlyByteBuf buffer) {
-        this(buffer.readEnum(InteractionHand.class), buffer.readEnum(Field.class),
-                buffer.readVarInt(), buffer.readUtf(MAX_FAMILY));
+        this(
+            buffer.readEnum(InteractionHand.class),
+            buffer.readEnum(Field.class),
+            buffer.readVarInt(),
+            buffer.readUtf(MAX_FAMILY)
+        );
     }
+
     public void encode(FriendlyByteBuf buffer) {
-        buffer.writeEnum(hand); buffer.writeEnum(field); buffer.writeVarInt(value); buffer.writeUtf(text, MAX_FAMILY);
+        buffer.writeEnum(hand);
+        buffer.writeEnum(field);
+        buffer.writeVarInt(value);
+        buffer.writeUtf(text, MAX_FAMILY);
     }
-    public static void handle(UltimateTerminalConfigPacket packet, Supplier<NetworkEvent.Context> supplier) {
+
+    public static void handle(
+        UltimateTerminalConfigPacket packet, Supplier<NetworkEvent.Context> supplier
+    ) {
         var context = supplier.get();
         context.enqueueWork(() -> apply(packet, context.getSender()));
         context.setPacketHandled(true);

@@ -1,59 +1,39 @@
-# gradle / idea / eclipse
-.gradle/
-build/
-out/
-run/
-idea/
+/.gradle/
+/build/
+/out/
+/run/
+/run-test/
+/run-test-nac/
+/idea/
+/.idea/
+/eclipse/
 *.iml
 *.ipr
 *.iws
-eclipse/
 
-# 本地依赖 jar（由 scripts/copy-libs.ps1 生成）
-libs/*.jar
-
-# 运行产物
-logs/
-crash-reports/
-screenshots/
-
-# datagen 产物（提交前确认是否保留）
-src/generated/
-
-# OS
-Thumbs.db
-.DS_Store
-# 本地备份/调试产物
-_backup_*/
-_scratch_*/
+/libs
+/scripts/
+/dev-docs/
+/logs/
+/crash-reports/
+/screenshots/
+/deps-src/
+/.scratch/
+/_scratch/
+/_scratch_*/
+/_backup_*/
+/_deploy_backups/
+/_crash_backup/
+/_build_*.log
+/build_check.log
+/build_log.txt
+/_compile_check.log
+/_gtmt/
+/_gtmt_src/
+/_d/
 *.bak*
+*.zip
 hs_err_pid*.log
 replay_pid*.log
-*.zip
-
-# 本地依赖（编译用，不提交）
-libs/
-
-# 临时构建日志与本地产物
-_build_*.log
-build_check.log
-build_log.txt
-dist/*.jar
-_deploy_backups/
-_gtmt/
-_gtmt_src/
-_d/
-_compile_check.log
-_scratch/
-
-# 本地取证/跑测目录（体积大、非源码）
-deps-src/
-run-test/
-run-test-nac/
-.scratch/
-
-# libs 是指向主仓 D:/gtlmodular/libs 的符号链接（本地编译依赖）。
-# 上面的 `libs/` 只匹配目录内容，匹配不到符号链接本身，所以 status 会一直显示 `?? libs`。
-# 这一行专门忽略符号链接本身；不影响已经跟踪的文件。
-libs
-_crash_backup/
+Thumbs.db
+.DS_Store

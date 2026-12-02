@@ -1,16 +1,5 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
-import appeng.api.stacks.AEFluidKey;
-import appeng.api.stacks.AEItemKey;
-import com.gtlmodular.GTLModular;
-import com.gtlmodular.common.item.terminal.ShanhaiTerminalAeBinding.Context;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 
 import net.minecraft.core.BlockPos;
@@ -24,21 +13,37 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.fluids.FluidType;
+
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
+import com.gtlmodular.common.item.terminal.ShanhaiTerminalAeBinding.Context;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public final class ShanhaiStructureExecutor {
 
-    /** 施工／拆解逐位置結果，供終端的施工報告界面列出。 */
-    public enum Outcome { PLACED, REPLACED, SKIPPED, DISMANTLED }
+    public enum Outcome {
+        PLACED,
+        REPLACED,
+        SKIPPED,
+        DISMANTLED
+    }
 
     public record Detail(BlockPos pos, Outcome outcome, ItemStack stack, Component name) {}
 
     public record Result(boolean success, int changed, String message, List<Detail> details) {
+
         public Result(boolean success, int changed, String message) {
             this(success, changed, message, List.of());
         }
@@ -48,15 +53,16 @@ public final class ShanhaiStructureExecutor {
         boolean existing = outcome == Outcome.DISMANTLED;
         ItemStack stack = (existing ? entry.current() : entry.desired()).copyWithCount(1);
         Fluid fluid = existing ? entry.currentFluid() : entry.desiredFluid();
-        Component name = !stack.isEmpty() ? stack.getHoverName()
-                : fluid != Fluids.EMPTY ? fluid.getFluidType().getDescription()
-                : Component.translatable("message.gtlmodular.whale_terminal.manual_choice");
+        Component name = !stack.isEmpty() ? stack.getHoverName() :
+            fluid != Fluids.EMPTY ? fluid.getFluidType().getDescription() : Component.translatable(
+                "message.gtlmodular.whale_terminal.manual_choice"
+            );
         return new Detail(entry.pos(), outcome, stack, name);
     }
 
     private static Outcome placedOutcome(ShanhaiStructurePlan.Entry entry) {
-        return entry.kind() == ShanhaiStructurePlan.Kind.REPLACE
-                || entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE ? Outcome.REPLACED : Outcome.PLACED;
+        return entry.kind() == ShanhaiStructurePlan.Kind.REPLACE ||
+            entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE ? Outcome.REPLACED : Outcome.PLACED;
     }
 
     private final ShanhaiTerminalMaterialService materials;
@@ -88,8 +94,9 @@ public final class ShanhaiStructureExecutor {
                 continue;
             }
             if (entry.currentFluidAmount() > 0) {
-                fluidReturns.merge(AEFluidKey.of(entry.currentFluid()),
-                        entry.currentFluidAmount(), Long::sum);
+                fluidReturns.merge(
+                    AEFluidKey.of(entry.currentFluid()), entry.currentFluidAmount(), Long::sum
+                );
             }
             if (entry.current().isEmpty()) continue;
             if (entry.kind() == ShanhaiStructurePlan.Kind.REPLACE) {
@@ -99,8 +106,11 @@ public final class ShanhaiStructureExecutor {
             }
         }
         for (Map.Entry<AEFluidKey, Long> fluidReturn : fluidReturns.entrySet()) {
-            if (!materials.canRefundFluidForStructure(player, ae,
-                    fluidReturn.getKey().getFluid(), fluidReturn.getValue())) {
+            if (
+                !materials.canRefundFluidForStructure(
+                    player, ae, fluidReturn.getKey().getFluid(), fluidReturn.getValue()
+                )
+            ) {
                 buildBatch.refundRemaining(player, ae);
                 return new Result(false, 0, "旧流体无回收空间");
             }
@@ -119,7 +129,6 @@ public final class ShanhaiStructureExecutor {
         List<Detail> details = new ArrayList<>();
         List<ShanhaiStructurePlan.Entry> changedEntries = new ArrayList<>();
         List<ItemStack> forcedReturns = new ArrayList<>();
-        // ★ 2026-11-01 批量快路径开关：≥256 处施工（恒星炎炀锻炉换 4,346 块恒星热力容器就是这种）
         boolean bulkReplace = plan.entries().size() >= 256;
         int bulkChanged = 0;
         List<ItemStack> bulkReturns = new ArrayList<>();
@@ -143,20 +152,16 @@ public final class ShanhaiStructureExecutor {
                 details.add(detail(entry, Outcome.SKIPPED));
                 continue;
             }
-            // ★ 2026-11-01 大批量替换快路径（玩家实测：换恒星热力容器时服务器线程被按 33 s =
-            //   "Can't keep up ... 33278 ms / 665 ticks"，UI 自然要等它跑完）：
-            //   1) 普通方块（无 BlockEntity）的 REPLACE 不再「先 setBlock(空气) 再 BlockItem 放置」两趟，
-            //      直接一次 setBlock 成目标状态 —— 世界更新减半，也绕开 BlockItem 的放置逻辑；
-            //   2) 拆下来的旧方块不逐块退款（原来每块 1 次背包 36 格扫描 + 2 次 AE 网络调用），
-            //      先攒进 bulkReturns，循环结束后一次性 storeDismantled 聚合入库。
-            if (entry.kind() == ShanhaiStructurePlan.Kind.REPLACE
-                    && !entry.desiredState().isAir()
-                    && !(entry.desiredState().getBlock() instanceof net.minecraft.world.level.block.EntityBlock)) {
-                ItemStack bulkRemoved = entry.current().isEmpty()
-                        ? ItemStack.EMPTY : entry.current().copyWithCount(1);
+            if (
+                entry.kind() == ShanhaiStructurePlan.Kind.REPLACE && !entry.desiredState().isAir() &&
+                    !(entry.desiredState().getBlock() instanceof EntityBlock)
+            ) {
+                ItemStack bulkRemoved = entry.current().isEmpty() ? ItemStack.EMPTY : entry.current().copyWithCount(1);
                 if (!level.setBlock(entry.pos(), entry.desiredState(), 3)) {
                     buildBatch.refundRemaining(player, ae);
-                    return new Result(false, changed, "方块放置失败: " + entry.pos().toShortString(), details);
+                    return new Result(
+                        false, changed, "方块放置失败: " + entry.pos().toShortString(), details
+                    );
                 }
                 if (!bulkRemoved.isEmpty()) bulkReturns.add(bulkRemoved);
                 changed++;
@@ -183,7 +188,9 @@ public final class ShanhaiStructureExecutor {
                 if (!materials.storeDismantled(player, ae, forcedReturns)) {
                     return new Result(false, changed, "方块放置失败且已替换方块回收失败", details);
                 }
-                return new Result(false, changed, "方块放置失败: " + entry.pos().toShortString(), details);
+                return new Result(
+                    false, changed, "方块放置失败: " + entry.pos().toShortString(), details
+                );
             }
             if (!removed.isEmpty()) {
                 if (forced) {
@@ -213,27 +220,22 @@ public final class ShanhaiStructureExecutor {
             changedEntries.add(entry);
             details.add(detail(entry, placedOutcome(entry)));
         }
-        if (!bulkReturns.isEmpty()
-                && !materials.storeDismantled(player, ae, bulkReturns)
-                && !(ae != null && materials.storeDismantled(player, null, bulkReturns))) {
+        if (
+            !bulkReturns.isEmpty() && !materials.storeDismantled(player, ae, bulkReturns) &&
+                !(ae != null && materials.storeDismantled(player, null, bulkReturns))
+        ) {
             return new Result(false, changed, "旧部件回收失败（批量）", details);
         }
         if (!materials.storeDismantled(player, ae, forcedReturns)) {
             return new Result(false, changed, "阻挡方块回收失败", details);
         }
-        if (bulkReplace) {
-            GTLModular.LOGGER.info(
-                    "[gtlmodular][终端] 大批量施工 {} 项完成：总 {} ms（快路径替换 {} 项，批量退料 {} 件，跳过 {} 项）",
-                    plan.entries().size(), (System.nanoTime() - bulkStartNs) / 1_000_000L,
-                    bulkChanged, bulkReturns.size(), skippedMissing);
-        }
+        if (bulkReplace) {}
         if (!buildBatch.refundRemaining(player, ae)) {
             return new Result(false, changed, "剩余材料回收失败", details);
         }
         if (changed == 0) return new Result(false, 0, "材料不足", details);
         orientPlacedBlocks(level, plan, changedEntries);
-        String message = skippedMissing == 0 ? "施工完成"
-                : "部分施工完成，缺材料跳过 " + skippedMissing + " 处";
+        String message = skippedMissing == 0 ? "施工完成" : "部分施工完成，缺材料跳过 " + skippedMissing + " 处";
         if (!forcedReturns.isEmpty()) message += "，回收 " + forcedReturns.size() + " 个阻挡方块";
         return new Result(true, changed, message, details);
     }
@@ -257,21 +259,25 @@ public final class ShanhaiStructureExecutor {
             ItemStack removed = ItemStack.EMPTY;
             Fluid removedFluid = Fluids.EMPTY;
             boolean forced = entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE;
-            boolean directReplace = entry.kind() == ShanhaiStructurePlan.Kind.REPLACE
-                    && !entry.desiredState().isAir()
-                    && !(entry.desiredState().getBlock() instanceof net.minecraft.world.level.block.EntityBlock);
+            boolean directReplace = entry.kind() == ShanhaiStructurePlan.Kind.REPLACE &&
+                !entry.desiredState().isAir() && !(entry.desiredState().getBlock() instanceof EntityBlock);
             if (directReplace) {
                 removed = entry.current().isEmpty() ? ItemStack.EMPTY : entry.current().copyWithCount(1);
                 removedFluid = entry.currentFluid();
                 if (!level.setBlock(entry.pos(), entry.desiredState(), 3)) {
                     storeCreativeForcedReturns(player, ae, forcedReturns);
-                    return new Result(false, changed, "方块放置失败: " + entry.pos().toShortString(), details);
+                    return new Result(
+                        false, changed, "方块放置失败: " + entry.pos().toShortString(), details
+                    );
                 }
             } else {
                 if (entry.kind() == ShanhaiStructurePlan.Kind.REPLACE || forced) {
                     removedFluid = entry.currentFluid();
-                    if (!materials.canRefundFluidForStructure(player, ae, removedFluid,
-                            entry.currentFluidAmount())) {
+                    if (
+                        !materials.canRefundFluidForStructure(
+                            player, ae, removedFluid, entry.currentFluidAmount()
+                        )
+                    ) {
                         storeCreativeForcedReturns(player, ae, forcedReturns);
                         return new Result(false, changed, "旧流体无回收空间", details);
                     }
@@ -280,7 +286,9 @@ public final class ShanhaiStructureExecutor {
                 if (!place(level, player, entry, material)) {
                     restoreExisting(level, entry, removed, removedFluid);
                     storeCreativeForcedReturns(player, ae, forcedReturns);
-                    return new Result(false, changed, "方块放置失败: " + entry.pos().toShortString(), details);
+                    return new Result(
+                        false, changed, "方块放置失败: " + entry.pos().toShortString(), details
+                    );
                 }
             }
             if (forced && !removed.isEmpty()) {
@@ -289,7 +297,8 @@ public final class ShanhaiStructureExecutor {
                 storeCreativeForcedReturns(player, ae, forcedReturns);
                 return new Result(false, changed + 1, "替换旧方块无回收空间", details);
             }
-            if (removedFluid != Fluids.EMPTY) restoreFluid(player, ae, removedFluid, entry.currentFluidAmount());
+            if (removedFluid != Fluids.EMPTY)
+                restoreFluid(player, ae, removedFluid, entry.currentFluidAmount());
             changed++;
             changedEntries.add(entry);
             details.add(detail(entry, placedOutcome(entry)));
@@ -298,12 +307,17 @@ public final class ShanhaiStructureExecutor {
             return new Result(false, changed, "创造模式施工完成，但阻挡方块回收失败", details);
         }
         orientPlacedBlocks(level, plan, changedEntries);
-        return new Result(true, changed, forcedReturns.isEmpty()
-                ? "创造模式施工完成"
-                : "创造模式施工完成，回收 " + forcedReturns.size() + " 个阻挡方块", details);
+        return new Result(
+            true,
+            changed,
+            forcedReturns.isEmpty() ? "创造模式施工完成" : "创造模式施工完成，回收 " + forcedReturns.size() + " 个阻挡方块",
+            details
+        );
     }
 
-    private boolean storeCreativeForcedReturns(ServerPlayer player, Context ae, List<ItemStack> forcedReturns) {
+    private boolean storeCreativeForcedReturns(
+        ServerPlayer player, Context ae, List<ItemStack> forcedReturns
+    ) {
         if (forcedReturns.isEmpty()) return true;
         if (materials.storeDismantled(player, ae, forcedReturns)) return true;
         return ae != null && materials.storeDismantled(player, null, forcedReturns);
@@ -316,13 +330,15 @@ public final class ShanhaiStructureExecutor {
             return new Result(false, 0, "目标区块未加载");
         }
         List<ItemStack> dismantleReturns = plan.entries().stream()
-                .filter(ShanhaiStructurePlan.Entry::canDismantle)
-                .map(ShanhaiStructurePlan.Entry::current).toList();
+            .filter(ShanhaiStructurePlan.Entry::canDismantle)
+            .map(ShanhaiStructurePlan.Entry::current)
+            .toList();
         Map<AEFluidKey, Long> fluidReturns = new LinkedHashMap<>();
         for (ShanhaiStructurePlan.Entry entry : plan.entries()) {
             if (!entry.canDismantle() || entry.currentFluid() == Fluids.EMPTY) continue;
-            fluidReturns.merge(AEFluidKey.of(entry.currentFluid()),
-                    entry.currentFluidAmount(), Long::sum);
+            fluidReturns.merge(
+                AEFluidKey.of(entry.currentFluid()), entry.currentFluidAmount(), Long::sum
+            );
         }
         if (!materials.canStoreDismantled(player, ae, dismantleReturns, fluidReturns)) {
             return new Result(false, 0, "拆解物无回收空间");
@@ -341,8 +357,12 @@ public final class ShanhaiStructureExecutor {
         }
         if (!materials.storeDismantled(player, ae, removedStacks, fluidReturns)) {
             for (int i = 0; i < removedEntries.size(); i++) {
-                restoreExisting(level, removedEntries.get(i), removedStacks.get(i),
-                        removedEntries.get(i).currentFluid());
+                restoreExisting(
+                    level,
+                    removedEntries.get(i),
+                    removedStacks.get(i),
+                    removedEntries.get(i).currentFluid()
+                );
             }
             return new Result(false, 0, "拆解物回收失败");
         }
@@ -350,21 +370,28 @@ public final class ShanhaiStructureExecutor {
     }
 
     private Result validateBuildHeight(ServerLevel level, ShanhaiStructurePlan plan) {
-        ShanhaiStructureBuildHeightValidator.Result result =
-                ShanhaiStructureBuildHeightValidator.validateForGtceu(
-                        plan, level.getMinBuildHeight(), level.getMaxBuildHeight());
+        ShanhaiStructureBuildHeightValidator.Result result = ShanhaiStructureBuildHeightValidator.validateForGtceu(
+            plan, level.getMinBuildHeight(), level.getMaxBuildHeight()
+        );
         if (result.valid()) return null;
         if (level.getMaxBuildHeight() > result.maxBuildHeight() && result.upperLimitExceeded()) {
-            return new Result(false, 0, "结构超过 GTCEu 多方块固定上限 Y"
-                    + result.maxBuildY() + "，首个越界位置: "
-                    + result.firstViolation().toShortString());
+            return new Result(
+                false,
+                0,
+                "结构超过 GTCEu 多方块固定上限 Y" + result.maxBuildY() + "，首个越界位置: " + result.firstViolation().toShortString()
+            );
         }
-        return new Result(false, 0, "结构超出世界高度范围 Y="
-                + result.minBuildHeight() + ".." + result.maxBuildY()
-                + "，首个越界位置: " + result.firstViolation().toShortString());
+        return new Result(
+            false,
+            0,
+            "结构超出世界高度范围 Y=" + result.minBuildHeight() + ".." + result.maxBuildY() + "，首个越界位置: " +
+                result.firstViolation().toShortString()
+        );
     }
 
-    private static boolean reservePreviewMaterial(Map<AEItemKey, Long> available, ItemStack wanted) {
+    private static boolean reservePreviewMaterial(
+        Map<AEItemKey, Long> available, ItemStack wanted
+    ) {
         AEItemKey key = AEItemKey.of(wanted);
         if (key == null) return false;
         Long amount = available.get(key);
@@ -381,8 +408,8 @@ public final class ShanhaiStructureExecutor {
         if (fluid == null || fluid == Fluids.EMPTY) return false;
         AEFluidKey key = AEFluidKey.of(fluid);
         Long amount = available.get(key);
-        if (amount == null || amount < net.minecraftforge.fluids.FluidType.BUCKET_VOLUME) return false;
-        long remaining = amount - net.minecraftforge.fluids.FluidType.BUCKET_VOLUME;
+        if (amount == null || amount < FluidType.BUCKET_VOLUME) return false;
+        long remaining = amount - FluidType.BUCKET_VOLUME;
         if (remaining <= 0) {
             available.remove(key);
         } else {
@@ -396,21 +423,28 @@ public final class ShanhaiStructureExecutor {
         return entry.current().copy();
     }
 
-    private void restoreExisting(ServerLevel level, ShanhaiStructurePlan.Entry entry, ItemStack removed,
-                                 Fluid removedFluid) {
+    private void restoreExisting(
+        ServerLevel level,
+        ShanhaiStructurePlan.Entry entry,
+        ItemStack removed,
+        Fluid removedFluid
+    ) {
         if (removed.isEmpty() && (removedFluid == null || removedFluid == Fluids.EMPTY)) return;
         level.setBlock(entry.pos(), entry.currentState(), 3);
     }
 
-    private boolean place(ServerLevel level, ServerPlayer player,
-                          ShanhaiStructurePlan.Entry entry, ItemStack material) {
+    private boolean place(
+        ServerLevel level,
+        ServerPlayer player,
+        ShanhaiStructurePlan.Entry entry,
+        ItemStack material
+    ) {
         if (entry.requiresFluid()) {
             return placeFluid(level, entry);
         }
         if (!(material.getItem() instanceof BlockItem blockItem)) return false;
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(entry.pos()), Direction.UP, entry.pos(), false);
-        BlockPlaceContext context = new BlockPlaceContext(
-                level, player, InteractionHand.MAIN_HAND, material, hit);
+        BlockPlaceContext context = new BlockPlaceContext(level, player, InteractionHand.MAIN_HAND, material, hit) {};
         InteractionResult result = blockItem.place(context);
         return result.consumesAction() && !level.getBlockState(entry.pos()).isAir();
     }
@@ -421,14 +455,13 @@ public final class ShanhaiStructureExecutor {
         if (sourceState.getFluidState().isEmpty()) return false;
         if (!level.setBlock(entry.pos(), sourceState, 3)) return false;
         BlockState placed = level.getBlockState(entry.pos());
-        if (placed.getFluidState().getType() == entry.desiredFluid()
-                && placed.getFluidState().isSource()) return true;
+        if (placed.getFluidState().getType() == entry.desiredFluid() && placed.getFluidState().isSource()) return true;
         level.setBlock(entry.pos(), entry.currentState(), 3);
         return false;
     }
 
     private boolean restoreFluid(ServerPlayer player, Context ae, Fluid fluid) {
-        return restoreFluid(player, ae, fluid, net.minecraftforge.fluids.FluidType.BUCKET_VOLUME);
+        return restoreFluid(player, ae, fluid, FluidType.BUCKET_VOLUME);
     }
 
     private boolean restoreFluid(ServerPlayer player, Context ae, Fluid fluid, long amount) {
@@ -436,18 +469,29 @@ public final class ShanhaiStructureExecutor {
         return materials.refundFluidForStructure(player, ae, fluid, amount);
     }
 
-    private void orientPlacedBlocks(ServerLevel level, ShanhaiStructurePlan plan,
-                                    List<ShanhaiStructurePlan.Entry> changedEntries) {
+    private void orientPlacedBlocks(
+        ServerLevel level,
+        ShanhaiStructurePlan plan,
+        List<ShanhaiStructurePlan.Entry> changedEntries
+    ) {
         MetaMachine controller = MetaMachine.getMachine(level, plan.target().pos());
         Direction preferred = controller == null ? Direction.NORTH : controller.getFrontFacing();
         for (ShanhaiStructurePlan.Entry entry : changedEntries) {
             BlockState state = level.getBlockState(entry.pos());
-            // ★ 2026-11-01：机壳类（无 FACING 属性）不必查机器/邻居，省掉几千次 getMachine + getBlockState
-            if (!state.hasProperty(BlockStateProperties.FACING)
-                    && !state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) continue;
+            if (
+                !state.hasProperty(BlockStateProperties.FACING) &&
+                    !state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+            ) continue;
             Direction found = null;
-            Direction[] candidates = { preferred, Direction.NORTH, Direction.SOUTH,
-                    Direction.WEST, Direction.EAST, Direction.UP, Direction.DOWN };
+            Direction[] candidates = {
+                preferred,
+                Direction.NORTH,
+                Direction.SOUTH,
+                Direction.WEST,
+                Direction.EAST,
+                Direction.UP,
+                Direction.DOWN
+            };
             MetaMachine placedMachine = MetaMachine.getMachine(level, entry.pos());
             for (Direction direction : candidates) {
                 if (placedMachine != null && !placedMachine.isFacingValid(direction)) continue;
@@ -462,7 +506,11 @@ public final class ShanhaiStructureExecutor {
             } else if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
                 Direction horizontal = found.getAxis().isHorizontal() ? found : preferred;
                 if (!horizontal.getAxis().isHorizontal()) horizontal = Direction.NORTH;
-                level.setBlock(entry.pos(), state.setValue(BlockStateProperties.HORIZONTAL_FACING, horizontal), 3);
+                level.setBlock(
+                    entry.pos(),
+                    state.setValue(BlockStateProperties.HORIZONTAL_FACING, horizontal),
+                    3
+                );
             }
         }
     }

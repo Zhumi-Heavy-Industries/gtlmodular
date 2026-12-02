@@ -1,42 +1,20 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Optional;
-
-import com.gtlmodular.GTLModular;
-import com.gtlmodular.common.compat.EcoSubsystemBridge;
-import com.gtlmodular.common.item.terminal.ShanhaiChamberClassifier;
-import com.gtlmodular.common.item.terminal.ShanhaiModuleClassifier;
-import com.gtlmodular.common.item.terminal.ShanhaiStructureExecutor;
-import com.gtlmodular.common.item.terminal.ShanhaiStructureBuildHeightValidator;
-import com.gtlmodular.common.item.terminal.ShanhaiStructurePlan;
-import com.gtlmodular.common.item.terminal.ShanhaiStructurePlanner;
-import com.gtlmodular.common.item.terminal.ShanhaiTerminalAeBinding;
-import com.gtlmodular.common.item.terminal.ShanhaiTerminalCraftingManager;
-import com.gtlmodular.common.item.terminal.ShanhaiTerminalMaterialService;
-import com.gtlmodular.common.item.terminal.ShanhaiTerminalReport;
-import com.gtlmodular.network.ShanhaiTerminalReportPacket;
-import com.gtlmodular.network.ShanhaiStructureHighlightPacket;
 import com.gregtechceu.gtceu.api.item.component.IAddInformation;
 import com.gregtechceu.gtceu.api.item.component.IInteractionItem;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
-import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
 
-import net.minecraft.core.GlobalPos;
-import net.minecraft.core.BlockPos;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
@@ -48,7 +26,34 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
+
+import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
+import com.gtlmodular.client.gui.terminal.WhaleTerminalScreenOpener;
+import com.gtlmodular.common.compat.EcoSubsystemBridge;
+import com.gtlmodular.common.item.terminal.ShanhaiChamberClassifier;
+import com.gtlmodular.common.item.terminal.ShanhaiModuleClassifier;
+import com.gtlmodular.common.item.terminal.ShanhaiStructureBuildHeightValidator;
+import com.gtlmodular.common.item.terminal.ShanhaiStructureExecutor;
+import com.gtlmodular.common.item.terminal.ShanhaiStructurePlan;
+import com.gtlmodular.common.item.terminal.ShanhaiStructurePlanner;
+import com.gtlmodular.common.item.terminal.ShanhaiTerminalAeBinding;
+import com.gtlmodular.common.item.terminal.ShanhaiTerminalCraftingManager;
+import com.gtlmodular.common.item.terminal.ShanhaiTerminalMaterialService;
+import com.gtlmodular.common.item.terminal.ShanhaiTerminalReport;
+import com.gtlmodular.common.item.terminal.TerminalAutoBuildService;
+import com.gtlmodular.common.item.terminal.TerminalOrderService;
+import com.gtlmodular.common.item.terminal.TerminalReplaceService;
+import com.gtlmodular.network.ShanhaiStructureHighlightPacket;
+import com.gtlmodular.network.ShanhaiTerminalReportPacket;
+import org.gtlcore.gtlcore.common.item.UltimateTerminalBehavior;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, IAddInformation {
 
@@ -62,14 +67,15 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
 
     private ShanhaiUltimateTerminalBehavior() {}
 
-    /** 設定介面是純客戶端玻璃 Screen；設定經 {@code UltimateTerminalConfigPacket} 寫回伺服器上的手持物。 */
     @Override
-    public InteractionResultHolder<ItemStack> use(Item item, Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(
+        Item item, Level level, Player player, InteractionHand hand
+    ) {
         ItemStack held = player.getItemInHand(hand);
-        // 右键：永远打开我们自己的终端设置屏；左键（见 ShanhaiTerminalScanInput）打开绑定子系统
         if (level.isClientSide) {
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                    com.gtlmodular.client.gui.terminal.WhaleTerminalScreenOpener.open(hand));
+            DistExecutor.unsafeRunWhenOn(
+                Dist.CLIENT, () -> () -> WhaleTerminalScreenOpener.open(hand)
+            );
         }
         return InteractionResultHolder.sidedSuccess(held, level.isClientSide);
     }
@@ -88,48 +94,51 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
         Player player = context.getPlayer();
         Level level = context.getLevel();
         if (!(player instanceof ServerPlayer serverPlayer)) {
-            // 客户端：右键 GT 控制器 = 扫描（交给服务端）；右键其它位置 = 打开终端设置 UI
             if (!player.isShiftKeyDown() && !isMultiController(level, context.getClickedPos())) {
-                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                        com.gtlmodular.client.gui.terminal.WhaleTerminalScreenOpener.open(context.getHand()));
+                DistExecutor.unsafeRunWhenOn(
+                    Dist.CLIENT, () -> () -> WhaleTerminalScreenOpener.open(context.getHand())
+                );
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         ItemStack terminal = context.getItemInHand();
-        if (player.isShiftKeyDown()
-                && EcoSubsystemBridge.tryBindComputationInterface(serverPlayer, terminal, context.getClickedPos())) {
-            serverPlayer.sendSystemMessage(Component.literal(
-                    "§a[哦鲸鲸终端] 已绑定计算通讯接口 " + context.getClickedPos().toShortString()));
+        if (
+            player.isShiftKeyDown() && EcoSubsystemBridge.tryBindComputationInterface(
+                serverPlayer, terminal, context.getClickedPos()
+            )
+        ) {
+            serverPlayer.sendSystemMessage(
+                Component.literal(
+                    "§a[哦鲸鲸终端] 已绑定计算通讯接口 " + context.getClickedPos().toShortString()
+                )
+            );
             return InteractionResult.SUCCESS;
         }
-        if (player.isShiftKeyDown()
-                && ShanhaiTerminalAeBinding.bind(serverPlayer, terminal, context.getClickedPos())) {
-            serverPlayer.sendSystemMessage(Component.literal(
-                    "§a[哦鲸鲸终端] 已绑定 AE 网络节点 " + context.getClickedPos().toShortString()));
+        if (player.isShiftKeyDown() && ShanhaiTerminalAeBinding.bind(serverPlayer, terminal, context.getClickedPos())) {
+            serverPlayer.sendSystemMessage(
+                Component.literal(
+                    "§a[哦鲸鲸终端] 已绑定 AE 网络节点 " + context.getClickedPos().toShortString()
+                )
+            );
             ShanhaiTerminalCraftingManager.clear(terminal);
             return InteractionResult.SUCCESS;
         }
 
-        // 普通右键 GT 控制器 = 只扫描；其它方块 = 客户端打开终端设置 UI
         if (!player.isShiftKeyDown()) {
             if (isMultiController(level, context.getClickedPos())) {
-                return scanOnly(serverPlayer, terminal, context.getClickedPos())
-                        ? InteractionResult.SUCCESS : InteractionResult.PASS;
+                return scanOnly(serverPlayer, terminal, context.getClickedPos()) ? InteractionResult.SUCCESS :
+                    InteractionResult.PASS;
             }
             return InteractionResult.SUCCESS;
         }
 
         ShanhaiTerminalAeBinding.Context ae = resolveAeContext(serverPlayer, terminal);
 
-        // Add 3.6.2 结构升级机器：已成形时它的缺口是「下一等级段」，普通规划器
-        // 只会看到已满足的格子而"没反应"。这里照 Add 终极终端的做法，直接交给
-        // StructureTierTrait.autoBuild() —— 它按「已激活 tier+1 .. 已解锁 tier」搭升级段并自动激活。
-        // 拆解模式仍走本终端自己的拆解流程。
         if (!ShanhaiUltimateTerminalConfig.isDismantleMode(terminal)) {
             MetaMachine tierMachine = MetaMachine.getMachine(level, context.getClickedPos());
             if (tierMachine instanceof IStructureTierMachine tiered) {
                 try {
-                    var setting = new org.gtlcore.gtlcore.common.item.UltimateTerminalBehavior.AutoBuildSetting();
+                    var setting = new UltimateTerminalBehavior.AutoBuildSetting();
                     setting.setRepeatCount(ShanhaiUltimateTerminalConfig.getRepeatCount(terminal));
                     setting.setNoHatchMode(ShanhaiUltimateTerminalConfig.isNoChamberMode(terminal));
                     setting.setReplaceMode(ShanhaiUltimateTerminalConfig.isReplaceMode(terminal));
@@ -139,8 +148,9 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
                     tiered.getStructureTierTrait().autoBuild(serverPlayer, setting);
                     return InteractionResult.SUCCESS;
                 } catch (RuntimeException | LinkageError e) {
-                    serverPlayer.sendSystemMessage(Component.literal(
-                            "§c[哦鲸鲸终端] 结构升级施工失败: " + e.getMessage()));
+                    serverPlayer.sendSystemMessage(
+                        Component.literal("§c[哦鲸鲸终端] 结构升级施工失败: " + e.getMessage())
+                    );
                     return InteractionResult.FAIL;
                 }
             }
@@ -150,39 +160,47 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
         try {
             plan = scanPlan(serverPlayer, terminal, context.getClickedPos(), ae);
         } catch (RuntimeException e) {
-            serverPlayer.sendSystemMessage(Component.literal("§c[哦鲸鲸终端] 结构读取失败: " + e.getMessage()));
+            serverPlayer.sendSystemMessage(
+                Component.literal("§c[哦鲸鲸终端] 结构读取失败: " + e.getMessage())
+            );
             return InteractionResult.FAIL;
         }
         if (plan == null) {
             if (ShanhaiUltimateTerminalConfig.isDismantleMode(terminal)) {
-                serverPlayer.sendSystemMessage(Component.literal("§c[哦鲸鲸终端] 拆解模式请右击对应多方块控制器；控制器不存在时无法识别结构范围"));
+                serverPlayer.sendSystemMessage(
+                    Component.literal("§c[哦鲸鲸终端] 拆解模式请右击对应多方块控制器；控制器不存在时无法识别结构范围")
+                );
                 return InteractionResult.FAIL;
             }
             return InteractionResult.PASS;
         }
 
-        // 山海：操作模式優先於遊戲模式，拆解不能落入創造建造或潛行施工確認。
         if (ShanhaiUltimateTerminalConfig.isDismantleMode(terminal)) {
             ShanhaiTerminalCraftingManager.clear(terminal);
             ShanhaiStructureExecutor.Result result = executor.dismantle(serverPlayer, plan, ae);
-            serverPlayer.sendSystemMessage(Component.literal(
-                    (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message()
-                            + "，回收 " + result.changed() + " 处"));
+            serverPlayer.sendSystemMessage(
+                Component.literal(
+                    (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message() + "，回收 " + result.changed() + " 处"
+                )
+            );
             sendBuildReport(serverPlayer, plan, result);
             return result.success() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
 
-        if (serverPlayer.isCreative()
-                && !ShanhaiUltimateTerminalConfig.isOrderMode(terminal)
-                && !ShanhaiUltimateTerminalConfig.isReplaceMode(terminal)) {
+        if (
+            serverPlayer.isCreative() && !ShanhaiUltimateTerminalConfig.isOrderMode(terminal) &&
+                !ShanhaiUltimateTerminalConfig.isReplaceMode(terminal)
+        ) {
             if (rejectOutOfBuildHeight(serverPlayer, terminal, plan)) {
                 return InteractionResult.FAIL;
             }
             ShanhaiTerminalCraftingManager.clear(terminal);
             ShanhaiStructureExecutor.Result result = executor.executeCreative(serverPlayer, plan, ae);
-            serverPlayer.sendSystemMessage(Component.literal(
-                    (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message()
-                            + "，变更 " + result.changed() + " 处"));
+            serverPlayer.sendSystemMessage(
+                Component.literal(
+                    (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message() + "，变更 " + result.changed() + " 处"
+                )
+            );
             sendBuildReport(serverPlayer, plan, result);
             return result.success() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
@@ -191,70 +209,87 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
             if (rejectOutOfBuildHeight(serverPlayer, terminal, plan)) {
                 return InteractionResult.FAIL;
             }
-            // 替换模式：第一次只扫描并缓存可替换位置，第二次才按 tick 分批替换。
             if (ShanhaiUltimateTerminalConfig.isReplaceMode(terminal)) {
                 boolean hasReplacements = plan.entries().stream()
-                        .anyMatch(entry -> entry.requiresBuild()
-                                && (entry.kind() == ShanhaiStructurePlan.Kind.REPLACE
-                                || entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE));
+                    .anyMatch(
+                        entry -> entry.requiresBuild() && (entry.kind() == ShanhaiStructurePlan.Kind.REPLACE ||
+                            entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE)
+                    );
                 if (hasReplacements) {
-                    var result = com.gtlmodular.common.item.terminal.TerminalReplaceService.execute(
-                            serverPlayer, terminal, plan, ae);
+                    var result = TerminalReplaceService.execute(serverPlayer, terminal, plan, ae);
                     if (result != null) {
-                        serverPlayer.sendSystemMessage(Component.literal(
-                                (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] "
-                                        + result.message() + "，变更 " + result.changed() + " 处"));
+                        serverPlayer.sendSystemMessage(
+                            Component.literal(
+                                (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message() + "，变更 " +
+                                    result.changed() + " 处"
+                            )
+                        );
                         sendBuildReport(serverPlayer, plan, result);
                         return result.success() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
                     }
                 }
             }
-            if (ae != null && ShanhaiTerminalCraftingManager.confirmSubmit(
-                    serverPlayer, terminal, plan, ae)) {
+            if (
+                ae != null && ShanhaiTerminalCraftingManager.confirmSubmit(
+                    serverPlayer, terminal, plan, ae
+                )
+            ) {
                 return InteractionResult.SUCCESS;
             }
-            if (ShanhaiTerminalCraftingManager.consumeBuildConfirmation(serverPlayer, terminal, plan)) {
+            if (
+                ShanhaiTerminalCraftingManager.consumeBuildConfirmation(
+                    serverPlayer, terminal, plan
+                )
+            ) {
                 ShanhaiStructureExecutor.Result result = executeBuild(serverPlayer, plan, ae);
-                serverPlayer.sendSystemMessage(Component.literal(
-                        (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message()
-                                + "，变更 " + result.changed() + " 处"));
+                serverPlayer.sendSystemMessage(
+                    Component.literal(
+                        (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message() + "，变更 " + result.changed() +
+                            " 处"
+                    )
+                );
                 sendBuildReport(serverPlayer, plan, result);
                 return result.success() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
             }
             // 第一次潜行右击：优先走单个 AE 结构订单（临时处理样板，内存态；失败自动回退逐材料）
-            if (ae != null && ShanhaiUltimateTerminalConfig.isOrderMode(terminal)
-                    && com.gtlmodular.common.item.terminal.TerminalOrderService.start(
-                            serverPlayer, terminal, plan, ae)) {
-                com.gtlmodular.common.item.terminal.TerminalAutoBuildService.register(
-                        serverPlayer, terminal, plan, true);
+            if (
+                ae != null && ShanhaiUltimateTerminalConfig.isOrderMode(terminal) &&
+                    TerminalOrderService.start(serverPlayer, terminal, plan, ae)
+            ) {
+                TerminalAutoBuildService.register(serverPlayer, terminal, plan, true);
                 return InteractionResult.SUCCESS;
             }
             // 旧多缺口逐单逻辑（单订单不可用 / 失败时的回退）
             boolean orderStarted = requestMissingOrders(serverPlayer, terminal, plan, ae);
-            if (ShanhaiTerminalCraftingManager.phase(terminal)
-                    == ShanhaiTerminalCraftingManager.Phase.READY_TO_BUILD) {
-                // 旧计划可能因结构变化导致 fingerprint 不匹配；用当前扫描重新 arm，
+            if (ShanhaiTerminalCraftingManager.phase(terminal) == ShanhaiTerminalCraftingManager.Phase.READY_TO_BUILD) {
                 // 避免“材料已备齐，再次潜行”无限循环。
                 ShanhaiTerminalCraftingManager.armDirectBuild(serverPlayer, terminal, plan);
-                if (ShanhaiTerminalCraftingManager.consumeBuildConfirmation(
-                        serverPlayer, terminal, plan)) {
+                if (
+                    ShanhaiTerminalCraftingManager.consumeBuildConfirmation(
+                        serverPlayer, terminal, plan
+                    )
+                ) {
                     ShanhaiStructureExecutor.Result result = executeBuild(serverPlayer, plan, ae);
-                    serverPlayer.sendSystemMessage(Component.literal(
-                            (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message()
-                                    + "，变更 " + result.changed() + " 处"));
+                    serverPlayer.sendSystemMessage(
+                        Component.literal(
+                            (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message() + "，变更 " +
+                                result.changed() + " 处"
+                        )
+                    );
                     sendBuildReport(serverPlayer, plan, result);
                     return result.success() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
                 }
-                serverPlayer.sendSystemMessage(Component.literal(
-                        "§e[哦鲸鲸终端] 施工计划已更新；再次潜行右击同一控制器确认施工"));
+                serverPlayer.sendSystemMessage(
+                    Component.literal("§e[哦鲸鲸终端] 施工计划已更新；再次潜行右击同一控制器确认施工")
+                );
                 return InteractionResult.SUCCESS;
             }
             boolean hasReplacement = plan.entries().stream()
-                    .anyMatch(entry -> entry.kind() == ShanhaiStructurePlan.Kind.REPLACE
-                            || entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE);
+                .anyMatch(
+                    entry -> entry.kind() == ShanhaiStructurePlan.Kind.REPLACE ||
+                        entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE
+                );
             var preflight = materials.preflight(plan, serverPlayer, ae);
-            // 只要开了下单功能且 AE 在线，缺口就算“有订单在等”：即使全部缺口都没有样板
-            // （AE 不会真正提交任何 job），也必须登记自动施工，否则材料永远不会被放进结构。
             boolean orderMode = ae != null && ShanhaiUltimateTerminalConfig.isOrderMode(terminal);
             boolean waitingOrders = orderMode && (!preflight.success() || orderStarted);
             if (hasReplacement || waitingOrders || !preflight.success()) {
@@ -262,19 +297,22 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
                     ShanhaiTerminalCraftingManager.armDirectBuild(serverPlayer, terminal, plan);
                 }
                 if (orderMode) {
-                    com.gtlmodular.common.item.terminal.TerminalAutoBuildService.register(
-                            serverPlayer, terminal, plan, true);
+                    TerminalAutoBuildService.register(serverPlayer, terminal, plan, true);
                 }
-                serverPlayer.sendSystemMessage(Component.literal(hasReplacement
-                        ? "§e[哦鲸鲸终端] 替换计划已准备；再次潜行右击确认施工"
-                        : "§e[哦鲸鲸终端] 施工计划已准备；再次潜行右击按现有材料施工（缺料位置跳过）"
-                                + (orderMode ? "；订单已登记，材料齐后自动施工" : "")));
+                serverPlayer.sendSystemMessage(
+                    Component.literal(
+                        hasReplacement ? "§e[哦鲸鲸终端] 替换计划已准备；再次潜行右击确认施工" :
+                            "§e[哦鲸鲸终端] 施工计划已准备；再次潜行右击按现有材料施工（缺料位置跳过）" + (orderMode ? "；订单已登记，材料齐后自动施工" : "")
+                    )
+                );
                 return InteractionResult.SUCCESS;
             }
             ShanhaiStructureExecutor.Result result = executeBuild(serverPlayer, plan, ae);
-            serverPlayer.sendSystemMessage(Component.literal(
-                    (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message()
-                            + "，变更 " + result.changed() + " 处"));
+            serverPlayer.sendSystemMessage(
+                Component.literal(
+                    (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message() + "，变更 " + result.changed() + " 处"
+                )
+            );
             sendBuildReport(serverPlayer, plan, result);
             return result.success() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
@@ -283,8 +321,7 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
             return InteractionResult.FAIL;
         }
 
-        if (ae != null && ShanhaiTerminalCraftingManager.confirmSubmit(
-                serverPlayer, terminal, plan, ae)) {
+        if (ae != null && ShanhaiTerminalCraftingManager.confirmSubmit(serverPlayer, terminal, plan, ae)) {
             return InteractionResult.SUCCESS;
         }
         requestMissingOrders(serverPlayer, terminal, plan, ae);
@@ -296,21 +333,27 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
         }
 
         boolean hasReplacement = plan.entries().stream()
-                .anyMatch(entry -> entry.kind() == ShanhaiStructurePlan.Kind.REPLACE
-                        || entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE);
+            .anyMatch(
+                entry -> entry.kind() == ShanhaiStructurePlan.Kind.REPLACE ||
+                    entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE
+            );
         var preflight = materials.preflight(plan, serverPlayer, ae);
         if (hasReplacement) {
             ShanhaiTerminalCraftingManager.armDirectBuild(serverPlayer, terminal, plan);
-            serverPlayer.sendSystemMessage(Component.literal(preflight.success()
-                    ? "§e[哦鲸鲸终端] 替换计划已准备；潜行右击确认施工"
-                    : "§e[哦鲸鲸终端] 部分施工计划已准备；潜行右击会按现有材料施工，缺材料位置跳过"));
+            serverPlayer.sendSystemMessage(
+                Component.literal(
+                    preflight.success() ? "§e[哦鲸鲸终端] 替换计划已准备；潜行右击确认施工" : "§e[哦鲸鲸终端] 部分施工计划已准备；潜行右击会按现有材料施工，缺材料位置跳过"
+                )
+            );
             return InteractionResult.SUCCESS;
         }
 
         ShanhaiStructureExecutor.Result result = executor.execute(serverPlayer, plan, ae);
-        serverPlayer.sendSystemMessage(Component.literal(
-                (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message()
-                        + "，变更 " + result.changed() + " 处"));
+        serverPlayer.sendSystemMessage(
+            Component.literal(
+                (result.success() ? "§a" : "§c") + "[哦鲸鲸终端] " + result.message() + "，变更 " + result.changed() + " 处"
+            )
+        );
         sendBuildReport(serverPlayer, plan, result);
         return result.success() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
@@ -323,21 +366,21 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
         long perfStart = System.nanoTime();
         long planMs = 0;
         int slots = 0;
-        // Scan-only never reads AE inventory; avoid resolving a potentially expensive AE context here.
+        // Scan-only never reads AE inventory; avoid resolving a potentially expensive AE context
+        // here.
         try {
-            // 只扫描时不做候选优先级排序：29k 格结构下逐个候选查 AE/背包会卡住服务端线程。
             MetaMachine machine = MetaMachine.getMachine(player.level(), pos);
             if (!(machine instanceof IMultiController controller)) return false;
             boolean moduleCheck = ShanhaiUltimateTerminalConfig.isModuleCheckMode(terminal);
             long planStart = System.nanoTime();
-            ShanhaiStructurePlan plan = moduleCheck
-                    ? ShanhaiStructurePlanner.scan(controller, terminal)
-                    : ShanhaiStructurePlanner.scanForReport(controller, terminal);
+            ShanhaiStructurePlan plan = moduleCheck ? ShanhaiStructurePlanner.scan(controller, terminal) :
+                ShanhaiStructurePlanner.scanForReport(controller, terminal);
             planMs = (System.nanoTime() - planStart) / 1_000_000L;
             if (plan == null) return false;
             slots = plan.entries().size();
-            ShanhaiUltimateTerminalConfig.setBoundController(terminal,
-                    GlobalPos.of(player.level().dimension(), pos.immutable()));
+            ShanhaiUltimateTerminalConfig.setBoundController(
+                terminal, GlobalPos.of(player.level().dimension(), pos.immutable())
+            );
             long reportStart = System.nanoTime();
             if (moduleCheck) {
                 reportModulePositions(player, plan);
@@ -346,76 +389,96 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
             }
             long reportMs = (System.nanoTime() - reportStart) / 1_000_000L;
             long totalMs = (System.nanoTime() - perfStart) / 1_000_000L;
-            if (totalMs >= 100L) {
-                GTLModular.LOGGER.warn("[TerminalPerf] scan slots={}, planner={} ms, report/packet={} ms, total={} ms",
-                        slots, planMs, reportMs, totalMs);
-            }
+            if (totalMs >= 100L) {}
+
         } catch (RuntimeException e) {
             player.sendSystemMessage(Component.literal("§c[哦鲸鲸终端] 结构读取失败: " + e.getMessage()));
         }
         return true;
     }
 
-    private ShanhaiStructureExecutor.Result executeBuild(ServerPlayer player, ShanhaiStructurePlan plan,
-                                                         ShanhaiTerminalAeBinding.Context ae) {
+    private ShanhaiStructureExecutor.Result executeBuild(
+        ServerPlayer player, ShanhaiStructurePlan plan, ShanhaiTerminalAeBinding.Context ae
+    ) {
         return player.isCreative() ? executor.executeCreative(player, plan, ae) : executor.execute(player, plan, ae);
     }
 
-    private ShanhaiStructurePlan scanPlan(ServerPlayer player, ItemStack terminal, BlockPos pos,
-                                          ShanhaiTerminalAeBinding.Context ae) {
+    private ShanhaiStructurePlan scanPlan(
+        ServerPlayer player,
+        ItemStack terminal,
+        BlockPos pos,
+        ShanhaiTerminalAeBinding.Context ae
+    ) {
         MetaMachine machine = MetaMachine.getMachine(player.level(), pos);
         if (!(machine instanceof IMultiController controller)) return null;
-        return ShanhaiStructurePlanner.scan(controller, terminal,
-                materials.prioritizer(player, ae));
+        return ShanhaiStructurePlanner.scan(
+            controller, terminal, materials.prioritizer(player, ae)
+        );
     }
 
-    private ShanhaiTerminalAeBinding.Context resolveAeContext(ServerPlayer player, ItemStack terminal) {
+    private ShanhaiTerminalAeBinding.Context resolveAeContext(
+        ServerPlayer player, ItemStack terminal
+    ) {
         if (!ShanhaiUltimateTerminalConfig.isAeMode(terminal)) return null;
         return ShanhaiTerminalAeBinding.resolve(player, terminal);
     }
 
-    private boolean requestMissingOrders(ServerPlayer player, ItemStack terminal, ShanhaiStructurePlan plan,
-                                         ShanhaiTerminalAeBinding.Context ae) {
-        if (!ShanhaiUltimateTerminalConfig.isAeMode(terminal)
-                || !ShanhaiUltimateTerminalConfig.isOrderMode(terminal)) return false;
+    private boolean requestMissingOrders(
+        ServerPlayer player,
+        ItemStack terminal,
+        ShanhaiStructurePlan plan,
+        ShanhaiTerminalAeBinding.Context ae
+    ) {
+        if (!ShanhaiUltimateTerminalConfig.isAeMode(terminal) || !ShanhaiUltimateTerminalConfig.isOrderMode(terminal))
+            return false;
         if (ae == null) {
             if (!materials.preflight(plan, player, null).success()) {
-                player.sendSystemMessage(Component.literal(
-                        "§e[哦鲸鲸终端] AE 网络未绑定或离线，无法下单缺口"));
+                player.sendSystemMessage(Component.literal("§e[哦鲸鲸终端] AE 网络未绑定或离线，无法下单缺口"));
             }
             return false;
         }
         return ShanhaiTerminalCraftingManager.begin(player, terminal, plan, ae, materials);
     }
 
-    private boolean rejectOutOfBuildHeight(ServerPlayer player, ItemStack terminal,
-                                           ShanhaiStructurePlan plan) {
+    private boolean rejectOutOfBuildHeight(
+        ServerPlayer player, ItemStack terminal, ShanhaiStructurePlan plan
+    ) {
         if (player.getServer() == null) return false;
         ServerLevel level = player.getServer().getLevel(plan.target().dimension());
         if (level == null) return false;
-        ShanhaiStructureBuildHeightValidator.Result result =
-                ShanhaiStructureBuildHeightValidator.validateForGtceu(
-                        plan, level.getMinBuildHeight(), level.getMaxBuildHeight());
+        ShanhaiStructureBuildHeightValidator.Result result = ShanhaiStructureBuildHeightValidator.validateForGtceu(
+            plan, level.getMinBuildHeight(), level.getMaxBuildHeight()
+        );
         if (result.valid()) return false;
 
         ShanhaiTerminalCraftingManager.clear(terminal);
         if (level.getMaxBuildHeight() > result.maxBuildHeight() && result.upperLimitExceeded()) {
-            player.sendSystemMessage(Component.translatable(
+            player.sendSystemMessage(
+                Component.translatable(
                     "message.gtlmodular.whale_terminal.gtceu_height_exceeded",
-                    plan.target().pos().toShortString(), level.getMaxBuildHeight() - 1,
-                    result.maxBuildY(), result.violationCount(),
-                    result.firstViolation().toShortString()));
+                    plan.target().pos().toShortString(),
+                    level.getMaxBuildHeight() - 1,
+                    result.maxBuildY(),
+                    result.violationCount(),
+                    result.firstViolation().toShortString()
+                )
+            );
         } else {
-            player.sendSystemMessage(Component.translatable(
+            player.sendSystemMessage(
+                Component.translatable(
                     "message.gtlmodular.whale_terminal.build_height_exceeded",
-                    plan.target().pos().toShortString(), result.minBuildHeight(), result.maxBuildY(),
-                    result.violationCount(), result.firstViolation().toShortString()));
+                    plan.target().pos().toShortString(),
+                    result.minBuildHeight(),
+                    result.maxBuildY(),
+                    result.violationCount(),
+                    result.firstViolation().toShortString()
+                )
+            );
         }
         return true;
     }
 
     private void reportPlan(ServerPlayer player, ShanhaiStructurePlan plan, long elapsedMs) {
-        // One pass over potentially tens of thousands of slots (previously five full stream passes).
         long place = 0, replace = 0, blocked = 0, manual = 0, chambers = 0;
         for (ShanhaiStructurePlan.Entry entry : plan.entries()) {
             switch (entry.kind()) {
@@ -423,17 +486,17 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
                 case REPLACE, FORCE_REPLACE -> replace++;
                 case BLOCKED -> blocked++;
                 case MANUAL -> manual++;
-                default -> { }
+                default -> {}
             }
             if (entry.chamberCapable()) chambers++;
         }
-        player.sendSystemMessage(Component.literal("§b[哦鲸鲸终端] 缺失 §f" + place
-                + " §b| 替换 §f" + replace + " §b| 阻塞 §f" + blocked
-                + " §b| 手动 §f" + manual + " §b| 可放仓室 §f" + chambers));
+        player.sendSystemMessage(
+            Component.literal(
+                "§b[哦鲸鲸终端] 缺失 §f" + place + " §b| 替换 §f" + replace + " §b| 阻塞 §f" + blocked + " §b| 手动 §f" + manual +
+                    " §b| 可放仓室 §f" + chambers
+            )
+        );
 
-        // 聊天栏只放前几条；完整条目走报告封包，由聊天连结开启界面查看。
-        // counts[5..12] 携带 8 类舱室的结构最低需求（minCount），让选项页能显示真实「必需/可选」，
-        // 取代网页原型写死的「6 必需」。decode 的 readVarIntArray(16) 上限足够，无需改封包。
         int[] counts = new int[13];
         counts[0] = (int) place;
         counts[1] = (int) replace;
@@ -445,58 +508,84 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
             counts[5 + i] = Math.max(0, required[i]);
         }
         ShanhaiTerminalReport.Builder report = new ShanhaiTerminalReport.Builder(
-                ShanhaiTerminalReport.Type.SCAN, plan.target().pos(), counts)
-                .elapsed(elapsedMs);
+            ShanhaiTerminalReport.Type.SCAN, plan.target().pos(), counts
+        )
+            .elapsed(elapsedMs);
         int lines = 0;
         long expiry = System.currentTimeMillis() + 15000;
         List<ShanhaiStructureHighlightPacket.Marker> highlights = new ArrayList<>();
         for (ShanhaiStructurePlan.Entry entry : plan.entries()) {
             if (report.full()) break;
-            boolean chamberHint = entry.kind() == ShanhaiStructurePlan.Kind.CHAMBER_HINT
-                    || entry.chamberCapable();
-            boolean actionable = entry.kind() == ShanhaiStructurePlan.Kind.PLACE
-                    || entry.kind() == ShanhaiStructurePlan.Kind.REPLACE
-                    || entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE
-                    || entry.kind() == ShanhaiStructurePlan.Kind.BLOCKED
-                    || entry.kind() == ShanhaiStructurePlan.Kind.MANUAL;
+            boolean chamberHint = entry.kind() == ShanhaiStructurePlan.Kind.CHAMBER_HINT || entry.chamberCapable();
+            boolean actionable = entry.kind() == ShanhaiStructurePlan.Kind.PLACE ||
+                entry.kind() == ShanhaiStructurePlan.Kind.REPLACE ||
+                entry.kind() == ShanhaiStructurePlan.Kind.FORCE_REPLACE ||
+                entry.kind() == ShanhaiStructurePlan.Kind.BLOCKED || entry.kind() == ShanhaiStructurePlan.Kind.MANUAL;
             if (!actionable && !chamberHint) continue;
-            Optional<ShanhaiChamberClassifier.Selection> chamber = chamberHint
-                    ? ShanhaiChamberClassifier.firstCandidate(entry.candidates()) : Optional.empty();
+            Optional<ShanhaiChamberClassifier.Selection> chamber = chamberHint ?
+                ShanhaiChamberClassifier.firstCandidate(entry.candidates()) : Optional.empty();
             int color = highlightColor(entry.kind(), chamber);
             if (highlights.size() < MAX_HIGHLIGHTS) {
                 highlights.add(new ShanhaiStructureHighlightPacket.Marker(entry.pos(), color));
             }
             Component desired = chamber.map(selection -> selection.candidate().getHoverName())
-                    .orElseGet(() -> entry.desired().isEmpty()
-                            ? Component.translatable("message.gtlmodular.whale_terminal.manual_choice")
-                            : entry.desired().getHoverName());
-            // 仓室位置：同一位置所有仓室候选按类型分组，报告按类型完整列出具体仓室。
-            var groups = chamberHint
-                    ? ShanhaiChamberClassifier.classifyAll(entry.candidates()) : null;
+                .orElseGet(
+                    () -> entry.desired().isEmpty() ? Component.translatable(
+                        "message.gtlmodular.whale_terminal.manual_choice"
+                    ) : entry.desired().getHoverName()
+                );
+            var groups = chamberHint ? ShanhaiChamberClassifier.classifyAll(entry.candidates()) : null;
             if (groups == null || groups.isEmpty()) {
-                report.add(entry.pos(),
-                        chamber.map(selection -> selection.type().name()).orElseGet(() -> entry.kind().name()),
-                        chamber.map(selection -> (Component) Component.translatable(selection.type().translationKey()))
-                                .orElseGet(() -> Component.translatable(
-                                        "gui.gtlmodular.whale_terminal.report.kind."
-                                                + entry.kind().name().toLowerCase(java.util.Locale.ROOT))),
-                        color, desired, entry.desired().isEmpty() ? List.of() : List.of(entry.desired()));
+                report.add(
+                    entry.pos(),
+                    chamber.map(selection -> selection.type().name())
+                        .orElseGet(() -> entry.kind().name()),
+                    chamber.map(
+                        selection -> (Component) Component.translatable(
+                            selection.type().translationKey()
+                        )
+                    )
+                        .orElseGet(
+                            () -> Component.translatable(
+                                "gui.gtlmodular.whale_terminal.report.kind." + entry.kind()
+                                    .name()
+                                    .toLowerCase(Locale.ROOT)
+                            )
+                        ),
+                    color,
+                    desired,
+                    entry.desired().isEmpty() ? List.of() : List.of(entry.desired())
+                );
             } else {
-                groups.forEach((type, stacks) -> report.add(entry.pos(), type.name(),
-                        Component.translatable(type.translationKey()), type.color(), joinNames(stacks), stacks));
+                groups.forEach(
+                    (type, stacks) -> report.add(
+                        entry.pos(),
+                        type.name(),
+                        Component.translatable(type.translationKey()),
+                        type.color(),
+                        joinNames(stacks),
+                        stacks
+                    )
+                );
             }
             if (lines++ >= MAX_DETAIL_LINES) continue;
-            MutableComponent prefix = chamber
-                    .map(selection -> Component.translatable(selection.type().translationKey()))
-                    .orElseGet(() -> Component.literal(entry.kind().name()));
+            MutableComponent prefix = chamber.map(
+                selection -> Component.translatable(
+                    selection.type().translationKey()
+                )
+            )
+                .orElseGet(() -> Component.literal(entry.kind().name()));
             prefix.withStyle(style -> style.withColor(TextColor.fromRgb(color)))
-                    .append(Component.literal(" @ " + entry.pos().toShortString() + " ")
-                            .withStyle(ChatFormatting.GRAY))
-                    .append(desired.copy().withStyle(ChatFormatting.WHITE));
+                .append(
+                    Component.literal(" @ " + entry.pos().toShortString() + " ")
+                        .withStyle(ChatFormatting.GRAY)
+                )
+                .append(desired.copy().withStyle(ChatFormatting.WHITE));
             player.sendSystemMessage(prefix);
         }
         ShanhaiStructureHighlightPacket.sendTo(
-                player, plan.target().dimension(), expiry, highlights);
+            player, plan.target().dimension(), expiry, highlights
+        );
         sendReportLink(player, report, Math.min(lines, MAX_DETAIL_LINES), lines);
     }
 
@@ -509,43 +598,87 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
         return joined;
     }
 
-    /** 报告有条目没能放进聊天栏时：先送完整报告，再发一行带点击连结的提示。 */
-    private static void sendReportLink(ServerPlayer player, ShanhaiTerminalReport.Builder report, int shown, int total) {
+    private static void sendReportLink(
+        ServerPlayer player, ShanhaiTerminalReport.Builder report, int shown, int total
+    ) {
         if (total <= shown) return;
-        sendReportLink(player, report.build(), Component.translatable(
-                "message.gtlmodular.whale_terminal.report_more", total - shown),
-                "message.gtlmodular.whale_terminal.report_link");
+        sendReportLink(
+            player,
+            report.build(),
+            Component.translatable(
+                "message.gtlmodular.whale_terminal.report_more", total - shown
+            ),
+            "message.gtlmodular.whale_terminal.report_link"
+        );
     }
 
-    public static void sendReportLink(ServerPlayer player, ShanhaiTerminalReport built, MutableComponent prefix, String linkKey) {
+    public static void sendReportLink(
+        ServerPlayer player,
+        ShanhaiTerminalReport built,
+        MutableComponent prefix,
+        String linkKey
+    ) {
         ShanhaiTerminalReportPacket.sendTo(player, built);
-        player.sendSystemMessage(prefix
-                .append(Component.translatable(linkKey)
-                        .withStyle(style -> style.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
-                                        ShanhaiTerminalReport.CHAT_COMMAND + built.id()))
-                                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                                        Component.translatable("message.gtlmodular.whale_terminal.report_hover"))))));
+        player.sendSystemMessage(
+            prefix.append(
+                Component.translatable(linkKey)
+                    .withStyle(
+                        style -> style.withColor(ChatFormatting.AQUA)
+                            .withUnderlined(true)
+                            .withClickEvent(
+                                new ClickEvent(
+                                    ClickEvent.Action.RUN_COMMAND,
+                                    ShanhaiTerminalReport.CHAT_COMMAND + built.id()
+                                )
+                            )
+                            .withHoverEvent(
+                                new HoverEvent(
+                                    HoverEvent.Action.SHOW_TEXT,
+                                    Component.translatable(
+                                        "message.gtlmodular.whale_terminal.report_hover"
+                                    )
+                                )
+                            )
+                    )
+            )
+        );
     }
 
-    /** 施工／拆解结果：聊天栏保留一行摘要，逐位置明细走报告封包，点击连结开启施工报告界面。 */
-    public static void sendBuildReport(ServerPlayer player, ShanhaiStructurePlan plan, ShanhaiStructureExecutor.Result result) {
+    public static void sendBuildReport(
+        ServerPlayer player,
+        ShanhaiStructurePlan plan,
+        ShanhaiStructureExecutor.Result result
+    ) {
         if (result.details().isEmpty()) return;
-        java.util.EnumMap<ShanhaiStructureExecutor.Outcome, Integer> counts =
-                new java.util.EnumMap<>(ShanhaiStructureExecutor.Outcome.class);
+        EnumMap<ShanhaiStructureExecutor.Outcome, Integer> counts = new EnumMap<>(
+            ShanhaiStructureExecutor.Outcome.class
+        );
         for (var detail : result.details()) counts.merge(detail.outcome(), 1, Integer::sum);
         int skipped = counts.getOrDefault(ShanhaiStructureExecutor.Outcome.SKIPPED, 0);
         int dismantled = counts.getOrDefault(ShanhaiStructureExecutor.Outcome.DISMANTLED, 0);
-        int changed = counts.getOrDefault(ShanhaiStructureExecutor.Outcome.PLACED, 0)
-                + counts.getOrDefault(ShanhaiStructureExecutor.Outcome.REPLACED, 0);
+        int changed = counts.getOrDefault(ShanhaiStructureExecutor.Outcome.PLACED, 0) +
+            counts.getOrDefault(ShanhaiStructureExecutor.Outcome.REPLACED, 0);
         ShanhaiTerminalReport.Builder report = new ShanhaiTerminalReport.Builder(
-                ShanhaiTerminalReport.Type.BUILD, plan.target().pos(), changed, skipped, dismantled)
-                .summary(Component.literal(result.message()).withStyle(
-                        result.success() ? ChatFormatting.GREEN : ChatFormatting.RED));
-        // 缺材料跳过的最先列出（最需要处理），其次替换、放置、拆解。
-        for (ShanhaiStructureExecutor.Outcome outcome : new ShanhaiStructureExecutor.Outcome[]{
-                ShanhaiStructureExecutor.Outcome.SKIPPED, ShanhaiStructureExecutor.Outcome.REPLACED,
-                ShanhaiStructureExecutor.Outcome.PLACED, ShanhaiStructureExecutor.Outcome.DISMANTLED}) {
+            ShanhaiTerminalReport.Type.BUILD,
+            plan.target().pos(),
+            changed,
+            skipped,
+            dismantled
+        )
+            .summary(
+                Component.literal(result.message())
+                    .withStyle(
+                        result.success() ? ChatFormatting.GREEN : ChatFormatting.RED
+                    )
+            );
+        for (
+            ShanhaiStructureExecutor.Outcome outcome : new ShanhaiStructureExecutor.Outcome[] {
+                ShanhaiStructureExecutor.Outcome.SKIPPED,
+                ShanhaiStructureExecutor.Outcome.REPLACED,
+                ShanhaiStructureExecutor.Outcome.PLACED,
+                ShanhaiStructureExecutor.Outcome.DISMANTLED
+            }
+        ) {
             int color = switch (outcome) {
                 case SKIPPED -> 0xFF5555;
                 case REPLACED -> 0xFFAA00;
@@ -554,21 +687,31 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
             };
             for (var detail : result.details()) {
                 if (detail.outcome() != outcome) continue;
-                report.add(detail.pos(), outcome.name(),
-                        Component.translatable("gui.gtlmodular.whale_terminal.report.outcome."
-                                + outcome.name().toLowerCase(java.util.Locale.ROOT)),
-                        color, detail.name(), detail.stack().isEmpty() ? List.of() : List.of(detail.stack()));
+                report.add(
+                    detail.pos(),
+                    outcome.name(),
+                    Component.translatable(
+                        "gui.gtlmodular.whale_terminal.report.outcome." + outcome.name().toLowerCase(Locale.ROOT)
+                    ),
+                    color,
+                    detail.name(),
+                    detail.stack().isEmpty() ? List.of() : List.of(detail.stack())
+                );
             }
         }
-        sendReportLink(player, report.build(), Component.translatable(
-                "message.gtlmodular.whale_terminal.build_report_more"),
-                "message.gtlmodular.whale_terminal.build_report_link");
+        sendReportLink(
+            player,
+            report.build(),
+            Component.translatable("message.gtlmodular.whale_terminal.build_report_more"),
+            "message.gtlmodular.whale_terminal.build_report_link"
+        );
     }
 
     private void reportModulePositions(ServerPlayer player, ShanhaiStructurePlan plan) {
         MetaMachine targetMachine = MetaMachine.getMachine(player.level(), plan.target().pos());
         LinkedHashSet<BlockPos> modulePositions = new LinkedHashSet<>(
-                ShanhaiModuleClassifier.hostModulePositions(targetMachine));
+            ShanhaiModuleClassifier.hostModulePositions(targetMachine)
+        );
         for (ShanhaiStructurePlan.Entry entry : plan.entries()) {
             if (!ShanhaiModuleClassifier.isModulePosition(entry.candidates())) continue;
             modulePositions.add(entry.pos());
@@ -576,32 +719,49 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
 
         List<ShanhaiStructureHighlightPacket.Marker> highlights = new ArrayList<>();
         ShanhaiTerminalReport.Builder report = new ShanhaiTerminalReport.Builder(
-                ShanhaiTerminalReport.Type.MODULES, plan.target().pos(), modulePositions.size());
+            ShanhaiTerminalReport.Type.MODULES,
+            plan.target().pos(),
+            modulePositions.size()
+        );
         for (BlockPos pos : modulePositions) {
             if (highlights.size() < MAX_HIGHLIGHTS) {
-                highlights.add(new ShanhaiStructureHighlightPacket.Marker(
-                        pos, MODULE_HIGHLIGHT_COLOR));
+                highlights.add(
+                    new ShanhaiStructureHighlightPacket.Marker(pos, MODULE_HIGHLIGHT_COLOR)
+                );
             }
-            report.add(pos, "MODULE",
-                    Component.translatable("gui.gtlmodular.whale_terminal.report.kind.module"),
-                    MODULE_HIGHLIGHT_COLOR, player.level().getBlockState(pos).getBlock().getName(),
-                    List.of(new ItemStack(player.level().getBlockState(pos).getBlock())));
+            report.add(
+                pos,
+                "MODULE",
+                Component.translatable("gui.gtlmodular.whale_terminal.report.kind.module"),
+                MODULE_HIGHLIGHT_COLOR,
+                player.level().getBlockState(pos).getBlock().getName(),
+                List.of(new ItemStack(player.level().getBlockState(pos).getBlock()))
+            );
         }
 
         if (modulePositions.isEmpty()) {
-            player.sendSystemMessage(Component.translatable(
-                    "message.gtlmodular.whale_terminal.module_positions_none"));
+            player.sendSystemMessage(
+                Component.translatable(
+                    "message.gtlmodular.whale_terminal.module_positions_none"
+                )
+            );
             return;
         }
-        player.sendSystemMessage(Component.translatable(
-                "message.gtlmodular.whale_terminal.module_positions", modulePositions.size()));
-        ShanhaiStructureHighlightPacket.sendTo(player, plan.target().dimension(),
-                System.currentTimeMillis() + 15000, highlights);
+        player.sendSystemMessage(
+            Component.translatable(
+                "message.gtlmodular.whale_terminal.module_positions",
+                modulePositions.size()
+            )
+        );
+        ShanhaiStructureHighlightPacket.sendTo(
+            player, plan.target().dimension(), System.currentTimeMillis() + 15000, highlights
+        );
         sendReportLink(player, report, 0, modulePositions.size());
     }
 
-    private static int highlightColor(ShanhaiStructurePlan.Kind kind,
-                                      Optional<ShanhaiChamberClassifier.Selection> chamber) {
+    private static int highlightColor(
+        ShanhaiStructurePlan.Kind kind, Optional<ShanhaiChamberClassifier.Selection> chamber
+    ) {
         if (chamber.isPresent()) {
             ShanhaiChamberClassifier.Selection selection = chamber.get();
             return selection.type().color();
@@ -617,21 +777,36 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
     }
 
     @Override
-    public void appendHoverText(ItemStack itemStack, @Nullable Level level,
-                                List<Component> list, TooltipFlag tooltipFlag) {
+    public void appendHoverText(
+        ItemStack itemStack,
+        @Nullable Level level,
+        List<Component> list,
+        TooltipFlag tooltipFlag
+    ) {
         GlobalPos bound = ShanhaiUltimateTerminalConfig.getBoundAe(itemStack);
         GlobalPos eco = ShanhaiUltimateTerminalConfig.getBoundEco(itemStack);
         list.add(Component.translatable("tooltip.gtlmodular.whale_terminal.0"));
         list.add(Component.translatable("tooltip.gtlmodular.whale_terminal.1"));
+        list.add(Component.translatable("tooltip.gtlmodular.whale_terminal.4"));
         list.add(Component.translatable("tooltip.gtlmodular.whale_terminal.2"));
         list.add(Component.translatable("tooltip.gtlmodular.whale_terminal.3"));
-        list.add(bound == null
-                ? Component.translatable("tooltip.gtlmodular.whale_terminal.unbound")
-                : Component.translatable("tooltip.gtlmodular.whale_terminal.bound",
-                        bound.dimension().location(), bound.pos().toShortString()));
+        list.add(
+            bound == null ? Component.translatable(
+                "tooltip.gtlmodular.whale_terminal.unbound"
+            ) : Component.translatable(
+                "tooltip.gtlmodular.whale_terminal.bound",
+                bound.dimension().location(),
+                bound.pos().toShortString()
+            )
+        );
         if (eco != null) {
-            list.add(Component.translatable("tooltip.gtlmodular.whale_terminal.eco_bound",
-                    eco.dimension().location(), eco.pos().toShortString()));
+            list.add(
+                Component.translatable(
+                    "tooltip.gtlmodular.whale_terminal.eco_bound",
+                    eco.dimension().location(),
+                    eco.pos().toShortString()
+                )
+            );
         }
     }
 }

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": {
+      "item": "gtceu:uxv_machine_hull"
+    },
+    "C": {
+      "item": "gtceu:uxv_sensor"
+    },
+    "F": {
+      "item": "gtceu:uxv_emitter"
+    }
+  },
+  "pattern": [
+    "CFC",
+    "FAF",
+    "CFC"
+  ],
+  "result": {
+    "item": "gtlmodular:overclock_hatch_uxv"
+  }
+}

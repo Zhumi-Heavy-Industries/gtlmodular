@@ -1,0 +1,135 @@
+{
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "faces": {
+        "north": {
+          "cullface": "north",
+          "emissivity": 15,
+          "texture": "#front",
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ]
+        }
+      },
+      "from": [
+        -0.001,
+        -0.001,
+        -0.002
+      ],
+      "to": [
+        16.001,
+        16.001,
+        0.0
+      ]
+    },
+    {
+      "faces": {
+        "north": {
+          "cullface": "north",
+          "texture": "#tint",
+          "tintindex": 2,
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ]
+        }
+      },
+      "from": [
+        0.0,
+        15.0,
+        -0.003
+      ],
+      "to": [
+        16.0,
+        16.0,
+        -0.002
+      ]
+    },
+    {
+      "faces": {
+        "north": {
+          "cullface": "north",
+          "texture": "#tint",
+          "tintindex": 2,
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ]
+        }
+      },
+      "from": [
+        0.0,
+        0.0,
+        -0.003
+      ],
+      "to": [
+        16.0,
+        1.0,
+        -0.002
+      ]
+    },
+    {
+      "faces": {
+        "north": {
+          "cullface": "north",
+          "texture": "#tint",
+          "tintindex": 2,
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ]
+        }
+      },
+      "from": [
+        0.0,
+        1.0,
+        -0.003
+      ],
+      "to": [
+        1.0,
+        15.0,
+        -0.002
+      ]
+    },
+    {
+      "faces": {
+        "north": {
+          "cullface": "north",
+          "texture": "#tint",
+          "tintindex": 2,
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ]
+        }
+      },
+      "from": [
+        15.0,
+        1.0,
+        -0.003
+      ],
+      "to": [
+        16.0,
+        15.0,
+        -0.002
+      ]
+    }
+  ],
+  "textures": {
+    "front": "gtceu:block/overlay/appeng/me_buffer_hatch",
+    "particle": "gtceu:block/overlay/machine/overlay_hatch",
+    "tint": "gtlmodular:block/overlay/nanochip_port_tint"
+  }
+}

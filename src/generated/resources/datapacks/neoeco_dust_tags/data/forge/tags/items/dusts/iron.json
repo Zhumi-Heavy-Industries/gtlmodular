@@ -1,0 +1,10 @@
+{
+  "remove": [
+    {
+      "id": "neoecoae:iron_dust",
+      "required": false
+    }
+  ],
+  "replace": false,
+  "values": []
+}

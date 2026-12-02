@@ -2,21 +2,15 @@ package com.gtlmodular.client.gui.terminal.print;
 
 import net.minecraft.client.gui.GuiGraphics;
 
-/**
- * v31 印刷档案版基础图元（稳妥版）。
- *
- * <p>教训：自绘 QUADS 顶点流一旦出现退化/绕序问题，会被剔除或拼出横跨整屏的伪三角形。
- * 因此这里所有形状最终都落到原版 {@link GuiGraphics#fill} 上：
- * 直线用 Bresenham 逐像素、圆/椭圆用扫描线或逐点、多边形用扫描线填充。
- * 性能靠 {@code drawManaged} 合并，视觉上无抗锯齿但符合印刷版式。
- */
+import com.mojang.math.Axis;
+
+import java.util.Arrays;
+
 public final class TerminalDraw {
 
     private TerminalDraw() {}
 
     private static final float TAU = (float) (Math.PI * 2);
-
-    // ────────────────────────────── 矩形 / 线
 
     public static void rect(GuiGraphics g, float x, float y, float w, float h, int color) {
         int x0 = Math.round(x), y0 = Math.round(y);
@@ -47,8 +41,9 @@ public final class TerminalDraw {
     }
 
     /** 任意方向直线：姿态旋转后一次 fill，避免长射线逐像素调用数百次。 */
-    public static void line(GuiGraphics g, float x1, float y1, float x2, float y2,
-                            float thickness, int color) {
+    public static void line(
+        GuiGraphics g, float x1, float y1, float x2, float y2, float thickness, int color
+    ) {
         float dx = x2 - x1, dy = y2 - y1;
         float len = (float) Math.sqrt(dx * dx + dy * dy);
         if (len < 0.5f) {
@@ -57,7 +52,7 @@ public final class TerminalDraw {
         }
         g.pose().pushPose();
         g.pose().translate((x1 + x2) * 0.5f, (y1 + y2) * 0.5f, 0f);
-        g.pose().mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.atan2(dy, dx)));
+        g.pose().mulPose(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
         int w = Math.max(1, Math.round(len));
         int h = Math.max(1, Math.round(thickness));
         g.fill(-w / 2, -h / 2, (w + 1) / 2, (h + 1) / 2, color);
@@ -68,8 +63,9 @@ public final class TerminalDraw {
         g.fill(x, y, x + 1, y + 1, color);
     }
 
-    public static void dashedH(GuiGraphics g, float x1, float x2, float y,
-                               float dash, float gap, int color) {
+    public static void dashedH(
+        GuiGraphics g, float x1, float x2, float y, float dash, float gap, int color
+    ) {
         float x = Math.min(x1, x2), end = Math.max(x1, x2);
         while (x < end) {
             hline(g, x, Math.min(x + dash, end), y, color);
@@ -77,8 +73,9 @@ public final class TerminalDraw {
         }
     }
 
-    public static void dashedV(GuiGraphics g, float x, float y1, float y2,
-                               float dash, float gap, int color) {
+    public static void dashedV(
+        GuiGraphics g, float x, float y1, float y2, float dash, float gap, int color
+    ) {
         float y = Math.min(y1, y2), end = Math.max(y1, y2);
         while (y < end) {
             vline(g, x, y, Math.min(y + dash, end), color);
@@ -86,37 +83,49 @@ public final class TerminalDraw {
         }
     }
 
-    public static void dashedRect(GuiGraphics g, float x, float y, float w, float h,
-                                  float dash, float gap, int color) {
+    public static void dashedRect(
+        GuiGraphics g, float x, float y, float w, float h, float dash, float gap, int color
+    ) {
         dashedH(g, x, x + w, y, dash, gap, color);
         dashedH(g, x, x + w, y + h - 1, dash, gap, color);
         dashedV(g, x, y, y + h, dash, gap, color);
         dashedV(g, x + w - 1, y, y + h, dash, gap, color);
     }
 
-    // ────────────────────────────── 圆 / 弧 / 椭圆
-
     public static void fillCircle(GuiGraphics g, float cx, float cy, float r, int color) {
         int ri = Math.round(r);
         for (int dy = -ri; dy <= ri; dy++) {
             int dx = (int) Math.sqrt(Math.max(0, ri * ri - dy * dy));
-            g.fill(Math.round(cx) - dx, Math.round(cy) + dy,
-                    Math.round(cx) + dx + 1, Math.round(cy) + dy + 1, color);
+            g.fill(
+                Math.round(cx) - dx,
+                Math.round(cy) + dy,
+                Math.round(cx) + dx + 1,
+                Math.round(cy) + dy + 1,
+                color
+            );
         }
     }
 
-    public static void fillEllipse(GuiGraphics g, float cx, float cy, float rx, float ry, int color) {
+    public static void fillEllipse(
+        GuiGraphics g, float cx, float cy, float rx, float ry, int color
+    ) {
         int ryi = Math.round(ry);
         for (int dy = -ryi; dy <= ryi; dy++) {
             float k = 1f - (dy * dy) / (float) (ryi * ryi + 1);
             int dx = Math.round(rx * (float) Math.sqrt(Math.max(0, k)));
-            g.fill(Math.round(cx) - dx, Math.round(cy) + dy,
-                    Math.round(cx) + dx + 1, Math.round(cy) + dy + 1, color);
+            g.fill(
+                Math.round(cx) - dx,
+                Math.round(cy) + dy,
+                Math.round(cx) + dx + 1,
+                Math.round(cy) + dy + 1,
+                color
+            );
         }
     }
 
-    /** Full ring via scanlines: O(radius) fills instead of O(circumference) point fills. */
-    public static void ring(GuiGraphics g, float cx, float cy, float r, float thickness, int color) {
+    public static void ring(
+        GuiGraphics g, float cx, float cy, float r, float thickness, int color
+    ) {
         if (r <= 0) return;
         int outer = Math.max(1, Math.round(r + thickness * 0.5f));
         int inner = Math.max(0, Math.round(r - thickness * 0.5f));
@@ -141,8 +150,16 @@ public final class TerminalDraw {
         }
     }
 
-    public static void arc(GuiGraphics g, float cx, float cy, float r,
-                           float startDeg, float endDeg, float thickness, int color) {
+    public static void arc(
+        GuiGraphics g,
+        float cx,
+        float cy,
+        float r,
+        float startDeg,
+        float endDeg,
+        float thickness,
+        int color
+    ) {
         if (r <= 0) return;
         float start = (float) Math.toRadians(startDeg);
         float end = (float) Math.toRadians(endDeg);
@@ -153,14 +170,19 @@ public final class TerminalDraw {
             float rr = r + l - (layers - 1) / 2f;
             for (int i = 0; i <= steps; i++) {
                 float a = start + (end - start) * i / steps;
-                dot(g, Math.round(cx + (float) Math.cos(a) * rr),
-                        Math.round(cy + (float) Math.sin(a) * rr), color);
+                dot(
+                    g,
+                    Math.round(cx + (float) Math.cos(a) * rr),
+                    Math.round(cy + (float) Math.sin(a) * rr),
+                    color
+                );
             }
         }
     }
 
-    public static void ellipseRing(GuiGraphics g, float cx, float cy, float rx, float ry,
-                                   float thickness, int color) {
+    public static void ellipseRing(
+        GuiGraphics g, float cx, float cy, float rx, float ry, float thickness, int color
+    ) {
         int orx = Math.max(1, Math.round(rx + thickness * 0.5f));
         int ory = Math.max(1, Math.round(ry + thickness * 0.5f));
         int irx = Math.max(0, Math.round(rx - thickness * 0.5f));
@@ -187,8 +209,9 @@ public final class TerminalDraw {
         }
     }
 
-    public static void dottedRing(GuiGraphics g, float cx, float cy, float r,
-                                  float dot, float gapDeg, int color) {
+    public static void dottedRing(
+        GuiGraphics g, float cx, float cy, float r, float dot, float gapDeg, int color
+    ) {
         int count = Math.max(4, (int) (360f / gapDeg));
         int size = Math.max(1, Math.round(dot));
         for (int i = 0; i < count; i++) {
@@ -199,8 +222,16 @@ public final class TerminalDraw {
         }
     }
 
-    public static void dashedRing(GuiGraphics g, float cx, float cy, float r, float thickness,
-                                  float dashDeg, float gapDeg, int color) {
+    public static void dashedRing(
+        GuiGraphics g,
+        float cx,
+        float cy,
+        float r,
+        float thickness,
+        float dashDeg,
+        float gapDeg,
+        int color
+    ) {
         float angle = 0f;
         while (angle < 360f) {
             float end = Math.min(angle + dashDeg, 360f);
@@ -209,9 +240,6 @@ public final class TerminalDraw {
         }
     }
 
-    // ────────────────────────────── 多边形 / 笔刷
-
-    /** 扫描线填充任意简单多边形（点集 x0,y0,x1,y1,...）。 */
     public static void polygon(GuiGraphics g, float[] pts, int color) {
         int n = pts.length / 2;
         if (n < 3) return;
@@ -235,7 +263,7 @@ public final class TerminalDraw {
                 }
             }
             if (count < 2) continue;
-            java.util.Arrays.sort(xs, 0, count);
+            Arrays.sort(xs, 0, count);
             for (int k = 0; k + 1 < count; k += 2) {
                 int a = Math.round(xs[k]), b = Math.round(xs[k + 1]);
                 if (b > a) g.fill(a, y, b, y + 1, color);

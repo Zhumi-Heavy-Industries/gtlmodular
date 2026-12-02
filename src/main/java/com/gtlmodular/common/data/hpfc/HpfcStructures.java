@@ -8,4095 +8,4030 @@ import com.gregtechceu.gtceu.api.pattern.MultiblockState;
 import com.gregtechceu.gtceu.api.pattern.Predicates;
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
-import com.gtlmodular.GTLModular;
-import com.gtlmodular.common.data.thread.ThreadHatchMachines;
-import com.lowdragmc.lowdraglib.utils.BlockInfo;
-import com.tterrag.registrate.util.entry.BlockEntry;
+
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import com.gtlmodular.GTLModular;
+import com.gtlmodular.common.data.fuel.AccelerateHatches;
+import com.gtlmodular.common.data.fuel.OverclockHatches;
+import com.gtlmodular.common.data.thread.ThreadHatchMachines;
+import com.lowdragmc.lowdraglib.utils.BlockInfo;
+import com.tterrag.registrate.util.entry.BlockEntry;
+
 import java.util.Collection;
 
-/**
- * GTO「高维等离子聚变核心」（{@code gtocore:hyperdimensional_plasma_fusion_core}）的结构 ——
- * <b>1:1 照搬</b> GTO 的 {@code pattern/hyperdimensional_plasma_fusion_core.mbs}。
- *
- * <h2>取证</h2>
- * <ul>
- *   <li>结构文件：GTO jar（{@code gtocore-forge-1.20.1-26.10.1.jar} / {@code gtocore-0.5.6-pre2.jar}）内的
- *       {@code pattern/hyperdimensional_plasma_fusion_core.mbs}（6,513 B，gzip 后 253,622 B）；
- *       解析器 {@code _scratch/hpfc/parse_mbs.py}（复用恒星炎炀锻炉/奈亚之触同一套格式取证）。</li>
- *   <li>格式：{@code FF FF FF FF | 0F | ver=1 | charDir=2(LEFT) | stringDir=0(UP) | aisleDir=4(FRONT) |
- *       LEB(aisleCount=47) | LEB(stringsPerAisle=83)}，随后每行 {@code [0x00][1 字节长度][字符]}，
- *       片与片之间 1 字节标记（值 0x53）。每行 63 字符。</li>
- *   <li>尺寸：<b>63 (X) × 83 (Y) × 47 (Z) = 245,763 格</b>，实心 <b>23,534 格</b>；控制器
- *       {@code U} 恰好 1 格，位于 <b>x=31 / y=2 / z=30</b>（底部正中、朝 +Z 的凹腔内，
- *       正前方 z=31 起是连通的开放腔体）。</li>
- *   <li>朝向：<b>直转，不做任何轴颠倒</b>（charDir=LEFT / stringDir=UP / aisleDir=FRONT 与
- *       GTO 的 {@code MultiBlockFileReader} / 我方 {@code FactoryBlockPattern.start()} 默认一致；
- *       与奈亚拉托提普之触同一套字节码取证，见 {@code _scratch/tentacle/struct_报告.md}）。</li>
- *   <li>谓词绑定：GTO {@code MultiBlockD.java:155-176} 的
- *       {@code HYPERDIMENSIONAL_PLASMA_FUSION_CORE}（与 jar 字节码一致）。</li>
- * </ul>
- *
- * <h2>符号表（GTO → 我方）</h2>
- * <table border="1">
- *   <caption>21 个符号位；缺件只有 3 类（16 色 ABS 机壳 + 2 件陶瓷方块，见 {@link HpfcBlocks}）</caption>
- *   <tr><th>符号</th><th>GTO</th><th>我方</th><th>格数</th></tr>
- *   <tr><td>A / H</td><td>超维度机械方块</td><td>{@code gtlcore:dimensionally_transcendent_casing}</td><td>2916 / 1839</td></tr>
- *   <tr><td>B</td><td>超维度机械方块 + 并行仓 + 线程激光仓（含常规 IO/能源/激光）</td>
- *       <td>同上 + 并行仓 + 物品/流体/能源/激光仓 + <b>1 个线程仓</b>
- *       （{@code gtlmodular:thread_hatch_<tier>}）</td><td>89</td></tr>
- *   <tr><td>C</td><td>安普洛（=中子素）框架</td><td>{@code gtceu:neutronium_frame}</td><td>1651</td></tr>
- *   <tr><td>D</td><td>超临界外壳（SPS 外壳）</td><td>{@code gtlcore:sps_casing}</td><td>4794</td></tr>
- *   <tr><td>E</td><td>任意 ABS 彩色机械外壳（16 色）</td><td><b>{@code gtlmodular:abs_*_casing}（新造 16 色）</b></td><td>2174</td></tr>
- *   <tr><td>F</td><td>碳酸锶陶瓷射线吸收机械方块</td>
- *       <td><b>{@code gtlmodular:strontium_carbonate_ceramic_ray_absorbing_mechanical_cube}（新造）</b></td><td>364</td></tr>
- *   <tr><td>G</td><td>聚变玻璃</td><td>{@code gtceu:fusion_glass}</td><td>1357</td></tr>
- *   <tr><td>I</td><td>高能机器外壳</td><td>{@code gtceu:high_power_casing}</td><td>741</td></tr>
- *   <tr><td>J</td><td>分子线圈</td><td>{@code kubejs:molecular_coil}</td><td>436</td></tr>
- *   <tr><td>K</td><td>硅岩框架</td><td>{@code gtceu:naquadria_frame}</td><td>502</td></tr>
- *   <tr><td>L</td><td>超能核心</td><td>{@code gtlcore:hyper_core}</td><td>209</td></tr>
- *   <tr><td>M</td><td>维度桥接方块</td><td>{@code kubejs:dimensional_bridge_casing}</td><td>130</td></tr>
- *   <tr><td>N</td><td>橙色 ABS 机械外壳</td><td><b>{@code gtlmodular:abs_orange_casing}（新造）</b></td><td>120</td></tr>
- *   <tr><td>O</td><td>高强度混凝土</td><td>{@code kubejs:high_strength_concrete}</td><td>288</td></tr>
- *   <tr><td>P</td><td>加热线圈（任意）</td><td>{@code Predicates.heatingCoils()}</td><td>551</td></tr>
- *   <tr><td>Q</td><td>氧化钴陶瓷坚固导热机械方块</td>
- *       <td><b>{@code gtlmodular:cobalt_oxide_ceramic_strong_thermally_conductive_mechanical_block}（新造）</b></td><td>356</td></tr>
- *   <tr><td>R</td><td>铼强化聚能玻璃</td><td>{@code gtlcore:rhenium_reinforced_energy_glass}</td><td>4980</td></tr>
- *   <tr><td>S</td><td>中空机械方块</td><td>{@code kubejs:hollow_casing}</td><td>12</td></tr>
- *   <tr><td>T</td><td>维度注入机械方块</td><td>{@code gtlcore:dimension_injection_casing}</td><td>24</td></tr>
- *   <tr><td>U</td><td>控制器</td><td>{@code gtlmodular:hyperdimensional_plasma_fusion_core}</td><td>1</td></tr>
- *   <tr><td>空格</td><td>不判定</td><td>{@code Predicates.any()}</td><td>222,229</td></tr>
- * </table>
- *
- * <p><b>方块解析时机</b>：{@code .pattern(...)} 在注册期只登记一个 memoize 的 supplier，{@link #build}
- * 到第一次结构判定 / 首次打开 JEI 预览才执行 —— 那时所有模组的方块（含 KubeJS）都已就位。
- * 因此每个符号都直接用 GTCEu 原生的 {@link Predicates#blocks(Block...)}；只有「按 id 取不到方块」时
- * 才退回 {@link #lazy(String, String)} 兜底并记 error，不会崩服。
- */
 public final class HpfcStructures {
 
-    /** X（结构宽度，行内字符数）。 */
     static final int WIDTH = 63;
-    /** Y（结构高度，每片行数）。 */
     static final int HEIGHT = 83;
-    /** Z（结构厚度，片数）。 */
     static final int LENGTH = 47;
 
-    private HpfcStructures() {
-    }
+    private HpfcStructures() {}
 
-    /**
-     * 结构层数据本体（{@code slices[z][y]}，每格一整行 63 字符，{@code z=0} 最背面、{@code z=46} 正面）。
-     *
-     * <p><b>为什么公开</b>：与奈亚/恒星同一口径 —— 客户端特效 / 结构预览若需要同一份真值，直接读这里，
-     * 避免再往 jar 里塞一份 {@code .mbs} 资源造成两份真值。只读，不在热路径上调用。
-     */
     public static String[][] slices() {
         return SLICES;
     }
 
-    /** 47 片 Z 层，每层 83 行（Y=0 在前），行宽 63。数据来自 GTO 的 .mbs，直转无颠倒。 */
     private static final String[][] SLICES = {
-            { // Z=0
-                    "                    EEE                 EEE                    ", // Y=0
-                    "                    E                     E                    ", // Y=1
-                    "                                                               ", // Y=2
-                    "                                                               ", // Y=3
-                    "                                                               ", // Y=4
-                    "                                                               ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=1
-                    "                   EEEEE               EEEEE                   ", // Y=0
-                    "                   ENN                   NNE                   ", // Y=1
-                    "                   E                       E                   ", // Y=2
-                    "                                                               ", // Y=3
-                    "                                                               ", // Y=4
-                    "                                                               ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=2
-                    "                  EEEEEEE             EEEEEEE                  ", // Y=0
-                    "                  E  NE                 EN  E                  ", // Y=1
-                    "                  ENN                     NNE                  ", // Y=2
-                    "                  E                         E                  ", // Y=3
-                    "                                                               ", // Y=4
-                    "                                                               ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=3
-                    "                 EEEEEEEEE           EEEEEEEEE                 ", // Y=0
-                    "                 E    EE               EE    E                 ", // Y=1
-                    "                 E  NE                   EN  E                 ", // Y=2
-                    "                 ENN                       NNE                 ", // Y=3
-                    "                 E                           E                 ", // Y=4
-                    "                                                               ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=4
-                    "                EEEEEEEEEEE         EEEEEEEEEEE                ", // Y=0
-                    "                E      EE             EE      E                ", // Y=1
-                    "                E    EE                 EE    E                ", // Y=2
-                    "                E  NE                     EN  E                ", // Y=3
-                    "                ENN                         NNE                ", // Y=4
-                    "                E                             E                ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=5
-                    "               EEEEEEEEEEEE         EEEEEEEEEEEE               ", // Y=0
-                    "               E        NN           NN        E               ", // Y=1
-                    "               E      EE               EE      E               ", // Y=2
-                    "               E    EE                   EE    E               ", // Y=3
-                    "               E  NE                       EN  E               ", // Y=4
-                    "               ENN                           NNE               ", // Y=5
-                    "               E                               E               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                              FFF                              ", // Y=31
-                    "                              FMF                              ", // Y=32
-                    "                              FFF                              ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                              FFF                              ", // Y=55
-                    "                              FMF                              ", // Y=56
-                    "                              FFF                              ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=6
-                    "              DEEEEEEEEEEEE         EEEEEEEEEEEED              ", // Y=0
-                    "              D          NE         EN          D              ", // Y=1
-                    "              D        NN             NN        D              ", // Y=2
-                    "              D      EE                 EE      D              ", // Y=3
-                    "              D    EE                     EE    D              ", // Y=4
-                    "              D  NE                         EN  D              ", // Y=5
-                    "              DEE                             EED              ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                              DDDKKKKK                         ", // Y=31
-                    "                              DMDDDDDDD                        ", // Y=32
-                    "                              DDDKKKKK                         ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                         KKKKKDDD                              ", // Y=55
-                    "                        DDDDDDDMD                              ", // Y=56
-                    "                         KKKKKDDD                              ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=7
-                    "             DDDEEEEEEEEEE           EEEEEEEEEEDDD             ", // Y=0
-                    "             DGD         E           E         DGD             ", // Y=1
-                    "              GD        NE           EN        DG              ", // Y=2
-                    "             DGD      NN               NN      DGD             ", // Y=3
-                    "              GD    EE                   EE    DG              ", // Y=4
-                    "             DGD EEE                       EEE DGD             ", // Y=5
-                    "             DDDEEC                         CEEDDD             ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                               L                               ", // Y=31
-                    "                              LML     DDD                      ", // Y=32
-                    "                               L                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                               L                               ", // Y=55
-                    "                      DDD     LML                              ", // Y=56
-                    "                               L                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=8
-                    "            DDDDDEEEEEEEE             EEEEEEEEDDDDD            ", // Y=0
-                    "            DGG D       E             E       D GGD            ", // Y=1
-                    "             GG D       E             E       D GG             ", // Y=2
-                    "            DGG D      NE             EN      D GGD            ", // Y=3
-                    "             GG D    NN                 NN    D GG             ", // Y=4
-                    "            DGG D EEE                     EEE D GGD            ", // Y=5
-                    "           ADDDDDEEC                       CEEDDDDDA           ", // Y=6
-                    "           A   CCCC                         CCCC   A           ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                               M        DDD                    ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                    DDD        M                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=9
-                    "           DDDDDDDEEEEEE  AAAAAAAAAAA  EEEEEEDDDDDDD           ", // Y=0
-                    "           DGG   D     E  A         A  E     D   GGD           ", // Y=1
-                    "            GG   D     E  A         A  E     D   GG            ", // Y=2
-                    "           DGG   D     E  A         A  E     D   GGD           ", // Y=3
-                    "            GG   D    NE  A         A  EN    D   GG            ", // Y=4
-                    "           DGG   D ENN    A         A    NNE D   GGD           ", // Y=5
-                    "          ADDDDDDDEE      AAAAAAAAAAA      EEDDDDDDDA          ", // Y=6
-                    "          AAACC   C            A            C   CCAAA          ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                               M          DDD                  ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                  DDD          M                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=10
-                    "          DDDDDDDDDEEEE  AAOOOOOOOOOAA  EEEEDDDDDDDDD          ", // Y=0
-                    "          DGG     D   E   A         A   E   D     GGD          ", // Y=1
-                    "           GG     D   E   A         A   E   D     GG           ", // Y=2
-                    "          DGG     D   E   A         A   E   D     GGD          ", // Y=3
-                    "           GG     D   E   A         A   E   D     GG           ", // Y=4
-                    "          DGG     D  NE   A         A   EN  D     GGD          ", // Y=5
-                    "          DDDDDDDDDEE    AAAAAAAAAAAAA    EEDDDDDDDDD          ", // Y=6
-                    "            AAC   C            A            C   CAA            ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                     KK                 KK                     ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                            DD                 ", // Y=32
-                    "                                                               ", // Y=33
-                    "                     KK                 KK                     ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                     KK                 KK                     ", // Y=54
-                    "                                                               ", // Y=55
-                    "                 DD                                            ", // Y=56
-                    "                                                               ", // Y=57
-                    "                     KK                 KK                     ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=11
-                    "         DDDDDDDDDDDEE  AFAOOOOOOOOOAFA  EEDDDDDDDDDDD         ", // Y=0
-                    "         DGG IIIII D E   GC         CG   E D IIIII GGD         ", // Y=1
-                    "          GG C C C D E   G           G   E D C C C GG          ", // Y=2
-                    "         DGG C C C D E   G           G   E D C C C GGD         ", // Y=3
-                    "          GG C C C D E   G           G   E D C C C GG          ", // Y=4
-                    "         DGG IIIII D E   GC         CG   E D IIIII GGD         ", // Y=5
-                    "         DDDDDDDDDDDEE  AFAGGGGGGGGGAFA  EEDDDDDDDDDDD         ", // Y=6
-                    "             AA   C     AA    AAA    AA     C   AA             ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                      HLH             HLH                      ", // Y=29
-                    "                   HKKHMH             HMHKKH                   ", // Y=30
-                    "                      HLH             HLH                      ", // Y=31
-                    "                                             D                 ", // Y=32
-                    "                      HLH             HLH                      ", // Y=33
-                    "                   HKKHMH             HMHKKH                   ", // Y=34
-                    "                      HLH             HLH                      ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                      HLH             HLH                      ", // Y=53
-                    "                   HKKHMH             HMHKKH                   ", // Y=54
-                    "                      HLH             HLH                      ", // Y=55
-                    "                 D                                             ", // Y=56
-                    "                      HLH             HLH                      ", // Y=57
-                    "                   HKKHMH             HMHKKH                   ", // Y=58
-                    "                      HLH             HLH                      ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=12
-                    "        DDDDDDDDDDDDD  AFFAOOOOOOOOOAFFA  DDDDDDDDDDDDD        ", // Y=0
-                    "        DGG  ILILI  D   GG           GG   D  ILILI  GGD        ", // Y=1
-                    "        DGG   LCLC  D   GGC         CGG   D  CLCL   GGD        ", // Y=2
-                    "        DGG   LCLC  D   GG           GG   D  CLCL   GGD        ", // Y=3
-                    "        DGG   LCLC  D   GGC         CGG   D  CLCL   GGD        ", // Y=4
-                    "        DGG  ILILI  D   GG           GG   D  ILILI  GGD        ", // Y=5
-                    "        DDDDDDDDDDDDD  AFFAGGGGGGGGGAFFA  DDDDDDDDDDDDD        ", // Y=6
-                    "              AACC       AA  AA AA  AA       CCAA              ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                  HH KK                 KK HH                  ", // Y=30
-                    "                  K                         K                  ", // Y=31
-                    "                  K                         KDD                ", // Y=32
-                    "                  K                         K                  ", // Y=33
-                    "                  HH KK                 KK HH                  ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                  HH KK                 KK HH                  ", // Y=54
-                    "                  K                         K                  ", // Y=55
-                    "                DDK                         K                  ", // Y=56
-                    "                  K                         K                  ", // Y=57
-                    "                  HH KK                 KK HH                  ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=13
-                    "         DDDDDDDDDDD  AFFFAOOOOOOOOOAFFFA  DDDDDDDDDDD         ", // Y=0
-                    "         D   IIIII D   GGG           GGG   D IIIII   D         ", // Y=1
-                    "         D   C CCC D   GGG           GGG   D CCC C   D         ", // Y=2
-                    "         D   C CCC D   GGGC         CGGG   D CCC C   D         ", // Y=3
-                    "         D   C CCC D   GGG           GGG   D CCC C   D         ", // Y=4
-                    "         D   IIIII D   GGG           GGG   D IIIII   D         ", // Y=5
-                    "         DDDDDDDDDDD  AFFFAGGGGGGGGGAFFFA  DDDDDDDDDDD         ", // Y=6
-                    "               AAC       CAAAA   AAAAC       CAA               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                 HH                         HH                 ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                              D                ", // Y=32
-                    "                                                               ", // Y=33
-                    "                 HH                         HH                 ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                 HH                         HH                 ", // Y=54
-                    "                                                               ", // Y=55
-                    "                D                                              ", // Y=56
-                    "                                                               ", // Y=57
-                    "                 HH                         HH                 ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                            IIIIIII                            ", // Y=81
-                    "                            HHHHHHH                            ", // Y=82
-            },
-            { // Z=14
-                    "          DDDDDDDDD  AFFFFAOOOOOOOOOAFFFFA  DDDDDDDDD          ", // Y=0
-                    "          D  ILI  D   GGLG           GLGG   D  ILI  D          ", // Y=1
-                    "          D   LC  D   GGLGC         CGLGG   D  CL   D          ", // Y=2
-                    "          D   LC  D   GGLG           GLGG   D  CL   D          ", // Y=3
-                    "          D   LC  D   GGLGC         CGLGG   D  CL   D          ", // Y=4
-                    "          D  ILI  D   GGLG           GLGG   D  ILI  D          ", // Y=5
-                    "          DDDDDDDDD  AFFFFAGGGGGGGGGAFFFFA  DDDDDDDDD          ", // Y=6
-                    "                AA      CC AA     AA CC      AA                ", // Y=7
-                    "                             HHHHH                             ", // Y=8
-                    "                          IIIRRRRRIII                          ", // Y=9
-                    "                             RRRRR                             ", // Y=10
-                    "                             RRRRR                             ", // Y=11
-                    "                             RRRRR                             ", // Y=12
-                    "                             RRRRR                             ", // Y=13
-                    "                             RRRRR                             ", // Y=14
-                    "                             RRRRR                             ", // Y=15
-                    "                             RRRRR                             ", // Y=16
-                    "                             RRRRR                             ", // Y=17
-                    "                             RRRRR                             ", // Y=18
-                    "                             RRRRR                             ", // Y=19
-                    "                             RRRRR                             ", // Y=20
-                    "                             RRRRR                             ", // Y=21
-                    "                             RRRRR                             ", // Y=22
-                    "                             RRRRR                             ", // Y=23
-                    "                             RRRRR                             ", // Y=24
-                    "                             RRRRR                             ", // Y=25
-                    "                             RRRRR                             ", // Y=26
-                    "                             RRRRR                             ", // Y=27
-                    "                             RRRRR                             ", // Y=28
-                    "                             RRRRR                             ", // Y=29
-                    "                 H           RRRRR           H                 ", // Y=30
-                    "                          IIIRRRRRIII                          ", // Y=31
-                    "                             HHSHH            DD               ", // Y=32
-                    "                          IIIRRRRRIII                          ", // Y=33
-                    "                 H           RRRRR           H                 ", // Y=34
-                    "                             RRRRR                             ", // Y=35
-                    "                             RRRRR                             ", // Y=36
-                    "                             RRRRR                             ", // Y=37
-                    "                             RRRRR                             ", // Y=38
-                    "                             RRRRR                             ", // Y=39
-                    "                             RRRRR                             ", // Y=40
-                    "                             RRRRR                             ", // Y=41
-                    "                             RRRRR                             ", // Y=42
-                    "                             RRRRR                             ", // Y=43
-                    "                             RRRRR                             ", // Y=44
-                    "                             RRRRR                             ", // Y=45
-                    "                             RRRRR                             ", // Y=46
-                    "                             RRRRR                             ", // Y=47
-                    "                             RRRRR                             ", // Y=48
-                    "                             RRRRR                             ", // Y=49
-                    "                             RRRRR                             ", // Y=50
-                    "                             RRRRR                             ", // Y=51
-                    "                             RRRRR                             ", // Y=52
-                    "                             RRRRR                             ", // Y=53
-                    "                 H           RRRRR           H                 ", // Y=54
-                    "                          IIIRRRRRIII                          ", // Y=55
-                    "               DD            HHSHH                             ", // Y=56
-                    "                          IIIRRRRRIII                          ", // Y=57
-                    "                 H           RRRRR           H                 ", // Y=58
-                    "                             RRRRR                             ", // Y=59
-                    "                             RRRRR                             ", // Y=60
-                    "                             RRRRR                             ", // Y=61
-                    "                             RRRRR                             ", // Y=62
-                    "                             RRRRR                             ", // Y=63
-                    "                             RRRRR                             ", // Y=64
-                    "                             RRRRR                             ", // Y=65
-                    "                             RRRRR                             ", // Y=66
-                    "                             RRRRR                             ", // Y=67
-                    "                             RRRRR                             ", // Y=68
-                    "                             RRRRR                             ", // Y=69
-                    "                             RRRRR                             ", // Y=70
-                    "                             RRRRR                             ", // Y=71
-                    "                             RRRRR                             ", // Y=72
-                    "                             RRRRR                             ", // Y=73
-                    "                             RRRRR                             ", // Y=74
-                    "                             RRRRR                             ", // Y=75
-                    "                             RRRRR                             ", // Y=76
-                    "                             RRRRR                             ", // Y=77
-                    "                             RRRRR                             ", // Y=78
-                    "                          IIIRRRRRIII                          ", // Y=79
-                    "                             HHSHH                             ", // Y=80
-                    "                          IIIGGGGGIII                          ", // Y=81
-                    "                          HHHHHGHHHHH                          ", // Y=82
-            },
-            { // Z=15
-                    "           DDDDDDD  AFFFFFAOOOOOOOOOAFFFFFA  DDDDDDD           ", // Y=0
-                    "           D III D   GGLGGC         CGGLGG   D III D           ", // Y=1
-                    "           D CCC D   GGLGG           GGLGG   D CCC D           ", // Y=2
-                    "           D CCC D   GGLGG           GGLGG   D CCC D           ", // Y=3
-                    "           D CCC D   GGLGG           GGLGG   D CCC D           ", // Y=4
-                    "           D III D   GGLGGC         CGGLGG   D III D           ", // Y=5
-                    "           DDDDDDD  AFFFFFAGGGGGGGGGAFFFFFA  DDDDDDD           ", // Y=6
-                    "                 AA    CC   AA   AA   CC    AA                 ", // Y=7
-                    "                           HHHHMHHHH                           ", // Y=8
-                    "                        IIIRRR   RRRIII                        ", // Y=9
-                    "                           RRR   RRR                           ", // Y=10
-                    "                           RRR   RRR                           ", // Y=11
-                    "                           RRR   RRR                           ", // Y=12
-                    "                           RRR   RRR                           ", // Y=13
-                    "                           RRR   RRR                           ", // Y=14
-                    "                           RRR   RRR                           ", // Y=15
-                    "                           RRR   RRR                           ", // Y=16
-                    "                           RRR   RRR                           ", // Y=17
-                    "                           RRR   RRR                           ", // Y=18
-                    "                           RRR   RRR                           ", // Y=19
-                    "                           RRR   RRR                           ", // Y=20
-                    "                           RRR   RRR                           ", // Y=21
-                    "                           RRR   RRR                           ", // Y=22
-                    "                           RRR   RRR                           ", // Y=23
-                    "                           RRR   RRR                           ", // Y=24
-                    "                           RRR   RRR                           ", // Y=25
-                    "                           RRR   RRR                           ", // Y=26
-                    "                           RRR   RRR                           ", // Y=27
-                    "                           RRR   RRR                           ", // Y=28
-                    "                           RRR   RRR                           ", // Y=29
-                    "                HH         RRR   RRR         HH                ", // Y=30
-                    "                K       IIIRRR   RRRIII       K                ", // Y=31
-                    "                K          HHH   HHH          KDC              ", // Y=32
-                    "                K       IIIRRR   RRRIII       K                ", // Y=33
-                    "                HH         RRR   RRR         HH                ", // Y=34
-                    "                           RRR   RRR                           ", // Y=35
-                    "                           RRR   RRR                           ", // Y=36
-                    "                           RRR   RRR                           ", // Y=37
-                    "                           RRR   RRR                           ", // Y=38
-                    "                           RRR   RRR                           ", // Y=39
-                    "                           RRR   RRR                           ", // Y=40
-                    "                           RRR   RRR                           ", // Y=41
-                    "                           RRR   RRR                           ", // Y=42
-                    "                           RRR   RRR                           ", // Y=43
-                    "                           RRR   RRR                           ", // Y=44
-                    "                           RRR   RRR                           ", // Y=45
-                    "                           RRR   RRR                           ", // Y=46
-                    "                           RRR   RRR                           ", // Y=47
-                    "                           RRR   RRR                           ", // Y=48
-                    "                           RRR   RRR                           ", // Y=49
-                    "                           RRR   RRR                           ", // Y=50
-                    "                           RRR   RRR                           ", // Y=51
-                    "                           RRR   RRR                           ", // Y=52
-                    "                           RRR   RRR                           ", // Y=53
-                    "                HH         RRR   RRR         HH                ", // Y=54
-                    "                K       IIIRRR   RRRIII       K                ", // Y=55
-                    "             CCDK          HHH   HHH          K                ", // Y=56
-                    "                K       IIIRRR   RRRIII       K                ", // Y=57
-                    "                HH         RRR   RRR         HH                ", // Y=58
-                    "                           RRR   RRR                           ", // Y=59
-                    "                           RRR   RRR                           ", // Y=60
-                    "                           RRR   RRR                           ", // Y=61
-                    "                           RRR   RRR                           ", // Y=62
-                    "                           RRR   RRR                           ", // Y=63
-                    "                           RRR   RRR                           ", // Y=64
-                    "                           RRR   RRR                           ", // Y=65
-                    "                           RRR   RRR                           ", // Y=66
-                    "                           RRR   RRR                           ", // Y=67
-                    "                           RRR   RRR                           ", // Y=68
-                    "                           RRR   RRR                           ", // Y=69
-                    "                           RRR   RRR                           ", // Y=70
-                    "                           RRR   RRR                           ", // Y=71
-                    "                           RRR   RRR                           ", // Y=72
-                    "                           RRR   RRR                           ", // Y=73
-                    "                           RRR   RRR                           ", // Y=74
-                    "                           RRR   RRR                           ", // Y=75
-                    "                           RRR   RRR                           ", // Y=76
-                    "                           RRR   RRR                           ", // Y=77
-                    "                           RRR   RRR                           ", // Y=78
-                    "                        IIIRRR   RRRIII                        ", // Y=79
-                    "                           HHHHMHHHH                           ", // Y=80
-                    "                        IIIGGGGGGGGGIII                        ", // Y=81
-                    "                        HHHHHHHGHHHHHHH                        ", // Y=82
-            },
-            { // Z=16
-                    "            DDDDD  AFFFFFFAOOOOOOOOOAFFFFFFA  DDDDD            ", // Y=0
-                    "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ", // Y=1
-                    "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ", // Y=2
-                    "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ", // Y=3
-                    "            D   D   GGLGQQH         HQQGLGG   D   D            ", // Y=4
-                    "            D   D   GGLGQQH         HQQGLGG   D   D            ", // Y=5
-                    "            DDDDD  AFFFFFFAGGGGGGGGGAFFFFFFA  DDDDD            ", // Y=6
-                    "                  AA  CC   CCAA AACC   CC  AA                  ", // Y=7
-                    "                         HHHHHHMHHHHHH                         ", // Y=8
-                    "                       IIRRR       RRRII                       ", // Y=9
-                    "                         RRR       RRR                         ", // Y=10
-                    "                         RRR       RRR                         ", // Y=11
-                    "                         RRR       RRR                         ", // Y=12
-                    "                         RRR       RRR                         ", // Y=13
-                    "                         RRR       RRR                         ", // Y=14
-                    "                         RRR       RRR                         ", // Y=15
-                    "                         RRR       RRR                         ", // Y=16
-                    "                         RRR       RRR                         ", // Y=17
-                    "                         RRR       RRR                         ", // Y=18
-                    "                         RRR       RRR                         ", // Y=19
-                    "                         RRR       RRR                         ", // Y=20
-                    "                         RRR       RRR                         ", // Y=21
-                    "                         RRR       RRR                         ", // Y=22
-                    "                         RRR       RRR                         ", // Y=23
-                    "                         RRR       RRR                         ", // Y=24
-                    "                         RRR       RRR                         ", // Y=25
-                    "                         RRR       RRR                         ", // Y=26
-                    "                         RRR       RRR                         ", // Y=27
-                    "                         RRR       RRR                         ", // Y=28
-                    "                         RRR       RRR                         ", // Y=29
-                    "                H        RRR       RRR        H                ", // Y=30
-                    "                       IIRRR       RRRII                       ", // Y=31
-                    "                         HHH       HHH         DD              ", // Y=32
-                    "                       IIRRR       RRRII                       ", // Y=33
-                    "                H        RRR       RRR        H                ", // Y=34
-                    "                         RRR       RRR                         ", // Y=35
-                    "                         RRR       RRR                         ", // Y=36
-                    "                         RRR       RRR                         ", // Y=37
-                    "                         RRR       RRR                         ", // Y=38
-                    "                         RRR       RRR                         ", // Y=39
-                    "                         RRR       RRR                         ", // Y=40
-                    "                         RRR       RRR                         ", // Y=41
-                    "                         RRR       RRR                         ", // Y=42
-                    "                         RRR       RRR                         ", // Y=43
-                    "                         RRR       RRR                         ", // Y=44
-                    "                         RRR       RRR                         ", // Y=45
-                    "                         RRR       RRR                         ", // Y=46
-                    "                         RRR       RRR                         ", // Y=47
-                    "                         RRR       RRR                         ", // Y=48
-                    "                         RRR       RRR                         ", // Y=49
-                    "                         RRR       RRR                         ", // Y=50
-                    "                         RRR       RRR                         ", // Y=51
-                    "                         RRR       RRR                         ", // Y=52
-                    "                         RRR       RRR                         ", // Y=53
-                    "                H        RRR       RRR        H                ", // Y=54
-                    "                       IIRRR       RRRII                       ", // Y=55
-                    "            CCDD         HHH       HHH                         ", // Y=56
-                    "                       IIRRR       RRRII                       ", // Y=57
-                    "                H        RRR       RRR        H                ", // Y=58
-                    "                         RRR       RRR                         ", // Y=59
-                    "                         RRR       RRR                         ", // Y=60
-                    "                         RRR       RRR                         ", // Y=61
-                    "                         RRR       RRR                         ", // Y=62
-                    "                         RRR       RRR                         ", // Y=63
-                    "                         RRR       RRR                         ", // Y=64
-                    "                         RRR       RRR                         ", // Y=65
-                    "                         RRR       RRR                         ", // Y=66
-                    "                         RRR       RRR                         ", // Y=67
-                    "                         RRR       RRR                         ", // Y=68
-                    "                         RRR       RRR                         ", // Y=69
-                    "                         RRR       RRR                         ", // Y=70
-                    "                         RRR       RRR                         ", // Y=71
-                    "                         RRR       RRR                         ", // Y=72
-                    "                         RRR       RRR                         ", // Y=73
-                    "                         RRR       RRR                         ", // Y=74
-                    "                         RRR       RRR                         ", // Y=75
-                    "                         RRR       RRR                         ", // Y=76
-                    "                         RRR       RRR                         ", // Y=77
-                    "                         RRR       RRR                         ", // Y=78
-                    "                       IIRRR       RRRII                       ", // Y=79
-                    "                         HHHHHHMHHHHHH                         ", // Y=80
-                    "                       IIGGGGGGGGGGGGGII                       ", // Y=81
-                    "                       HHHHHHHHGHHHHHHHH                       ", // Y=82
-            },
-            { // Z=17
-                    "             DDD  AFFFFFFFAOOOOOOOOOAFFFFFFFA  DDD             ", // Y=0
-                    "             D D   GGGGGQQH         HQQGGGGG   D D             ", // Y=1
-                    "             D D   GGGGGQQH         HQQGGGGG   D D             ", // Y=2
-                    "             D D   GGGGGQQHBBBBBBBBBHQQGGGGG   D D             ", // Y=3
-                    "             D D   GGGGGQQH         HQQGGGGG   D D             ", // Y=4
-                    "             D D   GGGGGQQH         HQQGGGGG   D D             ", // Y=5
-                    "             DDD  AFFFFFFFAIIIIIIIIIAFFFFFFFA  DDD             ", // Y=6
-                    "                   AACC   CC  AAA  CC   CCAA                   ", // Y=7
-                    "                        HHHHHHHMHHHHHHH                        ", // Y=8
-                    "                       IRR           RRI                       ", // Y=9
-                    "                        RR           RR                        ", // Y=10
-                    "                        RR           RR                        ", // Y=11
-                    "                        RR           RR                        ", // Y=12
-                    "                        RR           RR                        ", // Y=13
-                    "                        RR           RR                        ", // Y=14
-                    "                        RR           RR                        ", // Y=15
-                    "                        RR           RR                        ", // Y=16
-                    "                        RR           RR                        ", // Y=17
-                    "                        RR           RR                        ", // Y=18
-                    "                        RR           RR                        ", // Y=19
-                    "                        RR           RR                        ", // Y=20
-                    "                        RR           RR                        ", // Y=21
-                    "                        RR           RR                        ", // Y=22
-                    "                        RR           RR                        ", // Y=23
-                    "                        RR           RR                        ", // Y=24
-                    "                        RR           RR                        ", // Y=25
-                    "                        RR           RR                        ", // Y=26
-                    "                        RR           RR                        ", // Y=27
-                    "                        RR           RR                        ", // Y=28
-                    "                        RR           RR                        ", // Y=29
-                    "               HH       RR           RR       HH               ", // Y=30
-                    "                       IRR           RRI                       ", // Y=31
-                    "                        HH           HH         D              ", // Y=32
-                    "                       IRR           RRI                       ", // Y=33
-                    "               HH       RR           RR       HH               ", // Y=34
-                    "                        RR           RR                        ", // Y=35
-                    "                        RR           RR                        ", // Y=36
-                    "                        RR           RR                        ", // Y=37
-                    "                        RR           RR                        ", // Y=38
-                    "                        RR           RR                        ", // Y=39
-                    "                        RR           RR                        ", // Y=40
-                    "                        RR           RR                        ", // Y=41
-                    "                        RR           RR                        ", // Y=42
-                    "                        RR           RR                        ", // Y=43
-                    "                        RR           RR                        ", // Y=44
-                    "                        RR           RR                        ", // Y=45
-                    "                        RR           RR                        ", // Y=46
-                    "                        RR           RR                        ", // Y=47
-                    "                        RR           RR                        ", // Y=48
-                    "                        RR           RR                        ", // Y=49
-                    "                        RR           RR                        ", // Y=50
-                    "                        RR           RR                        ", // Y=51
-                    "                        RR           RR                        ", // Y=52
-                    "                        RR           RR                        ", // Y=53
-                    "               HH       RR           RR       HH               ", // Y=54
-                    "                       IRR           RRI                       ", // Y=55
-                    "           CC D         HH           HH                        ", // Y=56
-                    "                       IRR           RRI                       ", // Y=57
-                    "               HH       RR           RR       HH               ", // Y=58
-                    "                        RR           RR                        ", // Y=59
-                    "                        RR           RR                        ", // Y=60
-                    "                        RR           RR                        ", // Y=61
-                    "                        RR           RR                        ", // Y=62
-                    "                        RR           RR                        ", // Y=63
-                    "                        RR           RR                        ", // Y=64
-                    "                        RR           RR                        ", // Y=65
-                    "                        RR           RR                        ", // Y=66
-                    "                        RR           RR                        ", // Y=67
-                    "                        RR           RR                        ", // Y=68
-                    "                        RR           RR                        ", // Y=69
-                    "                        RR           RR                        ", // Y=70
-                    "                        RR           RR                        ", // Y=71
-                    "                        RR           RR                        ", // Y=72
-                    "                        RR           RR                        ", // Y=73
-                    "                        RR           RR                        ", // Y=74
-                    "                        RR           RR                        ", // Y=75
-                    "                        RR           RR                        ", // Y=76
-                    "                        RR           RR                        ", // Y=77
-                    "                        RR           RR                        ", // Y=78
-                    "                       IRR           RRI                       ", // Y=79
-                    "                        HHHHHHHMHHHHHHH                        ", // Y=80
-                    "                       IGGGGGGGGGGGGGGGI                       ", // Y=81
-                    "                       HHHHHHHHGHHHHHHHH                       ", // Y=82
-            },
-            { // Z=18
-                    "  AAAAAAAAAAAADC AAAAAAAAAAHHHHHHHHHAAAAAAAAAA CDAAAAAAAAAAAA  ", // Y=0
-                    "        C    ADC AAC   CHHAGIGGGGGIGAHHC   CAA CDA    C        ", // Y=1
-                    "        C   A DC AA C C HHAGIGGGGGIGAHH C C AA CD A   C        ", // Y=2
-                    "        C  A  DC AA  C  HHAGIGGGGGIGAHH  C  AA CD  A  C        ", // Y=3
-                    "        C A   DC AA C C HHAGIGGGGGIGAHH C C AA CD   A C        ", // Y=4
-                    "        CA    DC AAC   CHHAGIGGGGGIGAHHC   CAA CD    AC        ", // Y=5
-                    "        C A   DC AAAAAAAAAAGIGGGGGIGAAAAAAAAAA CD   A C        ", // Y=6
-                    "        C  A   C    AA   CCHHHHHHHHHCC   AA    C   A  C        ", // Y=7
-                    "        C   A  C        HHHHHHHMHHHHHHH        C  A   C        ", // Y=8
-                    "        C    A C      IIR             RII      C A    C        ", // Y=9
-                    "        C     AC        R             R        CA     C        ", // Y=10
-                    "        C    A C        R             R        C A    C        ", // Y=11
-                    "        C   A  C        R             R        C  A   C        ", // Y=12
-                    "        C  A   C        R             R        C   A  C        ", // Y=13
-                    "        C A    C        R             R        C    A C        ", // Y=14
-                    "        CA     C        R             R        C     AC        ", // Y=15
-                    "   CCCCCCCCCCCCC        R             R        CCCCCCCCCCCCC   ", // Y=16
-                    "        C    AAC        R             R        CAA    C        ", // Y=17
-                    "        C   A  C        R             R        C  A   C        ", // Y=18
-                    "        C  A   C        R             R        C   A  C        ", // Y=19
-                    "        C A    C        R             R        C    A C        ", // Y=20
-                    "        CA    AC        R             R        CA    AC        ", // Y=21
-                    "        C    A C        R             R        C A    C        ", // Y=22
-                    "        C   A  C        R             R        C  A   C        ", // Y=23
-                    "        C  A   C        R             R        C   A  C        ", // Y=24
-                    "        C A    C        R             R        C    A C        ", // Y=25
-                    "        CA    AC        R             R        CA    AC        ", // Y=26
-                    "        C    A C        R             R        C A    C        ", // Y=27
-                    "        C   A  C        R             R        C  A   C        ", // Y=28
-                    "        C  A   C        R             R        C   A  C        ", // Y=29
-                    "        C A    H        R             R        H    A C        ", // Y=30
-                    "        CA            IIR             RII            AC        ", // Y=31
-                    "   CCCCCCCCCCCD         H             H         DCCCCCCCCCCC   ", // Y=32
-                    "        CA            IIR             RII            AC        ", // Y=33
-                    "        C A    H        R             R        H    A C        ", // Y=34
-                    "        C  A   C        R             R        C   A  C        ", // Y=35
-                    "        C   A  C        R             R        C  A   C        ", // Y=36
-                    "        C    A C        R             R        C A    C        ", // Y=37
-                    "        C     AC        R             R        CA     C        ", // Y=38
-                    "        C    A C        R             R        C A    C        ", // Y=39
-                    "        C   A  C        R             R        C  A   C        ", // Y=40
-                    "        C  A   C        R             R        C   A  C        ", // Y=41
-                    "        C A    C        R             R        C    A C        ", // Y=42
-                    "        CA     C        R             R        C     AC        ", // Y=43
-                    "        CCCCCCCC        R             R        CCCCCCCC        ", // Y=44
-                    "        CA     C        R             R        C     AC        ", // Y=45
-                    "        C A    C        R             R        C    A C        ", // Y=46
-                    "        C  A   C        R             R        C   A  C        ", // Y=47
-                    "        C   A  C        R             R        C  A   C        ", // Y=48
-                    "        C    A C        R             R        C A    C        ", // Y=49
-                    "        C     AC        R             R        CA     C        ", // Y=50
-                    "        C    A C        R             R        C A    C        ", // Y=51
-                    "        C   A  C        R             R        C  A   C        ", // Y=52
-                    "        C  A   C        R             R        C   A  C        ", // Y=53
-                    "        C A    H        R             R        H    A C        ", // Y=54
-                    "        CA            IIR             RII            AC        ", // Y=55
-                    "      CCCCCCCCD         H             H         DCCCCCCCC      ", // Y=56
-                    "        CA            IIR             RII            AC        ", // Y=57
-                    "        C A    H        R             R        H    A C        ", // Y=58
-                    "        C  A   C        R             R        C   A  C        ", // Y=59
-                    "        C   A  C        R             R        C  A   C        ", // Y=60
-                    "        C    A C        R             R        C A    C        ", // Y=61
-                    "        C     AC        R             R        CA     C        ", // Y=62
-                    "        C    A C        R             R        C A    C        ", // Y=63
-                    "        C   A  C        R             R        C  A   C        ", // Y=64
-                    "        C  A   C        R             R        C   A  C        ", // Y=65
-                    "        C A    C        R             R        C    A C        ", // Y=66
-                    "        CA     C        R             R        C     AC        ", // Y=67
-                    "        C A    C        R             R        C    A C        ", // Y=68
-                    "        C  A   C        R             R        C   A  C        ", // Y=69
-                    "        C   A  C        R             R        C  A   C        ", // Y=70
-                    "        C    A C        R             R        C A    C        ", // Y=71
-                    "        C     AC        R             R        CA     C        ", // Y=72
-                    "        C    A C        R             R        C A    C        ", // Y=73
-                    "        C   A  C        R             R        C  A   C        ", // Y=74
-                    "        C  A   C        R             R        C   A  C        ", // Y=75
-                    "        C A    C        R             R        C    A C        ", // Y=76
-                    "        CA     C        R             R        C     AC        ", // Y=77
-                    "        A      C        R             R        C      A        ", // Y=78
-                    "       CCCCCCCCC      IIR             RII      CCCCCCCCC       ", // Y=79
-                    "                        HHHHHHHMHHHHHHH                        ", // Y=80
-                    "                      IIGGGGGGGGGGGGGGGII                      ", // Y=81
-                    "                      HHHHHHHHHGHHHHHHHHH                      ", // Y=82
-            },
-            { // Z=19
-                    "AAADDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDAAA", // Y=0
-                    "   DDDDDADDDDDD          IGG       GG           DDDDDDADDDDD   ", // Y=1
-                    "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ", // Y=2
-                    "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ", // Y=3
-                    "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ", // Y=4
-                    "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ", // Y=5
-                    "   DDDDDADDDDDD  AAGGGGGGIGG       GGIGGGGGGAA  DDDDDDADDDDD   ", // Y=6
-                    "   EEEEEADDDDDD      AA CCHH       HHCC AA      DDDDDDAEEEEE   ", // Y=7
-                    "   EEEEEADDDDDD        HHHHHHHHMHHHHHHHH        DDDDDDAEEEEE   ", // Y=8
-                    "   EEEEEADDDDDD       IRR             RRI       DDDDDDAEEEEE   ", // Y=9
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=10
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=11
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=12
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=13
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=14
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=15
-                    "   CEEEEADDDDDDC       RR             RR       CDDDDDDAEEEECC  ", // Y=16
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=17
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=18
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=19
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=20
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=21
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=22
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=23
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=24
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=25
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=26
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=27
-                    "    EEEEADDDDHH        RR             RR        HHDDDDAEEEE    ", // Y=28
-                    "    EEEEADDDHH         RR             RR         HHDDDAEEEE    ", // Y=29
-                    "    EEEEADDDH  H       RR             RR       H  HDDDAEEEE    ", // Y=30
-                    "    EEEEADDDH         IRR             RRI         HDDDAEEEE    ", // Y=31
-                    "   CEEEEADDDHC         HH             HH        DCHDDDAEEEEC   ", // Y=32
-                    "    EEEEADDDH         IRR             RRI         HDDDAEEEE    ", // Y=33
-                    "    EEEEADDDH  H       RR             RR       H  HDDDAEEEE    ", // Y=34
-                    "    EEEEADDDHH         RR             RR         HHDDDAEEEE    ", // Y=35
-                    "     EEEADDDDHH        RR             RR        HHDDDDAEEE     ", // Y=36
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=37
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=38
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=39
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=40
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=41
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=42
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=43
-                    "     EEEADDDDDDC       RR             RR       CDDDDDDAEEE     ", // Y=44
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=45
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=46
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=47
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=48
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=49
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=50
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=51
-                    "      EEADDDDHH        RR             RR        HHDDDDAEE      ", // Y=52
-                    "      EEADDDHH         RR             RR         HHDDDAEE      ", // Y=53
-                    "      EEADDDH  H       RR             RR       H  HDDDAEE      ", // Y=54
-                    "      EEADDDH         IRR             RRI         HDDDAEE      ", // Y=55
-                    "      CEADDDHCD        HH             HH         CHDDDAEC      ", // Y=56
-                    "       EADDDH         IRR             RRI         HDDDAE       ", // Y=57
-                    "       EADDDH  H       RR             RR       H  HDDDAE       ", // Y=58
-                    "       EADDDHH         RR             RR         HHDDDAE       ", // Y=59
-                    "       EADDDDHH        RR             RR        HHDDDDAE       ", // Y=60
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=61
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=62
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=63
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=64
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=65
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=66
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=67
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=68
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=69
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=70
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=71
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=72
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=73
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=74
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=75
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=76
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=77
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=78
-                    "       CADDDDDDC      IRR             RRI      CDDDDDDAC       ", // Y=79
-                    "         AAAAAA        HHHHHHHHMHHHHHHHH        AAAAAA         ", // Y=80
-                    "              A       IGGGGGGGGGGGGGGGGGI       A              ", // Y=81
-                    "                      HHHHHHHHHGHHHHHHHHH                      ", // Y=82
-            },
-            { // Z=20
-                    "ACDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDCA", // Y=0
-                    " CDD          D          II   P P   I           D          DDC ", // Y=1
-                    " CDD         IIIIIIIIIIIIII  PPPPP  I   IIIIIIIIII         DDC ", // Y=2
-                    " CDD          D           I   P P   I           D          DDC ", // Y=3
-                    " CDD          D           I  PPPPP  I           D          DDC ", // Y=4
-                    " CDD         IIIIIIIIIIIIII   P P   I   IIIIIIIIII         DDC ", // Y=5
-                    " CDDDDDDDDDDDDD  AAGGGGGGII  PPPPP  IIGGGGGGAA  DDDDDDDDDDDDDC ", // Y=6
-                    " CEE    D     A      AAAC H   P P   H CAAA      A     D    EEC ", // Y=7
-                    " CEE    D     A        HHHHHRRPMPRRHHHHH        A     D    EEC ", // Y=8
-                    " CEE    D     A       IR    PPPPPPP    RI       A     D    EEC ", // Y=9
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=10
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=11
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=12
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=13
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=14
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=15
-                    " CCE    D     AC       R               R       CA     D    ECC ", // Y=16
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=17
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=18
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=19
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=20
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=21
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=22
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=23
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=24
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=25
-                    "  CCE   D     A        R               R        A     D   ECC  ", // Y=26
-                    "   CE   D     A        R               R        A     D   EC   ", // Y=27
-                    "   CE   D     H        R               R        H     D   EC   ", // Y=28
-                    "   CE   D              R               R              D   EC   ", // Y=29
-                    "   CE   D   HKKK       R               R       KKKH   D   EC   ", // Y=30
-                    "   CE   D             IR               RI             D   EC   ", // Y=31
-                    "   CE   D   HKK        H               H        KKH   D   EC   ", // Y=32
-                    "   CE   D             IR               RI             D   EC   ", // Y=33
-                    "   CE   D   HKKK       R               R       KKKH   D   EC   ", // Y=34
-                    "   CE   D              R               R              D   EC   ", // Y=35
-                    "   CCE  D     H        R               R        H     D  ECC   ", // Y=36
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=37
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=38
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=39
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=40
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=41
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=42
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=43
-                    "    CE  D     AC       R               R       CA     D  EC    ", // Y=44
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=45
-                    "    CCE D     A        R               R        A     D ECC    ", // Y=46
-                    "     CE D     A        R               R        A     D EC     ", // Y=47
-                    "     CE D     A        R               R        A     D EC     ", // Y=48
-                    "     CE D     A        R               R        A     D EC     ", // Y=49
-                    "     CE D     A        R               R        A     D EC     ", // Y=50
-                    "     CE D     A        R               R        A     D EC     ", // Y=51
-                    "     CE D     H        R               R        H     D EC     ", // Y=52
-                    "     CE D              R               R              D EC     ", // Y=53
-                    "     CE D   HKKK       R               R       KKKH   D EC     ", // Y=54
-                    "     CE D             IR               RI             D EC     ", // Y=55
-                    "     CCED   HKKK       H               H        KKH   DECC     ", // Y=56
-                    "      CED             IR               RI             DEC      ", // Y=57
-                    "      CED   HKKK       R               R       KKKH   DEC      ", // Y=58
-                    "      CED              R               R              DEC      ", // Y=59
-                    "      CED     H        R               R        H     DEC      ", // Y=60
-                    "      CED     A        R               R        A     DEC      ", // Y=61
-                    "      CED     A        R               R        A     DEC      ", // Y=62
-                    "      CED     A        R               R        A     DEC      ", // Y=63
-                    "      CED     A        R               R        A     DEC      ", // Y=64
-                    "      CED     A        R               R        A     DEC      ", // Y=65
-                    "      CCD     A        R               R        A     DCC      ", // Y=66
-                    "       CD     A        R               R        A     DC       ", // Y=67
-                    "       CD     A        R               R        A     DC       ", // Y=68
-                    "       CD     A        R               R        A     DC       ", // Y=69
-                    "       CD     A        R               R        A     DC       ", // Y=70
-                    "       CD     A        R               R        A     DC       ", // Y=71
-                    "       CD     A        R               R        A     DC       ", // Y=72
-                    "       CD     A        R               R        A     DC       ", // Y=73
-                    "       CD     A        R               R        A     DC       ", // Y=74
-                    "       CD     A        R               R        A     DC       ", // Y=75
-                    "       CD     A        R               R        A     DC       ", // Y=76
-                    "       CD     A        R               R        A     DC       ", // Y=77
-                    "       CD     A        R               R        A     DC       ", // Y=78
-                    "       CD     AC      IR               RI      CA     DC       ", // Y=79
-                    "         DDDDDDDDDDDDD HHHHHHHHMHHHHHHHH DDDDDDDDDDDDD         ", // Y=80
-                    "              A      IIGGGGGGGGGGGGGGGGGII      A              ", // Y=81
-                    "                     HHHHHHHHHHGHHHHHHHHHH                     ", // Y=82
-            },
-            { // Z=21
-                    "ADDDDDDDDDDDDDD  AOOOOOOOOHHHJHHHJHHHOOOOOOOOA  DDDDDDDDDDDDDDA", // Y=0
-                    "ADD           D          IG  J J J  G           D           DDA", // Y=1
-                    "ADD          ID           G PJ J JP G           DI          DDA", // Y=2
-                    "ADD           D           G  J J J  G           D           DDA", // Y=3
-                    "ADD           D           G PJ J JP G           D           DDA", // Y=4
-                    "ADD          ID           G  J J J  G           DI          DDA", // Y=5
-                    "ADDDDDDDDD   DD  AAGGGGGGIG PJ J JP GIGGGGGGAA  DD   DDDDDDDDDA", // Y=6
-                    "AAE     D    AA     AA AA H  J J J  H AA AA     AA    D     EAA", // Y=7
-                    " AE     D    AA       HHHHHHRHRMRHRHHHHHH       AA    D     EA ", // Y=8
-                    " AE     D    AA      PRR    PCP PCP    RRP      AA    D     EA ", // Y=9
-                    " AE     D    AA      PRR     C   C     RRP      AA    D     EA ", // Y=10
-                    " AE     D    AA      PRR     C   C     RRP      AA    D     EA ", // Y=11
-                    " AE     D    AA      PRR     T   T     RRP      AA    D     EA ", // Y=12
-                    " AE     D    AA      PRR     T   T     RRP      AA    D     EA ", // Y=13
-                    " AE     D    AA      PRR     T   T     RRP      AA    D     EA ", // Y=14
-                    " AE     D    AA      PRR     J   J     RRP      AA    D     EA ", // Y=15
-                    " ACE    D    AAC     PRR     J   J     RRP     CAA    D    ECA ", // Y=16
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=17
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=18
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=19
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=20
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=21
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=22
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=23
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=24
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=25
-                    "  AAE   D    AA      PRR     J   J     RRP      AA    D   EAA  ", // Y=26
-                    "   AE   D    AA      PRR     J   J     RRP      AA    D   EA   ", // Y=27
-                    "   AE   D    AH      PRR     J   J     RRP      HA    D   EA   ", // Y=28
-                    "   AE   D    A       PRR     J   J     RRP       A    D   EA   ", // Y=29
-                    "   AE   D   HA       PRR     J   J     RRP       AH   D   EA   ", // Y=30
-                    "   AE   D    A       PRR     J   J     RRP       A    D   EA   ", // Y=31
-                    "   CE   D   HA       PHH     M   M     HHP       AH   D   EC   ", // Y=32
-                    "    E   D    A       PRR     J   J     RRP       A    D   E    ", // Y=33
-                    "    E   D   HA       PRR     J   J     RRP       AH   D   E    ", // Y=34
-                    "    E   D    A       PRR     J   J     RRP       A    D   E    ", // Y=35
-                    "     E  D    AH      PRR     J   J     RRP      HA    D  E     ", // Y=36
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=37
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=38
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=39
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=40
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=41
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=42
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=43
-                    "     E  D    AAC     PRR     J   J     RRP     CAA    D  E     ", // Y=44
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=45
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=46
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=47
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=48
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=49
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=50
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=51
-                    "      E D    AH      PRR     J   J     RRP      HA    D E      ", // Y=52
-                    "      E D    A       PRR     J   J     RRP       A    D E      ", // Y=53
-                    "      E D   HA       PRR     J   J     RRP       AH   D E      ", // Y=54
-                    "      E D    A       PRR     J   J     RRP       A    D E      ", // Y=55
-                    "      CED   HA       PHH     M   M     HHP       AH   DEC      ", // Y=56
-                    "       ED    A       PRR     J   J     RRP       A    DE       ", // Y=57
-                    "       ED   HA       PRR     J   J     RRP       AH   DE       ", // Y=58
-                    "       ED    A       PRR     J   J     RRP       A    DE       ", // Y=59
-                    "       ED    AH      PRR     J   J     RRP      HA    DE       ", // Y=60
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=61
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=62
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=63
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=64
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=65
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=66
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=67
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=68
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=69
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=70
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=71
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=72
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=73
-                    "        D    AA      PRR     T   T     RRP      AA    D        ", // Y=74
-                    "        D    AA      PRR     T   T     RRP      AA    D        ", // Y=75
-                    "        D    AA      PRR     T   T     RRP      AA    D        ", // Y=76
-                    "        D    AA      PRR     C   C     RRP      AA    D        ", // Y=77
-                    "        D    AA      PRR     C   C     RRP      AA    D        ", // Y=78
-                    "       CD    AAC     PRR     C   C     RRP     CAA    DC       ", // Y=79
-                    "         DDDDDDCCCCCCCHHHHHHHHHMHHHHHHHHHCCCCCCCDDDDDD         ", // Y=80
-                    "              A      IGGGGGGGGGGGGGGGGGGGI      A              ", // Y=81
-                    "                     HHHHHHHHHHGHHHHHHHHHH                     ", // Y=82
-            },
-            { // Z=22
-                    "ADDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDDA", // Y=0
-                    "BD            D          IG P     P G           D            DB", // Y=1
-                    "BD           ID           G P     P G           DI           DB", // Y=2
-                    "BD            D           G P     P G           D            DB", // Y=3
-                    " D            D           G P     P G           D            D ", // Y=4
-                    " D           ID           G P     P G           DI           D ", // Y=5
-                    " DDDDDDDDD   DD  AAGGGGGGIG P     P GIGGGGGGAA  DD   DDDDDDDDD ", // Y=6
-                    " AE     D   AA     AA   AAH P     P HAA   AA     AA   D     EA ", // Y=7
-                    "  E     D   AA       HHHHHHHPRRMRRPHHHHHHH       AA   D     E  ", // Y=8
-                    "  E     D   AA      PQPPPPPPPPPPPPPPPPPPPQP      AA   D     E  ", // Y=9
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=10
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=11
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=12
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=13
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=14
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=15
-                    "  CE    D   AACC    KQR                 RQK    CCAA   D    EC  ", // Y=16
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=17
-                    "   E    D   AA      PQR                 RQP      AA   D    E   ", // Y=18
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=19
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=20
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=21
-                    "   E    D   AA      PQR                 RQP      AA   D    E   ", // Y=22
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=23
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=24
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=25
-                    "    E   D   AA      KQR                 RQK      AA   D   E    ", // Y=26
-                    "    E   D   AA      KQR                 RQK      AA   D   E    ", // Y=27
-                    "    E   D   AAH     KQR                 RQK     HAA   D   E    ", // Y=28
-                    "    E   D   AA      KQR                 RQK      AA   D   E    ", // Y=29
-                    "    E   D   HA      KQR                 RQK      AH   D   E    ", // Y=30
-                    "    E   D    AL     PQR                 RQP     LA    D   E    ", // Y=31
-                    "   CE   D   HAL      HH                 HH      LAH   D   EC   ", // Y=32
-                    "    E   D    AL     PQR                 RQP     LA    D   E    ", // Y=33
-                    "    E   D   HA      KQR                 RQK      AH   D   E    ", // Y=34
-                    "    E   D    A      KQR                 RQK      A    D   E    ", // Y=35
-                    "     E  D    AH     KQR                 RQK     HA    D  E     ", // Y=36
-                    "     E  D   AA      KQR                 RQK      AA   D  E     ", // Y=37
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=38
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=39
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=40
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=41
-                    "     F  D   AA      PQR                 RQP      AA   D  F     ", // Y=42
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=43
-                    "     E  D   AACC    KQR                 RQK    CCAA   D  E     ", // Y=44
-                    "     E  D   AA      KQR                 RQK      AA   D  E     ", // Y=45
-                    "      E D   AA      PQR                 RQP      AA   D E      ", // Y=46
-                    "      E D   AA      KQR                 RQK      AA   D E      ", // Y=47
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=48
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=49
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=50
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=51
-                    "      F D   AAH     KQR                 RQK     HAA   D F      ", // Y=52
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=53
-                    "      E D   HA      KQR                 RQK      AH   D E      ", // Y=54
-                    "      E D    AL     PQR                 RQP     LA    D E      ", // Y=55
-                    "      CED   HAL      HH                 HH      LAH   DEC      ", // Y=56
-                    "       ED    AL     PQR                 RQP     LA    DE       ", // Y=57
-                    "       FD   HA      KQR                 RQK      AH   DF       ", // Y=58
-                    "       FD    A      KQR                 RQK      A    DF       ", // Y=59
-                    "       FD    AH     KQR                 RQK     HA    DF       ", // Y=60
-                    "       FD   AA      KQR                 RQK      AA   DF       ", // Y=61
-                    "       FD   AA      KQR                 RQK      AA   DF       ", // Y=62
-                    "       FD   AA      KQR                 RQK      AA   DF       ", // Y=63
-                    "       ED   AA      KQR                 RQK      AA   DE       ", // Y=64
-                    "       ED   AA      KQR                 RQK      AA   DE       ", // Y=65
-                    "        D   AA      PQR                 RQP      AA   D        ", // Y=66
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=67
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=68
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=69
-                    "        D   AA      PQR                 RQP      AA   D        ", // Y=70
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=71
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=72
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=73
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=74
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=75
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=76
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=77
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=78
-                    "       CD   AACC    PQPP               PPQP    CCAA   DC       ", // Y=79
-                    "         DDDDDD      HHHHHHHHHHMHHHHHHHHHH      DDDDDD         ", // Y=80
-                    "              A      IGGGGGGGGGGGGGGGGGGGI      A              ", // Y=81
-                    "                     HHHHHHHHHLLLHHHHHHHHH                     ", // Y=82
-            },
-            { // Z=23
-                    "ADDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDDA", // Y=0
-                    "BD            D          IG  J   J  G           D            DB", // Y=1
-                    "BD           ID           G PJ   JP G           DI           DB", // Y=2
-                    "BD            D           G  J   J  G           D            DB", // Y=3
-                    " D            D           G PJ   JP G           D            D ", // Y=4
-                    " D           ID           G  J   J  G           DI           D ", // Y=5
-                    " DDDDDDDDD   JD  AAGGGGGGIG PJ   JP GIGGGGGGAA  DJ   DDDDDDDDD ", // Y=6
-                    " AE     D   AJ   AAA     AH  J   J  HA     AAA   JA   D     EA ", // Y=7
-                    "  E     D   AJ       MHMMMMMMMMMMMMMMMMMHM       JA   D     E  ", // Y=8
-                    "  E     D   AJ      PHPP    P P P P    PPHP      JA   D     E  ", // Y=9
-                    "  E     D   AJ      KHR                 RHK      JA   D     E  ", // Y=10
-                    "  E     D   AJ       HR                 RH       JA   D     E  ", // Y=11
-                    "  E     D   AJ       HR                 RH       JA   D     E  ", // Y=12
-                    "  E     D   AJ       HR                 RH       JA   D     E  ", // Y=13
-                    "  E     D   AJ      KHR                 RHK      JA   D     E  ", // Y=14
-                    "  E     D   AJ       HR                 RH       JA   D     E  ", // Y=15
-                    "  CE    D   AJ       HR                 RH       JA   D    EC  ", // Y=16
-                    "   E    D   AJ       HR                 RH       JA   D    E   ", // Y=17
-                    "   E    D   AJ      PHR                 RHP      JA   D    E   ", // Y=18
-                    "   E    D   AJ       HR                 RH       JA   D    E   ", // Y=19
-                    "   E    D   AJ       HR                 RH       JA   D    E   ", // Y=20
-                    "   E    D   AJ       HR                 RH       JA   D    E   ", // Y=21
-                    "   E    D   AJ      PHR                 RHP      JA   D    E   ", // Y=22
-                    "   E    D   AJ       HR                 RH       JA   D    E   ", // Y=23
-                    "   E    D   AJ       HR                 RH       JA   D    E   ", // Y=24
-                    "   E    D   AJ       HR                 RH       JA   D    E   ", // Y=25
-                    "    E   D   AJ      KHR                 RHK      JA   D   E    ", // Y=26
-                    "    E   D   AJ       HR                 RH       JA   D   E    ", // Y=27
-                    "    E   D   AJH      HR                 RH      HJA   D   E    ", // Y=28
-                    "    E   D   AJ       HR                 RH       JA   D   E    ", // Y=29
-                    "    E   D   HJ      KHR                 RHK      JH   D   E    ", // Y=30
-                    "    E   D    JL     PHR                 RHP     LJ    D   E    ", // Y=31
-                    "   CE   D   HJMMM    MS                 SM    MMMJH   D   EC   ", // Y=32
-                    "    E   D    JL     PHR                 RHP     LJ    D   E    ", // Y=33
-                    "    E   D   HJ      KHR                 RHK      JH   D   E    ", // Y=34
-                    "    E   D    J       HR                 RH       J    D   E    ", // Y=35
-                    "     E  D    JH      HR                 RH      HJ    D  E     ", // Y=36
-                    "     E  D   AJ       HR                 RH       JA   D  E     ", // Y=37
-                    "     F  D   AJ      KHR                 RHK      JA   D  F     ", // Y=38
-                    "     F  D   AJ       HR                 RH       JA   D  F     ", // Y=39
-                    "     F  D   AJ       HR                 RH       JA   D  F     ", // Y=40
-                    "     F  D   AJ       HR                 RH       JA   D  F     ", // Y=41
-                    "     F  D   AJ      PHR                 RHP      JA   D  F     ", // Y=42
-                    "     F  D   AJ       HR                 RH       JA   D  F     ", // Y=43
-                    "     E  D   AJ       HR                 RH       JA   D  E     ", // Y=44
-                    "     E  D   AJ       HR                 RH       JA   D  E     ", // Y=45
-                    "      E D   AJ      PHR                 RHP      JA   D E      ", // Y=46
-                    "      E D   AJ       HR                 RH       JA   D E      ", // Y=47
-                    "      F D   AJ       HR                 RH       JA   D F      ", // Y=48
-                    "      F D   AJ       HR                 RH       JA   D F      ", // Y=49
-                    "      F D   AJ      KHR                 RHK      JA   D F      ", // Y=50
-                    "      F D   AJ       HR                 RH       JA   D F      ", // Y=51
-                    "      F D   AJH      HR                 RH      HJA   D F      ", // Y=52
-                    "      F D   AJ       HR                 RH       JA   D F      ", // Y=53
-                    "      E D   HJ      KHR                 RHK      JH   D E      ", // Y=54
-                    "      E D    JL     PHR                 RHP     LJ    D E      ", // Y=55
-                    "      CED   HJMMM    MS                 SM    MMMJH   DEC      ", // Y=56
-                    "       ED    JL     PHR                 RHP     LJ    DE       ", // Y=57
-                    "       FD   HJ      KHR                 RHK      JH   DF       ", // Y=58
-                    "       FD    J       HR                 RH       J    DF       ", // Y=59
-                    "       FD    JH      HR                 RH      HJ    DF       ", // Y=60
-                    "       FD   AJ       HR                 RH       JA   DF       ", // Y=61
-                    "       FD   AJ      KHR                 RHK      JA   DF       ", // Y=62
-                    "       FD   AJ       HR                 RH       JA   DF       ", // Y=63
-                    "       ED   AJ       HR                 RH       JA   DE       ", // Y=64
-                    "       ED   AJ       HR                 RH       JA   DE       ", // Y=65
-                    "        D   AJ      PHR                 RHP      JA   D        ", // Y=66
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=67
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=68
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=69
-                    "        D   AJ      PHR                 RHP      JA   D        ", // Y=70
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=71
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=72
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=73
-                    "        D   AJ      KHR                 RHK      JA   D        ", // Y=74
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=75
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=76
-                    "        D   AJ       HR                 RH       JA   D        ", // Y=77
-                    "        D   AJ      KHR                 RHK      JA   D        ", // Y=78
-                    "       CD   AJ      PHPPPPPPPPPPPPPPPPPPPHP      JA   DC       ", // Y=79
-                    "         DDDDDD      MSMMMMMMMMMMMMMMMMMSM      DDDDDD         ", // Y=80
-                    "              A      IGGGGGGGGGGGGGGGGGGGI      A              ", // Y=81
-                    "                     HGGGGGGGGLLLGGGGGGGGH                     ", // Y=82
-            },
-            { // Z=24
-                    "ADDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDDA", // Y=0
-                    "BD            D          IG P     P G           D            DB", // Y=1
-                    "BD           ID           G P     P G           DI           DB", // Y=2
-                    "BD            D           G P     P G           D            DB", // Y=3
-                    " D            D           G P     P G           D            D ", // Y=4
-                    " D           ID           G P     P G           DI           D ", // Y=5
-                    " DDDDDDDDD   DD  AAGGGGGGIG P     P GIGGGGGGAA  DD   DDDDDDDDD ", // Y=6
-                    " AE     D   AA     AA   AAH P     P HAA   AA     AA   D     EA ", // Y=7
-                    "  E     D   AA       HHHHHHHPRRMRRPHHHHHHH       AA   D     E  ", // Y=8
-                    "  E     D   AA      PQPPPPPPPPPPPPPPPPPPPQP      AA   D     E  ", // Y=9
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=10
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=11
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=12
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=13
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=14
-                    "  E     D   AA      KQR                 RQK      AA   D     E  ", // Y=15
-                    "  CE    D   AACC    KQR                 RQK    CCAA   D    EC  ", // Y=16
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=17
-                    "   E    D   AA      PQR                 RQP      AA   D    E   ", // Y=18
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=19
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=20
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=21
-                    "   E    D   AA      PQR                 RQP      AA   D    E   ", // Y=22
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=23
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=24
-                    "   E    D   AA      KQR                 RQK      AA   D    E   ", // Y=25
-                    "    E   D   AA      KQR                 RQK      AA   D   E    ", // Y=26
-                    "    E   D   AA      KQR                 RQK      AA   D   E    ", // Y=27
-                    "    E   D   AAH     KQR                 RQK     HAA   D   E    ", // Y=28
-                    "    E   D   AA      KQR                 RQK      AA   D   E    ", // Y=29
-                    "    E   D   HA      KQR                 RQK      AH   D   E    ", // Y=30
-                    "    E   D    AL     PQR                 RQP     LA    D   E    ", // Y=31
-                    "   CE   D   HAL      HH                 HH      LAH   D   EC   ", // Y=32
-                    "    E   D    AL     PQR                 RQP     LA    D   E    ", // Y=33
-                    "    E   D   HA      KQR                 RQK      AH   D   E    ", // Y=34
-                    "    E   D    A      KQR                 RQK      A    D   E    ", // Y=35
-                    "     E  D    AH     KQR                 RQK     HA    D  E     ", // Y=36
-                    "     E  D   AA      KQR                 RQK      AA   D  E     ", // Y=37
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=38
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=39
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=40
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=41
-                    "     F  D   AA      PQR                 RQP      AA   D  F     ", // Y=42
-                    "     F  D   AA      KQR                 RQK      AA   D  F     ", // Y=43
-                    "     E  D   AACC    KQR                 RQK    CCAA   D  E     ", // Y=44
-                    "     E  D   AA      KQR                 RQK      AA   D  E     ", // Y=45
-                    "      E D   AA      PQR                 RQP      AA   D E      ", // Y=46
-                    "      E D   AA      KQR                 RQK      AA   D E      ", // Y=47
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=48
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=49
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=50
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=51
-                    "      F D   AAH     KQR                 RQK     HAA   D F      ", // Y=52
-                    "      F D   AA      KQR                 RQK      AA   D F      ", // Y=53
-                    "      E D   HA      KQR                 RQK      AH   D E      ", // Y=54
-                    "      E D    AL     PQR                 RQP     LA    D E      ", // Y=55
-                    "      CED   HAL      HH                 HH      LAH   DEC      ", // Y=56
-                    "       ED    AL     PQR                 RQP     LA    DE       ", // Y=57
-                    "       FD   HA      KQR                 RQK      AH   DF       ", // Y=58
-                    "       FD    A      KQR                 RQK      A    DF       ", // Y=59
-                    "       FD    AH     KQR                 RQK     HA    DF       ", // Y=60
-                    "       FD   AA      KQR                 RQK      AA   DF       ", // Y=61
-                    "       FD   AA      KQR                 RQK      AA   DF       ", // Y=62
-                    "       FD   AA      KQR                 RQK      AA   DF       ", // Y=63
-                    "       ED   AA      KQR                 RQK      AA   DE       ", // Y=64
-                    "       ED   AA      KQR                 RQK      AA   DE       ", // Y=65
-                    "        D   AA      PQR                 RQP      AA   D        ", // Y=66
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=67
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=68
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=69
-                    "        D   AA      PQR                 RQP      AA   D        ", // Y=70
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=71
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=72
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=73
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=74
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=75
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=76
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=77
-                    "        D   AA      KQR                 RQK      AA   D        ", // Y=78
-                    "       CD   AACC    PQPP               PPQP    CCAA   DC       ", // Y=79
-                    "         DDDDDD      HHHHHHHHHHMHHHHHHHHHH      DDDDDD         ", // Y=80
-                    "              A      IGGGGGGGGGGGGGGGGGGGI      A              ", // Y=81
-                    "                     HHHHHHHHHLLLHHHHHHHHH                     ", // Y=82
-            },
-            { // Z=25
-                    "ADDDDDDDDDDDDDD  AOOOOOOOOHHHJHHHJHHHOOOOOOOOA  DDDDDDDDDDDDDDA", // Y=0
-                    "ADD           D          IG  J J J  G           D           DDA", // Y=1
-                    "ADD          ID           G PJ J JP G           DI          DDA", // Y=2
-                    "ADD           D           G  J J J  G           D           DDA", // Y=3
-                    "ADD           D           G PJ J JP G           D           DDA", // Y=4
-                    "ADD          ID           G  J J J  G           DI          DDA", // Y=5
-                    "ADDDDDDDDD   DD  AAGGGGGGIG PJ J JP GIGGGGGGAA  DD   DDDDDDDDDA", // Y=6
-                    "AAE     D    AA     AA AA H  J J J  H AA AA     AA    D     EAA", // Y=7
-                    " AE     D    AA       HHHHHHRHRMRHRHHHHHH       AA    D     EA ", // Y=8
-                    " AE     D    AA      PRR    PCP PCP    RRP      AA    D     EA ", // Y=9
-                    " AE     D    AA      PRR     C   C     RRP      AA    D     EA ", // Y=10
-                    " AE     D    AA      PRR     C   C     RRP      AA    D     EA ", // Y=11
-                    " AE     D    AA      PRR     T   T     RRP      AA    D     EA ", // Y=12
-                    " AE     D    AA      PRR     T   T     RRP      AA    D     EA ", // Y=13
-                    " AE     D    AA      PRR     T   T     RRP      AA    D     EA ", // Y=14
-                    " AE     D    AA      PRR     J   J     RRP      AA    D     EA ", // Y=15
-                    " ACE    D    AAC     PRR     J   J     RRP     CAA    D    ECA ", // Y=16
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=17
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=18
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=19
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=20
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=21
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=22
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=23
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=24
-                    "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ", // Y=25
-                    "  AAE   D    AA      PRR     J   J     RRP      AA    D   EAA  ", // Y=26
-                    "   AE   D    AA      PRR     J   J     RRP      AA    D   EA   ", // Y=27
-                    "   AE   D    AH      PRR     J   J     RRP      HA    D   EA   ", // Y=28
-                    "   AE   D    A       PRR     J   J     RRP       A    D   EA   ", // Y=29
-                    "   AE   D   HA       PRR     J   J     RRP       AH   D   EA   ", // Y=30
-                    "   AE   D    A       PRR     J   J     RRP       A    D   EA   ", // Y=31
-                    "   CE   D   HA       PHH     M   M     HHP       AH   D   EC   ", // Y=32
-                    "    E   D    A       PRR     J   J     RRP       A    D   E    ", // Y=33
-                    "    E   D   HA       PRR     J   J     RRP       AH   D   E    ", // Y=34
-                    "    E   D    A       PRR     J   J     RRP       A    D   E    ", // Y=35
-                    "     E  D    AH      PRR     J   J     RRP      HA    D  E     ", // Y=36
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=37
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=38
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=39
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=40
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=41
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=42
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=43
-                    "     E  D    AAC     PRR     J   J     RRP     CAA    D  E     ", // Y=44
-                    "     E  D    AA      PRR     J   J     RRP      AA    D  E     ", // Y=45
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=46
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=47
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=48
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=49
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=50
-                    "      E D    AA      PRR     J   J     RRP      AA    D E      ", // Y=51
-                    "      E D    AH      PRR     J   J     RRP      HA    D E      ", // Y=52
-                    "      E D    A       PRR     J   J     RRP       A    D E      ", // Y=53
-                    "      E D   HA       PRR     J   J     RRP       AH   D E      ", // Y=54
-                    "      E D    A       PRR     J   J     RRP       A    D E      ", // Y=55
-                    "      CED   HA       PHH     M   M     HHP       AH   DEC      ", // Y=56
-                    "       ED    A       PRR     J   J     RRP       A    DE       ", // Y=57
-                    "       ED   HA       PRR     J   J     RRP       AH   DE       ", // Y=58
-                    "       ED    A       PRR     J   J     RRP       A    DE       ", // Y=59
-                    "       ED    AH      PRR     J   J     RRP      HA    DE       ", // Y=60
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=61
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=62
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=63
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=64
-                    "       ED    AA      PRR     J   J     RRP      AA    DE       ", // Y=65
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=66
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=67
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=68
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=69
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=70
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=71
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=72
-                    "        D    AA      PRR     J   J     RRP      AA    D        ", // Y=73
-                    "        D    AA      PRR     T   T     RRP      AA    D        ", // Y=74
-                    "        D    AA      PRR     T   T     RRP      AA    D        ", // Y=75
-                    "        D    AA      PRR     T   T     RRP      AA    D        ", // Y=76
-                    "        D    AA      PRR     C   C     RRP      AA    D        ", // Y=77
-                    "        D    AA      PRR     C   C     RRP      AA    D        ", // Y=78
-                    "       CD    AAC     PRR     C   C     RRP     CAA    DC       ", // Y=79
-                    "         DDDDDDCCCCCCCHHHHHHHHHMHHHHHHHHHCCCCCCCDDDDDD         ", // Y=80
-                    "              A      IGGGGGGGGGGGGGGGGGGGI      A              ", // Y=81
-                    "                     HHHHHHHHHHGHHHHHHHHHH                     ", // Y=82
-            },
-            { // Z=26
-                    "ACDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDCA", // Y=0
-                    " CDD          D          II   P P   I           D          DDC ", // Y=1
-                    " CDD         IIIIIIIIIIIIII  PPPPP  I   IIIIIIIIII         DDC ", // Y=2
-                    " CDD          D           I   P P   I           D          DDC ", // Y=3
-                    " CDD          D           I  PPPPP  I           D          DDC ", // Y=4
-                    " CDD         IIIIIIIIIIIIII   P P   I   IIIIIIIIII         DDC ", // Y=5
-                    " CDDDDDDDDDDDDD  AAGGGGGGII  PPPPP  IIGGGGGGAA  DDDDDDDDDDDDDC ", // Y=6
-                    " CEE    D     A      AAAC H   P P   H CAAA      A     D    EEC ", // Y=7
-                    " CEE    D     A        HHHHHRRPMPRRHHHHH        A     D    EEC ", // Y=8
-                    " CEE    D     A       IR    PPPPPPP    RI       A     D    EEC ", // Y=9
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=10
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=11
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=12
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=13
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=14
-                    " CEE    D     A        R               R        A     D    EEC ", // Y=15
-                    " CCE    D     AC       R               R       CA     D    ECC ", // Y=16
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=17
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=18
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=19
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=20
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=21
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=22
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=23
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=24
-                    "  CE    D     A        R               R        A     D    EC  ", // Y=25
-                    "  CCE   D     A        R               R        A     D   ECC  ", // Y=26
-                    "   CE   D     A        R               R        A     D   EC   ", // Y=27
-                    "   CE   D     H        R               R        H     D   EC   ", // Y=28
-                    "   CE   D              R               R              D   EC   ", // Y=29
-                    "   CE   D   HKKK       R               R       KKKH   D   EC   ", // Y=30
-                    "   CE   D             IR               RI             D   EC   ", // Y=31
-                    "   CE   D   HKK        H               H        KKH   D   EC   ", // Y=32
-                    "   CE   D             IR               RI             D   EC   ", // Y=33
-                    "   CE   D   HKKK       R               R       KKKH   D   EC   ", // Y=34
-                    "   CE   D              R               R              D   EC   ", // Y=35
-                    "   CCE  D     H        R               R        H     D  ECC   ", // Y=36
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=37
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=38
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=39
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=40
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=41
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=42
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=43
-                    "    CE  D     AC       R               R       CA     D  EC    ", // Y=44
-                    "    CE  D     A        R               R        A     D  EC    ", // Y=45
-                    "    CCE D     A        R               R        A     D ECC    ", // Y=46
-                    "     CE D     A        R               R        A     D EC     ", // Y=47
-                    "     CE D     A        R               R        A     D EC     ", // Y=48
-                    "     CE D     A        R               R        A     D EC     ", // Y=49
-                    "     CE D     A        R               R        A     D EC     ", // Y=50
-                    "     CE D     A        R               R        A     D EC     ", // Y=51
-                    "     CE D     H        R               R        H     D EC     ", // Y=52
-                    "     CE D              R               R              D EC     ", // Y=53
-                    "     CE D   HKKK       R               R       KKKH   D EC     ", // Y=54
-                    "     CE D             IR               RI             D EC     ", // Y=55
-                    "     CCED   HKK        H               H       KKKH   DECC     ", // Y=56
-                    "      CED             IR               RI             DEC      ", // Y=57
-                    "      CED   HKKK       R               R       KKKH   DEC      ", // Y=58
-                    "      CED              R               R              DEC      ", // Y=59
-                    "      CED     H        R               R        H     DEC      ", // Y=60
-                    "      CED     A        R               R        A     DEC      ", // Y=61
-                    "      CED     A        R               R        A     DEC      ", // Y=62
-                    "      CED     A        R               R        A     DEC      ", // Y=63
-                    "      CED     A        R               R        A     DEC      ", // Y=64
-                    "      CED     A        R               R        A     DEC      ", // Y=65
-                    "      CCD     A        R               R        A     DCC      ", // Y=66
-                    "       CD     A        R               R        A     DC       ", // Y=67
-                    "       CD     A        R               R        A     DC       ", // Y=68
-                    "       CD     A        R               R        A     DC       ", // Y=69
-                    "       CD     A        R               R        A     DC       ", // Y=70
-                    "       CD     A        R               R        A     DC       ", // Y=71
-                    "       CD     A        R               R        A     DC       ", // Y=72
-                    "       CD     A        R               R        A     DC       ", // Y=73
-                    "       CD     A        R               R        A     DC       ", // Y=74
-                    "       CD     A        R               R        A     DC       ", // Y=75
-                    "       CD     A        R               R        A     DC       ", // Y=76
-                    "       CD     A        R               R        A     DC       ", // Y=77
-                    "       CD     A        R               R        A     DC       ", // Y=78
-                    "       CD     AC      IR               RI      CA     DC       ", // Y=79
-                    "         DDDDDDDDDDDDD HHHHHHHHMHHHHHHHH DDDDDDDDDDDDD         ", // Y=80
-                    "              A      IIGGGGGGGGGGGGGGGGGII      A              ", // Y=81
-                    "                     HHHHHHHHHHGHHHHHHHHHH                     ", // Y=82
-            },
-            { // Z=27
-                    "AAADDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDAAA", // Y=0
-                    "   DDDDDADDDDDD          IGG       GG           DDDDDDADDDDD   ", // Y=1
-                    "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ", // Y=2
-                    "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ", // Y=3
-                    "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ", // Y=4
-                    "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ", // Y=5
-                    "   DDDDDADDDDDD  AAGGGGGGIGG       GGIGGGGGGAA  DDDDDDADDDDD   ", // Y=6
-                    "   EEEEEADDDDDD      AA CCHH       HHCC AA      DDDDDDAEEEEE   ", // Y=7
-                    "   EEEEEADDDDDD        HHHHHHHHMHHHHHHHH        DDDDDDAEEEEE   ", // Y=8
-                    "   EEEEEADDDDDD       IRR             RRI       DDDDDDAEEEEE   ", // Y=9
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=10
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=11
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=12
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=13
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=14
-                    "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ", // Y=15
-                    "  CCEEEEADDDDDDC       RR             RR       CDDDDDDAEEEEC   ", // Y=16
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=17
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=18
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=19
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=20
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=21
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=22
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=23
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=24
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=25
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=26
-                    "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ", // Y=27
-                    "    EEEEADDDDHH        RR             RR        HHDDDDAEEEE    ", // Y=28
-                    "    EEEEADDDHH         RR             RR         HHDDDAEEEE    ", // Y=29
-                    "    EEEEADDDH  H       RR             RR       H  HDDDAEEEE    ", // Y=30
-                    "    EEEEADDDH         IRR             RRI         HDDDAEEEE    ", // Y=31
-                    "   CEEEEADDDHC         HH             HH        DCHDDDAEEEEC   ", // Y=32
-                    "    EEEEADDDH         IRR             RRI         HDDDAEEEE    ", // Y=33
-                    "    EEEEADDDH  H       RR             RR       H  HDDDAEEEE    ", // Y=34
-                    "    EEEEADDDHH         RR             RR         HHDDDAEEEE    ", // Y=35
-                    "     EEEADDDDHH        RR             RR        HHDDDDAEEE     ", // Y=36
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=37
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=38
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=39
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=40
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=41
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=42
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=43
-                    "     EEEADDDDDDC       RR             RR       CDDDDDDAEEE     ", // Y=44
-                    "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ", // Y=45
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=46
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=47
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=48
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=49
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=50
-                    "      EEADDDDDD        RR             RR        DDDDDDAEE      ", // Y=51
-                    "      EEADDDDHH        RR             RR        HHDDDDAEE      ", // Y=52
-                    "      EEADDDHH         RR             RR         HHDDDAEE      ", // Y=53
-                    "      EEADDDH  H       RR             RR       H  HDDDAEE      ", // Y=54
-                    "      EEADDDH         IRR             RRI         HDDDAEE      ", // Y=55
-                    "      CEADDDHCD        HH             HH         CHDDDAEC      ", // Y=56
-                    "       EADDDH         IRR             RRI         HDDDAE       ", // Y=57
-                    "       EADDDH  H       RR             RR       H  HDDDAE       ", // Y=58
-                    "       EADDDHH         RR             RR         HHDDDAE       ", // Y=59
-                    "       EADDDDHH        RR             RR        HHDDDDAE       ", // Y=60
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=61
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=62
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=63
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=64
-                    "       EADDDDDD        RR             RR        DDDDDDAE       ", // Y=65
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=66
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=67
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=68
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=69
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=70
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=71
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=72
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=73
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=74
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=75
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=76
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=77
-                    "        ADDDDDD        RR             RR        DDDDDDA        ", // Y=78
-                    "       CADDDDDDC      IRR             RRI      CDDDDDDAC       ", // Y=79
-                    "         AAAAAA        HHHHHHHHMHHHHHHHH        AAAAAA         ", // Y=80
-                    "              A       IGGGGGGGGGGGGGGGGGI       A              ", // Y=81
-                    "                      HHHHHHHHHGHHHHHHHHH                      ", // Y=82
-            },
-            { // Z=28
-                    "  AAAAAAAAAAAADC AAAAAAAAAAHHHHHHHHHAAAAAAAAAA CDAAAAAAAAAAAA  ", // Y=0
-                    "        C    ADC AAC   CHHAGIGGGGGIGAHHC   CAA CDA    C        ", // Y=1
-                    "        C   A DC AA C C HHAGIGGGGGIGAHH C C AA CD A   C        ", // Y=2
-                    "        C  A  DC AA  C  HHAGIGGGGGIGAHH  C  AA CD  A  C        ", // Y=3
-                    "        C A   DC AA C C HHAGIGGGGGIGAHH C C AA CD   A C        ", // Y=4
-                    "        CA    DC AAC   CHHAGIGGGGGIGAHHC   CAA CD    AC        ", // Y=5
-                    "        C A   DC AAAAAAAAAAGIGGGGGIGAAAAAAAAAA CD   A C        ", // Y=6
-                    "        C  A   C    AA   CCHHHHHHHHHCC   AA    C   A  C        ", // Y=7
-                    "        C   A  C        HHHHHHHMHHHHHHH        C  A   C        ", // Y=8
-                    "        C    A C      IIR             RII      C A    C        ", // Y=9
-                    "        C     AC        R             R        CA     C        ", // Y=10
-                    "        C    A C        R             R        C A    C        ", // Y=11
-                    "        C   A  C        R             R        C  A   C        ", // Y=12
-                    "        C  A   C        R             R        C   A  C        ", // Y=13
-                    "        C A    C        R             R        C    A C        ", // Y=14
-                    "        CA     C        R             R        C     AC        ", // Y=15
-                    "   CCCCCCCCCCCCC        R             R        CCCCCCCCCCCCC   ", // Y=16
-                    "        C    AAC        R             R        CAA    C        ", // Y=17
-                    "        C   A  C        R             R        C  A   C        ", // Y=18
-                    "        C  A   C        R             R        C   A  C        ", // Y=19
-                    "        C A    C        R             R        C    A C        ", // Y=20
-                    "        CA    AC        R             R        CA    AC        ", // Y=21
-                    "        C    A C        R             R        C A    C        ", // Y=22
-                    "        C   A  C        R             R        C  A   C        ", // Y=23
-                    "        C  A   C        R             R        C   A  C        ", // Y=24
-                    "        C A    C        R             R        C    A C        ", // Y=25
-                    "        CA    AC        R             R        CA    AC        ", // Y=26
-                    "        C    A C        R             R        C A    C        ", // Y=27
-                    "        C   A  C        R             R        C  A   C        ", // Y=28
-                    "        C  A   C        R             R        C   A  C        ", // Y=29
-                    "        C A    H        R             R        H    A C        ", // Y=30
-                    "        CA            IIR             RII            AC        ", // Y=31
-                    "   CCCCCCCCCCCD         H             H         DCCCCCCCCCCC   ", // Y=32
-                    "        CA            IIR             RII            AC        ", // Y=33
-                    "        C A    H        R             R        H    A C        ", // Y=34
-                    "        C  A   C        R             R        C   A  C        ", // Y=35
-                    "        C   A  C        R             R        C  A   C        ", // Y=36
-                    "        C    A C        R             R        C A    C        ", // Y=37
-                    "        C     AC        R             R        CA     C        ", // Y=38
-                    "        C    A C        R             R        C A    C        ", // Y=39
-                    "        C   A  C        R             R        C  A   C        ", // Y=40
-                    "        C  A   C        R             R        C   A  C        ", // Y=41
-                    "        C A    C        R             R        C    A C        ", // Y=42
-                    "        CA     C        R             R        C     AC        ", // Y=43
-                    "        CCCCCCCC        R             R        CCCCCCCC        ", // Y=44
-                    "        CA     C        R             R        C     AC        ", // Y=45
-                    "        C A    C        R             R        C    A C        ", // Y=46
-                    "        C  A   C        R             R        C   A  C        ", // Y=47
-                    "        C   A  C        R             R        C  A   C        ", // Y=48
-                    "        C    A C        R             R        C A    C        ", // Y=49
-                    "        C     AC        R             R        CA     C        ", // Y=50
-                    "        C    A C        R             R        C A    C        ", // Y=51
-                    "        C   A  C        R             R        C  A   C        ", // Y=52
-                    "        C  A   C        R             R        C   A  C        ", // Y=53
-                    "        C A    H        R             R        H    A C        ", // Y=54
-                    "        CA            IIR             RII            AC        ", // Y=55
-                    "      CCCCCCCCD         H             H         DCCCCCCCC      ", // Y=56
-                    "        CA            IIR             RII            AC        ", // Y=57
-                    "        C A    H        R             R        H    A C        ", // Y=58
-                    "        C  A   C        R             R        C   A  C        ", // Y=59
-                    "        C   A  C        R             R        C  A   C        ", // Y=60
-                    "        C    A C        R             R        C A    C        ", // Y=61
-                    "        C     AC        R             R        CA     C        ", // Y=62
-                    "        C    A C        R             R        C A    C        ", // Y=63
-                    "        C   A  C        R             R        C  A   C        ", // Y=64
-                    "        C  A   C        R             R        C   A  C        ", // Y=65
-                    "        C A    C        R             R        C    A C        ", // Y=66
-                    "        CA     C        R             R        C     AC        ", // Y=67
-                    "        C A    C        R             R        C    A C        ", // Y=68
-                    "        C  A   C        R             R        C   A  C        ", // Y=69
-                    "        C   A  C        R             R        C  A   C        ", // Y=70
-                    "        C    A C        R             R        C A    C        ", // Y=71
-                    "        C     AC        R             R        CA     C        ", // Y=72
-                    "        C    A C        R             R        C A    C        ", // Y=73
-                    "        C   A  C        R             R        C  A   C        ", // Y=74
-                    "        C  A   C        R             R        C   A  C        ", // Y=75
-                    "        C A    C        R             R        C    A C        ", // Y=76
-                    "        CA     C        R             R        C     AC        ", // Y=77
-                    "        A      C        R             R        C      A        ", // Y=78
-                    "       CCCCCCCCC      IIR             RII      CCCCCCCCC       ", // Y=79
-                    "                        HHHHHHHMHHHHHHH                        ", // Y=80
-                    "                      IIGGGGGGGGGGGGGGGII                      ", // Y=81
-                    "                      HHHHHHHHHGHHHHHHHHH                      ", // Y=82
-            },
-            { // Z=29
-                    "             DDD  AFFFFFFFAOOOOOOOOOAFFFFFFFA  DDD             ", // Y=0
-                    "             D D   GGGGGQQH         HQQGGGGG   D D             ", // Y=1
-                    "             D D   GGGGGQQH         HQQGGGGG   D D             ", // Y=2
-                    "             D D   GGGGGQQHBBBBBBBBBHQQGGGGG   D D             ", // Y=3
-                    "             D D   GGGGGQQH         HQQGGGGG   D D             ", // Y=4
-                    "             D D   GGGGGQQH         HQQGGGGG   D D             ", // Y=5
-                    "             DDD  AFFFFFFFAIIIIIIIIIAFFFFFFFA  DDD             ", // Y=6
-                    "                   AACC   CC  AAA  CC   CCAA                   ", // Y=7
-                    "                        HHHHHHHMHHHHHHH                        ", // Y=8
-                    "                       IRR           RRI                       ", // Y=9
-                    "                        RR           RR                        ", // Y=10
-                    "                        RR           RR                        ", // Y=11
-                    "                        RR           RR                        ", // Y=12
-                    "                        RR           RR                        ", // Y=13
-                    "                        RR           RR                        ", // Y=14
-                    "                        RR           RR                        ", // Y=15
-                    "                        RR           RR                        ", // Y=16
-                    "                        RR           RR                        ", // Y=17
-                    "                        RR           RR                        ", // Y=18
-                    "                        RR           RR                        ", // Y=19
-                    "                        RR           RR                        ", // Y=20
-                    "                        RR           RR                        ", // Y=21
-                    "                        RR           RR                        ", // Y=22
-                    "                        RR           RR                        ", // Y=23
-                    "                        RR           RR                        ", // Y=24
-                    "                        RR           RR                        ", // Y=25
-                    "                        RR           RR                        ", // Y=26
-                    "                        RR           RR                        ", // Y=27
-                    "                        RR           RR                        ", // Y=28
-                    "                        RR           RR                        ", // Y=29
-                    "               HH       RR           RR       HH               ", // Y=30
-                    "                       IRR           RRI                       ", // Y=31
-                    "                        HH           HH         D              ", // Y=32
-                    "                       IRR           RRI                       ", // Y=33
-                    "               HH       RR           RR       HH               ", // Y=34
-                    "                        RR           RR                        ", // Y=35
-                    "                        RR           RR                        ", // Y=36
-                    "                        RR           RR                        ", // Y=37
-                    "                        RR           RR                        ", // Y=38
-                    "                        RR           RR                        ", // Y=39
-                    "                        RR           RR                        ", // Y=40
-                    "                        RR           RR                        ", // Y=41
-                    "                        RR           RR                        ", // Y=42
-                    "                        RR           RR                        ", // Y=43
-                    "                        RR           RR                        ", // Y=44
-                    "                        RR           RR                        ", // Y=45
-                    "                        RR           RR                        ", // Y=46
-                    "                        RR           RR                        ", // Y=47
-                    "                        RR           RR                        ", // Y=48
-                    "                        RR           RR                        ", // Y=49
-                    "                        RR           RR                        ", // Y=50
-                    "                        RR           RR                        ", // Y=51
-                    "                        RR           RR                        ", // Y=52
-                    "                        RR           RR                        ", // Y=53
-                    "               HH       RR           RR       HH               ", // Y=54
-                    "                       IRR           RRI                       ", // Y=55
-                    "           CC D         HH           HH                        ", // Y=56
-                    "                       IRR           RRI                       ", // Y=57
-                    "               HH       RR           RR       HH               ", // Y=58
-                    "                        RR           RR                        ", // Y=59
-                    "                        RR           RR                        ", // Y=60
-                    "                        RR           RR                        ", // Y=61
-                    "                        RR           RR                        ", // Y=62
-                    "                        RR           RR                        ", // Y=63
-                    "                        RR           RR                        ", // Y=64
-                    "                        RR           RR                        ", // Y=65
-                    "                        RR           RR                        ", // Y=66
-                    "                        RR           RR                        ", // Y=67
-                    "                        RR           RR                        ", // Y=68
-                    "                        RR           RR                        ", // Y=69
-                    "                        RR           RR                        ", // Y=70
-                    "                        RR           RR                        ", // Y=71
-                    "                        RR           RR                        ", // Y=72
-                    "                        RR           RR                        ", // Y=73
-                    "                        RR           RR                        ", // Y=74
-                    "                        RR           RR                        ", // Y=75
-                    "                        RR           RR                        ", // Y=76
-                    "                        RR           RR                        ", // Y=77
-                    "                        RR           RR                        ", // Y=78
-                    "                       IRR           RRI                       ", // Y=79
-                    "                        HHHHHHHMHHHHHHH                        ", // Y=80
-                    "                       IGGGGGGGGGGGGGGGI                       ", // Y=81
-                    "                       HHHHHHHHGHHHHHHHH                       ", // Y=82
-            },
-            { // Z=30
-                    "            DDDDD  AFFFFFFAOOOOOOOOOAFFFFFFA  DDDDD            ", // Y=0
-                    "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ", // Y=1
-                    "            D   D   GGLGQQHBBBBUBBBBHQQGLGG   D   D            ", // Y=2
-                    "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ", // Y=3
-                    "            D   D   GGLGQQH         HQQGLGG   D   D            ", // Y=4
-                    "            D   D   GGLGQQH         HQQGLGG   D   D            ", // Y=5
-                    "            DDDDD  AFFFFFFAGGGGGGGGGAFFFFFFA  DDDDD            ", // Y=6
-                    "                  AA  CC   CCAA AACC   CC  AA                  ", // Y=7
-                    "                         HHHHHHMHHHHHH                         ", // Y=8
-                    "                       IIRRR       RRRII                       ", // Y=9
-                    "                         RRR       RRR                         ", // Y=10
-                    "                         RRR       RRR                         ", // Y=11
-                    "                         RRR       RRR                         ", // Y=12
-                    "                         RRR       RRR                         ", // Y=13
-                    "                         RRR       RRR                         ", // Y=14
-                    "                         RRR       RRR                         ", // Y=15
-                    "                         RRR       RRR                         ", // Y=16
-                    "                         RRR       RRR                         ", // Y=17
-                    "                         RRR       RRR                         ", // Y=18
-                    "                         RRR       RRR                         ", // Y=19
-                    "                         RRR       RRR                         ", // Y=20
-                    "                         RRR       RRR                         ", // Y=21
-                    "                         RRR       RRR                         ", // Y=22
-                    "                         RRR       RRR                         ", // Y=23
-                    "                         RRR       RRR                         ", // Y=24
-                    "                         RRR       RRR                         ", // Y=25
-                    "                         RRR       RRR                         ", // Y=26
-                    "                         RRR       RRR                         ", // Y=27
-                    "                         RRR       RRR                         ", // Y=28
-                    "                         RRR       RRR                         ", // Y=29
-                    "                H        RRR       RRR        H                ", // Y=30
-                    "                       IIRRR       RRRII                       ", // Y=31
-                    "                         HHH       HHH         DD              ", // Y=32
-                    "                       IIRRR       RRRII                       ", // Y=33
-                    "                H        RRR       RRR        H                ", // Y=34
-                    "                         RRR       RRR                         ", // Y=35
-                    "                         RRR       RRR                         ", // Y=36
-                    "                         RRR       RRR                         ", // Y=37
-                    "                         RRR       RRR                         ", // Y=38
-                    "                         RRR       RRR                         ", // Y=39
-                    "                         RRR       RRR                         ", // Y=40
-                    "                         RRR       RRR                         ", // Y=41
-                    "                         RRR       RRR                         ", // Y=42
-                    "                         RRR       RRR                         ", // Y=43
-                    "                         RRR       RRR                         ", // Y=44
-                    "                         RRR       RRR                         ", // Y=45
-                    "                         RRR       RRR                         ", // Y=46
-                    "                         RRR       RRR                         ", // Y=47
-                    "                         RRR       RRR                         ", // Y=48
-                    "                         RRR       RRR                         ", // Y=49
-                    "                         RRR       RRR                         ", // Y=50
-                    "                         RRR       RRR                         ", // Y=51
-                    "                         RRR       RRR                         ", // Y=52
-                    "                         RRR       RRR                         ", // Y=53
-                    "                H        RRR       RRR        H                ", // Y=54
-                    "                       IIRRR       RRRII                       ", // Y=55
-                    "            CCDD         HHH       HHH                         ", // Y=56
-                    "                       IIRRR       RRRII                       ", // Y=57
-                    "                H        RRR       RRR        H                ", // Y=58
-                    "                         RRR       RRR                         ", // Y=59
-                    "                         RRR       RRR                         ", // Y=60
-                    "                         RRR       RRR                         ", // Y=61
-                    "                         RRR       RRR                         ", // Y=62
-                    "                         RRR       RRR                         ", // Y=63
-                    "                         RRR       RRR                         ", // Y=64
-                    "                         RRR       RRR                         ", // Y=65
-                    "                         RRR       RRR                         ", // Y=66
-                    "                         RRR       RRR                         ", // Y=67
-                    "                         RRR       RRR                         ", // Y=68
-                    "                         RRR       RRR                         ", // Y=69
-                    "                         RRR       RRR                         ", // Y=70
-                    "                         RRR       RRR                         ", // Y=71
-                    "                         RRR       RRR                         ", // Y=72
-                    "                         RRR       RRR                         ", // Y=73
-                    "                         RRR       RRR                         ", // Y=74
-                    "                         RRR       RRR                         ", // Y=75
-                    "                         RRR       RRR                         ", // Y=76
-                    "                         RRR       RRR                         ", // Y=77
-                    "                         RRR       RRR                         ", // Y=78
-                    "                       IIRRR       RRRII                       ", // Y=79
-                    "                         HHHHHHMHHHHHH                         ", // Y=80
-                    "                       IIGGGGGGGGGGGGGII                       ", // Y=81
-                    "                       HHHHHHHHGHHHHHHHH                       ", // Y=82
-            },
-            { // Z=31
-                    "           DDDDDDD  AFFFFFAOOOOOOOOOAFFFFFA  DDDDDDD           ", // Y=0
-                    "           D III D   GGLGGC         CGGLGG   D III D           ", // Y=1
-                    "           D CCC D   GGLGG           GGLGG   D CCC D           ", // Y=2
-                    "           D CCC D   GGLGG           GGLGG   D CCC D           ", // Y=3
-                    "           D CCC D   GGLGG           GGLGG   D CCC D           ", // Y=4
-                    "           D III D   GGLGGC         CGGLGG   D III D           ", // Y=5
-                    "           DDDDDDD  AFFFFFAGGGGGGGGGAFFFFFA  DDDDDDD           ", // Y=6
-                    "                 AA    CC   AA   AA   CC    AA                 ", // Y=7
-                    "                           HHHHMHHHH                           ", // Y=8
-                    "                        IIIRRR   RRRIII                        ", // Y=9
-                    "                           RRR   RRR                           ", // Y=10
-                    "                           RRR   RRR                           ", // Y=11
-                    "                           RRR   RRR                           ", // Y=12
-                    "                           RRR   RRR                           ", // Y=13
-                    "                           RRR   RRR                           ", // Y=14
-                    "                           RRR   RRR                           ", // Y=15
-                    "                           RRR   RRR                           ", // Y=16
-                    "                           RRR   RRR                           ", // Y=17
-                    "                           RRR   RRR                           ", // Y=18
-                    "                           RRR   RRR                           ", // Y=19
-                    "                           RRR   RRR                           ", // Y=20
-                    "                           RRR   RRR                           ", // Y=21
-                    "                           RRR   RRR                           ", // Y=22
-                    "                           RRR   RRR                           ", // Y=23
-                    "                           RRR   RRR                           ", // Y=24
-                    "                           RRR   RRR                           ", // Y=25
-                    "                           RRR   RRR                           ", // Y=26
-                    "                           RRR   RRR                           ", // Y=27
-                    "                           RRR   RRR                           ", // Y=28
-                    "                           RRR   RRR                           ", // Y=29
-                    "                HH         RRR   RRR         HH                ", // Y=30
-                    "                K       IIIRRR   RRRIII       K                ", // Y=31
-                    "                K          HHH   HHH          KD               ", // Y=32
-                    "                K       IIIRRR   RRRIII       K                ", // Y=33
-                    "                HH         RRR   RRR         HH                ", // Y=34
-                    "                           RRR   RRR                           ", // Y=35
-                    "                           RRR   RRR                           ", // Y=36
-                    "                           RRR   RRR                           ", // Y=37
-                    "                           RRR   RRR                           ", // Y=38
-                    "                           RRR   RRR                           ", // Y=39
-                    "                           RRR   RRR                           ", // Y=40
-                    "                           RRR   RRR                           ", // Y=41
-                    "                           RRR   RRR                           ", // Y=42
-                    "                           RRR   RRR                           ", // Y=43
-                    "                           RRR   RRR                           ", // Y=44
-                    "                           RRR   RRR                           ", // Y=45
-                    "                           RRR   RRR                           ", // Y=46
-                    "                           RRR   RRR                           ", // Y=47
-                    "                           RRR   RRR                           ", // Y=48
-                    "                           RRR   RRR                           ", // Y=49
-                    "                           RRR   RRR                           ", // Y=50
-                    "                           RRR   RRR                           ", // Y=51
-                    "                           RRR   RRR                           ", // Y=52
-                    "                           RRR   RRR                           ", // Y=53
-                    "                HH         RRR   RRR         HH                ", // Y=54
-                    "                K       IIIRRR   RRRIII       K                ", // Y=55
-                    "             CCDK          HHH   HHH          K                ", // Y=56
-                    "                K       IIIRRR   RRRIII       K                ", // Y=57
-                    "                HH         RRR   RRR         HH                ", // Y=58
-                    "                           RRR   RRR                           ", // Y=59
-                    "                           RRR   RRR                           ", // Y=60
-                    "                           RRR   RRR                           ", // Y=61
-                    "                           RRR   RRR                           ", // Y=62
-                    "                           RRR   RRR                           ", // Y=63
-                    "                           RRR   RRR                           ", // Y=64
-                    "                           RRR   RRR                           ", // Y=65
-                    "                           RRR   RRR                           ", // Y=66
-                    "                           RRR   RRR                           ", // Y=67
-                    "                           RRR   RRR                           ", // Y=68
-                    "                           RRR   RRR                           ", // Y=69
-                    "                           RRR   RRR                           ", // Y=70
-                    "                           RRR   RRR                           ", // Y=71
-                    "                           RRR   RRR                           ", // Y=72
-                    "                           RRR   RRR                           ", // Y=73
-                    "                           RRR   RRR                           ", // Y=74
-                    "                           RRR   RRR                           ", // Y=75
-                    "                           RRR   RRR                           ", // Y=76
-                    "                           RRR   RRR                           ", // Y=77
-                    "                           RRR   RRR                           ", // Y=78
-                    "                        IIIRRR   RRRIII                        ", // Y=79
-                    "                           HHHHMHHHH                           ", // Y=80
-                    "                        IIIGGGGGGGGGIII                        ", // Y=81
-                    "                        HHHHHHHGHHHHHHH                        ", // Y=82
-            },
-            { // Z=32
-                    "          DDDDDDDDD  AFFFFAOOOOOOOOOAFFFFA  DDDDDDDDD          ", // Y=0
-                    "          D  ILI  D   GGLG           GLGG   D  ILI  D          ", // Y=1
-                    "          D   LC  D   GGLGC         CGLGG   D  CL   D          ", // Y=2
-                    "          D   LC  D   GGLG           GLGG   D  CL   D          ", // Y=3
-                    "          D   LC  D   GGLGC         CGLGG   D  CL   D          ", // Y=4
-                    "          D  ILI  D   GGLG           GLGG   D  ILI  D          ", // Y=5
-                    "          DDDDDDDDD  AFFFFAGGGGGGGGGAFFFFA  DDDDDDDDD          ", // Y=6
-                    "                AA      CC AA     AA CC      AA                ", // Y=7
-                    "                             HHHHH                             ", // Y=8
-                    "                          IIIRRRRRIII                          ", // Y=9
-                    "                             RRRRR                             ", // Y=10
-                    "                             RRRRR                             ", // Y=11
-                    "                             RRRRR                             ", // Y=12
-                    "                             RRRRR                             ", // Y=13
-                    "                             RRRRR                             ", // Y=14
-                    "                             RRRRR                             ", // Y=15
-                    "                             RRRRR                             ", // Y=16
-                    "                             RRRRR                             ", // Y=17
-                    "                             RRRRR                             ", // Y=18
-                    "                             RRRRR                             ", // Y=19
-                    "                             RRRRR                             ", // Y=20
-                    "                             RRRRR                             ", // Y=21
-                    "                             RRRRR                             ", // Y=22
-                    "                             RRRRR                             ", // Y=23
-                    "                             RRRRR                             ", // Y=24
-                    "                             RRRRR                             ", // Y=25
-                    "                             RRRRR                             ", // Y=26
-                    "                             RRRRR                             ", // Y=27
-                    "                             RRRRR                             ", // Y=28
-                    "                             RRRRR                             ", // Y=29
-                    "                 H           RRRRR           H                 ", // Y=30
-                    "                          IIIRRRRRIII                          ", // Y=31
-                    "                             HHSHH            DD               ", // Y=32
-                    "                          IIIRRRRRIII                          ", // Y=33
-                    "                 H           RRRRR           H                 ", // Y=34
-                    "                             RRRRR                             ", // Y=35
-                    "                             RRRRR                             ", // Y=36
-                    "                             RRRRR                             ", // Y=37
-                    "                             RRRRR                             ", // Y=38
-                    "                             RRRRR                             ", // Y=39
-                    "                             RRRRR                             ", // Y=40
-                    "                             RRRRR                             ", // Y=41
-                    "                             RRRRR                             ", // Y=42
-                    "                             RRRRR                             ", // Y=43
-                    "                             RRRRR                             ", // Y=44
-                    "                             RRRRR                             ", // Y=45
-                    "                             RRRRR                             ", // Y=46
-                    "                             RRRRR                             ", // Y=47
-                    "                             RRRRR                             ", // Y=48
-                    "                             RRRRR                             ", // Y=49
-                    "                             RRRRR                             ", // Y=50
-                    "                             RRRRR                             ", // Y=51
-                    "                             RRRRR                             ", // Y=52
-                    "                             RRRRR                             ", // Y=53
-                    "                 H           RRRRR           H                 ", // Y=54
-                    "                          IIIRRRRRIII                          ", // Y=55
-                    "               DD            HHSHH                             ", // Y=56
-                    "                          IIIRRRRRIII                          ", // Y=57
-                    "                 H           RRRRR           H                 ", // Y=58
-                    "                             RRRRR                             ", // Y=59
-                    "                             RRRRR                             ", // Y=60
-                    "                             RRRRR                             ", // Y=61
-                    "                             RRRRR                             ", // Y=62
-                    "                             RRRRR                             ", // Y=63
-                    "                             RRRRR                             ", // Y=64
-                    "                             RRRRR                             ", // Y=65
-                    "                             RRRRR                             ", // Y=66
-                    "                             RRRRR                             ", // Y=67
-                    "                             RRRRR                             ", // Y=68
-                    "                             RRRRR                             ", // Y=69
-                    "                             RRRRR                             ", // Y=70
-                    "                             RRRRR                             ", // Y=71
-                    "                             RRRRR                             ", // Y=72
-                    "                             RRRRR                             ", // Y=73
-                    "                             RRRRR                             ", // Y=74
-                    "                             RRRRR                             ", // Y=75
-                    "                             RRRRR                             ", // Y=76
-                    "                             RRRRR                             ", // Y=77
-                    "                             RRRRR                             ", // Y=78
-                    "                          IIIRRRRRIII                          ", // Y=79
-                    "                             HHSHH                             ", // Y=80
-                    "                          IIIGGGGGIII                          ", // Y=81
-                    "                          HHHHHGHHHHH                          ", // Y=82
-            },
-            { // Z=33
-                    "         DDDDDDDDDDD  AFFFAOOOOOOOOOAFFFA  DDDDDDDDDDD         ", // Y=0
-                    "         D   IIIII D   GGG           GGG   D IIIII   D         ", // Y=1
-                    "         D   C CCC D   GGG           GGG   D CCC C   D         ", // Y=2
-                    "         D   C CCC D   GGGC         CGGG   D CCC C   D         ", // Y=3
-                    "         D   C CCC D   GGG           GGG   D CCC C   D         ", // Y=4
-                    "         D   IIIII D   GGG           GGG   D IIIII   D         ", // Y=5
-                    "         DDDDDDDDDDD  AFFFAGGGGGGGGGAFFFA  DDDDDDDDDDD         ", // Y=6
-                    "               AAC       CAAAA   AAAAC       CAA               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                 HH                         HH                 ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                              D                ", // Y=32
-                    "                                                               ", // Y=33
-                    "                 HH                         HH                 ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                 HH                         HH                 ", // Y=54
-                    "                                                               ", // Y=55
-                    "                D                                              ", // Y=56
-                    "                                                               ", // Y=57
-                    "                 HH                         HH                 ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                            IIIIIII                            ", // Y=81
-                    "                            HHHHHHH                            ", // Y=82
-            },
-            { // Z=34
-                    "        DDDDDDDDDDDDD  AFFAOOOOOOOOOAFFA  DDDDDDDDDDDDD        ", // Y=0
-                    "        DGG  ILILI  D   GG           GG   D  ILILI  GGD        ", // Y=1
-                    "        DGG   LCLC  D   GGC         CGG   D  CLCL   GGD        ", // Y=2
-                    "        DGG   LCLC  D   GG           GG   D  CLCL   GGD        ", // Y=3
-                    "        DGG   LCLC  D   GGC         CGG   D  CLCL   GGD        ", // Y=4
-                    "        DGG  ILILI  D   GG           GG   D  ILILI  GGD        ", // Y=5
-                    "        DDDDDDDDDDDDD  AFFAGGGGGGGGGAFFA  DDDDDDDDDDDDD        ", // Y=6
-                    "              AACC       AA  AA AA  AA       CCAA              ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                  HH KK                 KK HH                  ", // Y=30
-                    "                  K                         K                  ", // Y=31
-                    "                  K                         KDD                ", // Y=32
-                    "                  K                         K                  ", // Y=33
-                    "                  HH KK                 KK HH                  ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                  HH KK                 KK HH                  ", // Y=54
-                    "                  K                         K                  ", // Y=55
-                    "                DDK                         K                  ", // Y=56
-                    "                  K                         K                  ", // Y=57
-                    "                  HH KK                 KK HH                  ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=35
-                    "         DDDDDDDDDDDEE  AFAOOOOOOOOOAFA  EEDDDDDDDDDDD         ", // Y=0
-                    "         DGG IIIII D E   GC         CG   E D IIIII GGD         ", // Y=1
-                    "          GG C C C D E   G           G   E D C C C GG          ", // Y=2
-                    "         DGG C C C D E   G           G   E D C C C GGD         ", // Y=3
-                    "          GG C C C D E   G           G   E D C C C GG          ", // Y=4
-                    "         DGG IIIII D E   GC         CG   E D IIIII GGD         ", // Y=5
-                    "         DDDDDDDDDDDEE  AFAGGGGGGGGGAFA  EEDDDDDDDDDDD         ", // Y=6
-                    "             AA   C     AA    AAA    AA     C   AA             ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                      HLH             HLH                      ", // Y=29
-                    "                   HKKHMH             HMHKKH                   ", // Y=30
-                    "                      HLH             HLH                      ", // Y=31
-                    "                                             D                 ", // Y=32
-                    "                      HLH             HLH                      ", // Y=33
-                    "                   HKKHMH             HMHKKH                   ", // Y=34
-                    "                      HLH             HLH                      ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                      HLH             HLH                      ", // Y=53
-                    "                   HKKHMH             HMHKKH                   ", // Y=54
-                    "                      HLH             HLH                      ", // Y=55
-                    "                 D                                             ", // Y=56
-                    "                      HLH             HLH                      ", // Y=57
-                    "                   HKKHMH             HMHKKH                   ", // Y=58
-                    "                      HLH             HLH                      ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=36
-                    "          DDDDDDDDDEEEE  AAOOOOOOOOOAA  EEEEDDDDDDDDD          ", // Y=0
-                    "          DGG     D   E   A         A   E   D     GGD          ", // Y=1
-                    "           GG     D   E   A         A   E   D     GG           ", // Y=2
-                    "          DGG     D   E   A         A   E   D     GGD          ", // Y=3
-                    "           GG     D   E   A         A   E   D     GG           ", // Y=4
-                    "          DGG     D  NE   A         A   EN  D     GGD          ", // Y=5
-                    "          DDDDDDDDDEE    AAAAAAAAAAAAA    EEDDDDDDDDD          ", // Y=6
-                    "            AAC   C            A            C   CAA            ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                     KK                 KK                     ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                            DD                 ", // Y=32
-                    "                                                               ", // Y=33
-                    "                     KK                 KK                     ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                     KK                 KK                     ", // Y=54
-                    "                                                               ", // Y=55
-                    "                 DD                                            ", // Y=56
-                    "                                                               ", // Y=57
-                    "                     KK                 KK                     ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=37
-                    "           DDDDDDDEEEEEE  AAAAAAAAAAA  EEEEEEDDDDDDD           ", // Y=0
-                    "           DGG   D     E  A         A  E     D   GGD           ", // Y=1
-                    "            GG   D     E  A         A  E     D   GG            ", // Y=2
-                    "           DGG   D     E  A         A  E     D   GGD           ", // Y=3
-                    "            GG   D    NE  A         A  EN    D   GG            ", // Y=4
-                    "           DGG   D ENN    A         A    NNE D   GGD           ", // Y=5
-                    "          ADDDDDDDEE      AAAAAAAAAAA      EEDDDDDDDA          ", // Y=6
-                    "          AAACC   C            A            C   CCAAA          ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                               M          DDD                  ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                  DDD          M                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=38
-                    "            DDDDDEEEEEEEE             EEEEEEEEDDDDD            ", // Y=0
-                    "            DGG D       E             E       D GGD            ", // Y=1
-                    "             GG D       E             E       D GG             ", // Y=2
-                    "            DGG D      NE             EN      D GGD            ", // Y=3
-                    "             GG D    NN                 NN    D GG             ", // Y=4
-                    "            DGG D EEE                     EEE D GGD            ", // Y=5
-                    "           ADDDDDEEC                       CEEDDDDDA           ", // Y=6
-                    "           A   CCCC                         CCCC   A           ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                               M        DDD                    ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                    DDD        M                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=39
-                    "             DDDEEEEEEEEEE           EEEEEEEEEEDDD             ", // Y=0
-                    "             DGD         E           E         DGD             ", // Y=1
-                    "              GD        NE           EN        DG              ", // Y=2
-                    "             DGD      NN               NN      DGD             ", // Y=3
-                    "              GD    EE                   EE    DG              ", // Y=4
-                    "             DGD EEE                       EEE DGD             ", // Y=5
-                    "             DDDEEC                         CEEDDD             ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                               L                               ", // Y=31
-                    "                              LML     DDD                      ", // Y=32
-                    "                               L                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                               L                               ", // Y=55
-                    "                      DDD     LML                              ", // Y=56
-                    "                               L                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=40
-                    "              DEEEEEEEEEEEE         EEEEEEEEEEEED              ", // Y=0
-                    "              D          NE         EN          D              ", // Y=1
-                    "              D        NN             NN        D              ", // Y=2
-                    "              D      EE                 EE      D              ", // Y=3
-                    "              D    EE                     EE    D              ", // Y=4
-                    "              D  NE                         EN  D              ", // Y=5
-                    "              DEE                             EED              ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                              DDDKKKKK                         ", // Y=31
-                    "                              DMDDDDDDD                        ", // Y=32
-                    "                              DDDKKKKK                         ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                         KKKKKDDD                              ", // Y=55
-                    "                        DDDDDDDMD                              ", // Y=56
-                    "                         KKKKKDDD                              ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=41
-                    "               EEEEEEEEEEEE         EEEEEEEEEEEE               ", // Y=0
-                    "               E        NN           NN        E               ", // Y=1
-                    "               E      EE               EE      E               ", // Y=2
-                    "               E    EE                   EE    E               ", // Y=3
-                    "               E  NE                       EN  E               ", // Y=4
-                    "               ENN                           NNE               ", // Y=5
-                    "               E                               E               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                              FFF                              ", // Y=31
-                    "                              FMF                              ", // Y=32
-                    "                              FFF                              ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                              FFF                              ", // Y=55
-                    "                              FMF                              ", // Y=56
-                    "                              FFF                              ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=42
-                    "                EEEEEEEEEEE         EEEEEEEEEEE                ", // Y=0
-                    "                E      EE             EE      E                ", // Y=1
-                    "                E    EE                 EE    E                ", // Y=2
-                    "                E  NE                     EN  E                ", // Y=3
-                    "                ENN                         NNE                ", // Y=4
-                    "                E                             E                ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=43
-                    "                 EEEEEEEEE           EEEEEEEEE                 ", // Y=0
-                    "                 E    EE               EE    E                 ", // Y=1
-                    "                 E  NE                   EN  E                 ", // Y=2
-                    "                 ENN                       NNE                 ", // Y=3
-                    "                 E                           E                 ", // Y=4
-                    "                                                               ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=44
-                    "                  EEEEEEE             EEEEEEE                  ", // Y=0
-                    "                  E  NE                 EN  E                  ", // Y=1
-                    "                  ENN                     NNE                  ", // Y=2
-                    "                  E                         E                  ", // Y=3
-                    "                                                               ", // Y=4
-                    "                                                               ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=45
-                    "                   EEEEE               EEEEE                   ", // Y=0
-                    "                   ENN                   NNE                   ", // Y=1
-                    "                   E                       E                   ", // Y=2
-                    "                                                               ", // Y=3
-                    "                                                               ", // Y=4
-                    "                                                               ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
-            { // Z=46
-                    "                    EEE                 EEE                    ", // Y=0
-                    "                    E                     E                    ", // Y=1
-                    "                                                               ", // Y=2
-                    "                                                               ", // Y=3
-                    "                                                               ", // Y=4
-                    "                                                               ", // Y=5
-                    "                                                               ", // Y=6
-                    "                                                               ", // Y=7
-                    "                                                               ", // Y=8
-                    "                                                               ", // Y=9
-                    "                                                               ", // Y=10
-                    "                                                               ", // Y=11
-                    "                                                               ", // Y=12
-                    "                                                               ", // Y=13
-                    "                                                               ", // Y=14
-                    "                                                               ", // Y=15
-                    "                                                               ", // Y=16
-                    "                                                               ", // Y=17
-                    "                                                               ", // Y=18
-                    "                                                               ", // Y=19
-                    "                                                               ", // Y=20
-                    "                                                               ", // Y=21
-                    "                                                               ", // Y=22
-                    "                                                               ", // Y=23
-                    "                                                               ", // Y=24
-                    "                                                               ", // Y=25
-                    "                                                               ", // Y=26
-                    "                                                               ", // Y=27
-                    "                                                               ", // Y=28
-                    "                                                               ", // Y=29
-                    "                                                               ", // Y=30
-                    "                                                               ", // Y=31
-                    "                                                               ", // Y=32
-                    "                                                               ", // Y=33
-                    "                                                               ", // Y=34
-                    "                                                               ", // Y=35
-                    "                                                               ", // Y=36
-                    "                                                               ", // Y=37
-                    "                                                               ", // Y=38
-                    "                                                               ", // Y=39
-                    "                                                               ", // Y=40
-                    "                                                               ", // Y=41
-                    "                                                               ", // Y=42
-                    "                                                               ", // Y=43
-                    "                                                               ", // Y=44
-                    "                                                               ", // Y=45
-                    "                                                               ", // Y=46
-                    "                                                               ", // Y=47
-                    "                                                               ", // Y=48
-                    "                                                               ", // Y=49
-                    "                                                               ", // Y=50
-                    "                                                               ", // Y=51
-                    "                                                               ", // Y=52
-                    "                                                               ", // Y=53
-                    "                                                               ", // Y=54
-                    "                                                               ", // Y=55
-                    "                                                               ", // Y=56
-                    "                                                               ", // Y=57
-                    "                                                               ", // Y=58
-                    "                                                               ", // Y=59
-                    "                                                               ", // Y=60
-                    "                                                               ", // Y=61
-                    "                                                               ", // Y=62
-                    "                                                               ", // Y=63
-                    "                                                               ", // Y=64
-                    "                                                               ", // Y=65
-                    "                                                               ", // Y=66
-                    "                                                               ", // Y=67
-                    "                                                               ", // Y=68
-                    "                                                               ", // Y=69
-                    "                                                               ", // Y=70
-                    "                                                               ", // Y=71
-                    "                                                               ", // Y=72
-                    "                                                               ", // Y=73
-                    "                                                               ", // Y=74
-                    "                                                               ", // Y=75
-                    "                                                               ", // Y=76
-                    "                                                               ", // Y=77
-                    "                                                               ", // Y=78
-                    "                                                               ", // Y=79
-                    "                                                               ", // Y=80
-                    "                                                               ", // Y=81
-                    "                                                               ", // Y=82
-            },
+        {
+            "                    EEE                 EEE                    ",
+            "                    E                     E                    ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                   EEEEE               EEEEE                   ",
+            "                   ENN                   NNE                   ",
+            "                   E                       E                   ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                  EEEEEEE             EEEEEEE                  ",
+            "                  E  NE                 EN  E                  ",
+            "                  ENN                     NNE                  ",
+            "                  E                         E                  ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                 EEEEEEEEE           EEEEEEEEE                 ",
+            "                 E    EE               EE    E                 ",
+            "                 E  NE                   EN  E                 ",
+            "                 ENN                       NNE                 ",
+            "                 E                           E                 ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                EEEEEEEEEEE         EEEEEEEEEEE                ",
+            "                E      EE             EE      E                ",
+            "                E    EE                 EE    E                ",
+            "                E  NE                     EN  E                ",
+            "                ENN                         NNE                ",
+            "                E                             E                ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "               EEEEEEEEEEEE         EEEEEEEEEEEE               ",
+            "               E        NN           NN        E               ",
+            "               E      EE               EE      E               ",
+            "               E    EE                   EE    E               ",
+            "               E  NE                       EN  E               ",
+            "               ENN                           NNE               ",
+            "               E                               E               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                              FFF                              ",
+            "                              FMF                              ",
+            "                              FFF                              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                              FFF                              ",
+            "                              FMF                              ",
+            "                              FFF                              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "              DEEEEEEEEEEEE         EEEEEEEEEEEED              ",
+            "              D          NE         EN          D              ",
+            "              D        NN             NN        D              ",
+            "              D      EE                 EE      D              ",
+            "              D    EE                     EE    D              ",
+            "              D  NE                         EN  D              ",
+            "              DEE                             EED              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                              DDDKKKKK                         ",
+            "                              DMDDDDDDD                        ",
+            "                              DDDKKKKK                         ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                         KKKKKDDD                              ",
+            "                        DDDDDDDMD                              ",
+            "                         KKKKKDDD                              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "             DDDEEEEEEEEEE           EEEEEEEEEEDDD             ",
+            "             DGD         E           E         DGD             ",
+            "              GD        NE           EN        DG              ",
+            "             DGD      NN               NN      DGD             ",
+            "              GD    EE                   EE    DG              ",
+            "             DGD EEE                       EEE DGD             ",
+            "             DDDEEC                         CEEDDD             ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                               L                               ",
+            "                              LML     DDD                      ",
+            "                               L                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                               L                               ",
+            "                      DDD     LML                              ",
+            "                               L                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "            DDDDDEEEEEEEE             EEEEEEEEDDDDD            ",
+            "            DGG D       E             E       D GGD            ",
+            "             GG D       E             E       D GG             ",
+            "            DGG D      NE             EN      D GGD            ",
+            "             GG D    NN                 NN    D GG             ",
+            "            DGG D EEE                     EEE D GGD            ",
+            "           ADDDDDEEC                       CEEDDDDDA           ",
+            "           A   CCCC                         CCCC   A           ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                               M        DDD                    ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                    DDD        M                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "           DDDDDDDEEEEEE  AAAAAAAAAAA  EEEEEEDDDDDDD           ",
+            "           DGG   D     E  A         A  E     D   GGD           ",
+            "            GG   D     E  A         A  E     D   GG            ",
+            "           DGG   D     E  A         A  E     D   GGD           ",
+            "            GG   D    NE  A         A  EN    D   GG            ",
+            "           DGG   D ENN    A         A    NNE D   GGD           ",
+            "          ADDDDDDDEE      AAAAAAAAAAA      EEDDDDDDDA          ",
+            "          AAACC   C            A            C   CCAAA          ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                               M          DDD                  ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                  DDD          M                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "          DDDDDDDDDEEEE  AAOOOOOOOOOAA  EEEEDDDDDDDDD          ",
+            "          DGG     D   E   A         A   E   D     GGD          ",
+            "           GG     D   E   A         A   E   D     GG           ",
+            "          DGG     D   E   A         A   E   D     GGD          ",
+            "           GG     D   E   A         A   E   D     GG           ",
+            "          DGG     D  NE   A         A   EN  D     GGD          ",
+            "          DDDDDDDDDEE    AAAAAAAAAAAAA    EEDDDDDDDDD          ",
+            "            AAC   C            A            C   CAA            ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                     KK                 KK                     ",
+            "                                                               ",
+            "                                            DD                 ",
+            "                                                               ",
+            "                     KK                 KK                     ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                     KK                 KK                     ",
+            "                                                               ",
+            "                 DD                                            ",
+            "                                                               ",
+            "                     KK                 KK                     ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "         DDDDDDDDDDDEE  AFAOOOOOOOOOAFA  EEDDDDDDDDDDD         ",
+            "         DGG IIIII D E   GC         CG   E D IIIII GGD         ",
+            "          GG C C C D E   G           G   E D C C C GG          ",
+            "         DGG C C C D E   G           G   E D C C C GGD         ",
+            "          GG C C C D E   G           G   E D C C C GG          ",
+            "         DGG IIIII D E   GC         CG   E D IIIII GGD         ",
+            "         DDDDDDDDDDDEE  AFAGGGGGGGGGAFA  EEDDDDDDDDDDD         ",
+            "             AA   C     AA    AAA    AA     C   AA             ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                      HLH             HLH                      ",
+            "                   HKKHMH             HMHKKH                   ",
+            "                      HLH             HLH                      ",
+            "                                             D                 ",
+            "                      HLH             HLH                      ",
+            "                   HKKHMH             HMHKKH                   ",
+            "                      HLH             HLH                      ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                      HLH             HLH                      ",
+            "                   HKKHMH             HMHKKH                   ",
+            "                      HLH             HLH                      ",
+            "                 D                                             ",
+            "                      HLH             HLH                      ",
+            "                   HKKHMH             HMHKKH                   ",
+            "                      HLH             HLH                      ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "        DDDDDDDDDDDDD  AFFAOOOOOOOOOAFFA  DDDDDDDDDDDDD        ",
+            "        DGG  ILILI  D   GG           GG   D  ILILI  GGD        ",
+            "        DGG   LCLC  D   GGC         CGG   D  CLCL   GGD        ",
+            "        DGG   LCLC  D   GG           GG   D  CLCL   GGD        ",
+            "        DGG   LCLC  D   GGC         CGG   D  CLCL   GGD        ",
+            "        DGG  ILILI  D   GG           GG   D  ILILI  GGD        ",
+            "        DDDDDDDDDDDDD  AFFAGGGGGGGGGAFFA  DDDDDDDDDDDDD        ",
+            "              AACC       AA  AA AA  AA       CCAA              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                  HH KK                 KK HH                  ",
+            "                  K                         K                  ",
+            "                  K                         KDD                ",
+            "                  K                         K                  ",
+            "                  HH KK                 KK HH                  ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                  HH KK                 KK HH                  ",
+            "                  K                         K                  ",
+            "                DDK                         K                  ",
+            "                  K                         K                  ",
+            "                  HH KK                 KK HH                  ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "         DDDDDDDDDDD  AFFFAOOOOOOOOOAFFFA  DDDDDDDDDDD         ",
+            "         D   IIIII D   GGG           GGG   D IIIII   D         ",
+            "         D   C CCC D   GGG           GGG   D CCC C   D         ",
+            "         D   C CCC D   GGGC         CGGG   D CCC C   D         ",
+            "         D   C CCC D   GGG           GGG   D CCC C   D         ",
+            "         D   IIIII D   GGG           GGG   D IIIII   D         ",
+            "         DDDDDDDDDDD  AFFFAGGGGGGGGGAFFFA  DDDDDDDDDDD         ",
+            "               AAC       CAAAA   AAAAC       CAA               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                 HH                         HH                 ",
+            "                                                               ",
+            "                                              D                ",
+            "                                                               ",
+            "                 HH                         HH                 ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                 HH                         HH                 ",
+            "                                                               ",
+            "                D                                              ",
+            "                                                               ",
+            "                 HH                         HH                 ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                            IIIIIII                            ",
+            "                            HHHHHHH                            ",
+        },
+        {
+            "          DDDDDDDDD  AFFFFAOOOOOOOOOAFFFFA  DDDDDDDDD          ",
+            "          D  ILI  D   GGLG           GLGG   D  ILI  D          ",
+            "          D   LC  D   GGLGC         CGLGG   D  CL   D          ",
+            "          D   LC  D   GGLG           GLGG   D  CL   D          ",
+            "          D   LC  D   GGLGC         CGLGG   D  CL   D          ",
+            "          D  ILI  D   GGLG           GLGG   D  ILI  D          ",
+            "          DDDDDDDDD  AFFFFAGGGGGGGGGAFFFFA  DDDDDDDDD          ",
+            "                AA      CC AA     AA CC      AA                ",
+            "                             HHHHH                             ",
+            "                          IIIRRRRRIII                          ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                 H           RRRRR           H                 ",
+            "                          IIIRRRRRIII                          ",
+            "                             HHSHH            DD               ",
+            "                          IIIRRRRRIII                          ",
+            "                 H           RRRRR           H                 ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                 H           RRRRR           H                 ",
+            "                          IIIRRRRRIII                          ",
+            "               DD            HHSHH                             ",
+            "                          IIIRRRRRIII                          ",
+            "                 H           RRRRR           H                 ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                          IIIRRRRRIII                          ",
+            "                             HHSHH                             ",
+            "                          IIIGGGGGIII                          ",
+            "                          HHHHHGHHHHH                          ",
+        },
+        {
+            "           DDDDDDD  AFFFFFAOOOOOOOOOAFFFFFA  DDDDDDD           ",
+            "           D III D   GGLGGC         CGGLGG   D III D           ",
+            "           D CCC D   GGLGG           GGLGG   D CCC D           ",
+            "           D CCC D   GGLGG           GGLGG   D CCC D           ",
+            "           D CCC D   GGLGG           GGLGG   D CCC D           ",
+            "           D III D   GGLGGC         CGGLGG   D III D           ",
+            "           DDDDDDD  AFFFFFAGGGGGGGGGAFFFFFA  DDDDDDD           ",
+            "                 AA    CC   AA   AA   CC    AA                 ",
+            "                           HHHHMHHHH                           ",
+            "                        IIIRRR   RRRIII                        ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                HH         RRR   RRR         HH                ",
+            "                K       IIIRRR   RRRIII       K                ",
+            "                K          HHH   HHH          KDC              ",
+            "                K       IIIRRR   RRRIII       K                ",
+            "                HH         RRR   RRR         HH                ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                HH         RRR   RRR         HH                ",
+            "                K       IIIRRR   RRRIII       K                ",
+            "             CCDK          HHH   HHH          K                ",
+            "                K       IIIRRR   RRRIII       K                ",
+            "                HH         RRR   RRR         HH                ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                        IIIRRR   RRRIII                        ",
+            "                           HHHHMHHHH                           ",
+            "                        IIIGGGGGGGGGIII                        ",
+            "                        HHHHHHHGHHHHHHH                        ",
+        },
+        {
+            "            DDDDD  AFFFFFFAOOOOOOOOOAFFFFFFA  DDDDD            ",
+            "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ",
+            "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ",
+            "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ",
+            "            D   D   GGLGQQH         HQQGLGG   D   D            ",
+            "            D   D   GGLGQQH         HQQGLGG   D   D            ",
+            "            DDDDD  AFFFFFFAGGGGGGGGGAFFFFFFA  DDDDD            ",
+            "                  AA  CC   CCAA AACC   CC  AA                  ",
+            "                         HHHHHHMHHHHHH                         ",
+            "                       IIRRR       RRRII                       ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                H        RRR       RRR        H                ",
+            "                       IIRRR       RRRII                       ",
+            "                         HHH       HHH         DD              ",
+            "                       IIRRR       RRRII                       ",
+            "                H        RRR       RRR        H                ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                H        RRR       RRR        H                ",
+            "                       IIRRR       RRRII                       ",
+            "            CCDD         HHH       HHH                         ",
+            "                       IIRRR       RRRII                       ",
+            "                H        RRR       RRR        H                ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                       IIRRR       RRRII                       ",
+            "                         HHHHHHMHHHHHH                         ",
+            "                       IIGGGGGGGGGGGGGII                       ",
+            "                       HHHHHHHHGHHHHHHHH                       ",
+        },
+        {
+            "             DDD  AFFFFFFFAOOOOOOOOOAFFFFFFFA  DDD             ",
+            "             D D   GGGGGQQH         HQQGGGGG   D D             ",
+            "             D D   GGGGGQQH         HQQGGGGG   D D             ",
+            "             D D   GGGGGQQHBBBBBBBBBHQQGGGGG   D D             ",
+            "             D D   GGGGGQQH         HQQGGGGG   D D             ",
+            "             D D   GGGGGQQH         HQQGGGGG   D D             ",
+            "             DDD  AFFFFFFFAIIIIIIIIIAFFFFFFFA  DDD             ",
+            "                   AACC   CC  AAA  CC   CCAA                   ",
+            "                        HHHHHHHMHHHHHHH                        ",
+            "                       IRR           RRI                       ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "               HH       RR           RR       HH               ",
+            "                       IRR           RRI                       ",
+            "                        HH           HH         D              ",
+            "                       IRR           RRI                       ",
+            "               HH       RR           RR       HH               ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "               HH       RR           RR       HH               ",
+            "                       IRR           RRI                       ",
+            "           CC D         HH           HH                        ",
+            "                       IRR           RRI                       ",
+            "               HH       RR           RR       HH               ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                       IRR           RRI                       ",
+            "                        HHHHHHHMHHHHHHH                        ",
+            "                       IGGGGGGGGGGGGGGGI                       ",
+            "                       HHHHHHHHGHHHHHHHH                       ",
+        },
+        {
+            "  AAAAAAAAAAAADC AAAAAAAAAAHHHHHHHHHAAAAAAAAAA CDAAAAAAAAAAAA  ",
+            "        C    ADC AAC   CHHAGIGGGGGIGAHHC   CAA CDA    C        ",
+            "        C   A DC AA C C HHAGIGGGGGIGAHH C C AA CD A   C        ",
+            "        C  A  DC AA  C  HHAGIGGGGGIGAHH  C  AA CD  A  C        ",
+            "        C A   DC AA C C HHAGIGGGGGIGAHH C C AA CD   A C        ",
+            "        CA    DC AAC   CHHAGIGGGGGIGAHHC   CAA CD    AC        ",
+            "        C A   DC AAAAAAAAAAGIGGGGGIGAAAAAAAAAA CD   A C        ",
+            "        C  A   C    AA   CCHHHHHHHHHCC   AA    C   A  C        ",
+            "        C   A  C        HHHHHHHMHHHHHHH        C  A   C        ",
+            "        C    A C      IIR             RII      C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA     C        R             R        C     AC        ",
+            "   CCCCCCCCCCCCC        R             R        CCCCCCCCCCCCC   ",
+            "        C    AAC        R             R        CAA    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA    AC        R             R        CA    AC        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA    AC        R             R        CA    AC        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    H        R             R        H    A C        ",
+            "        CA            IIR             RII            AC        ",
+            "   CCCCCCCCCCCD         H             H         DCCCCCCCCCCC   ",
+            "        CA            IIR             RII            AC        ",
+            "        C A    H        R             R        H    A C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA     C        R             R        C     AC        ",
+            "        CCCCCCCC        R             R        CCCCCCCC        ",
+            "        CA     C        R             R        C     AC        ",
+            "        C A    C        R             R        C    A C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    H        R             R        H    A C        ",
+            "        CA            IIR             RII            AC        ",
+            "      CCCCCCCCD         H             H         DCCCCCCCC      ",
+            "        CA            IIR             RII            AC        ",
+            "        C A    H        R             R        H    A C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA     C        R             R        C     AC        ",
+            "        C A    C        R             R        C    A C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA     C        R             R        C     AC        ",
+            "        A      C        R             R        C      A        ",
+            "       CCCCCCCCC      IIR             RII      CCCCCCCCC       ",
+            "                        HHHHHHHMHHHHHHH                        ",
+            "                      IIGGGGGGGGGGGGGGGII                      ",
+            "                      HHHHHHHHHGHHHHHHHHH                      ",
+        },
+        {
+            "AAADDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDAAA",
+            "   DDDDDADDDDDD          IGG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD  AAGGGGGGIGG       GGIGGGGGGAA  DDDDDDADDDDD   ",
+            "   EEEEEADDDDDD      AA CCHH       HHCC AA      DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        HHHHHHHHMHHHHHHHH        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD       IRR             RRI       DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   CEEEEADDDDDDC       RR             RR       CDDDDDDAEEEECC  ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDHH        RR             RR        HHDDDDAEEEE    ",
+            "    EEEEADDDHH         RR             RR         HHDDDAEEEE    ",
+            "    EEEEADDDH  H       RR             RR       H  HDDDAEEEE    ",
+            "    EEEEADDDH         IRR             RRI         HDDDAEEEE    ",
+            "   CEEEEADDDHC         HH             HH        DCHDDDAEEEEC   ",
+            "    EEEEADDDH         IRR             RRI         HDDDAEEEE    ",
+            "    EEEEADDDH  H       RR             RR       H  HDDDAEEEE    ",
+            "    EEEEADDDHH         RR             RR         HHDDDAEEEE    ",
+            "     EEEADDDDHH        RR             RR        HHDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDDC       RR             RR       CDDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDHH        RR             RR        HHDDDDAEE      ",
+            "      EEADDDHH         RR             RR         HHDDDAEE      ",
+            "      EEADDDH  H       RR             RR       H  HDDDAEE      ",
+            "      EEADDDH         IRR             RRI         HDDDAEE      ",
+            "      CEADDDHCD        HH             HH         CHDDDAEC      ",
+            "       EADDDH         IRR             RRI         HDDDAE       ",
+            "       EADDDH  H       RR             RR       H  HDDDAE       ",
+            "       EADDDHH         RR             RR         HHDDDAE       ",
+            "       EADDDDHH        RR             RR        HHDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "       CADDDDDDC      IRR             RRI      CDDDDDDAC       ",
+            "         AAAAAA        HHHHHHHHMHHHHHHHH        AAAAAA         ",
+            "              A       IGGGGGGGGGGGGGGGGGI       A              ",
+            "                      HHHHHHHHHGHHHHHHHHH                      ",
+        },
+        {
+            "ACDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDCA",
+            " CDD          D          II   P P   I           D          DDC ",
+            " CDD         IIIIIIIIIIIIII  PPPPP  I   IIIIIIIIII         DDC ",
+            " CDD          D           I   P P   I           D          DDC ",
+            " CDD          D           I  PPPPP  I           D          DDC ",
+            " CDD         IIIIIIIIIIIIII   P P   I   IIIIIIIIII         DDC ",
+            " CDDDDDDDDDDDDD  AAGGGGGGII  PPPPP  IIGGGGGGAA  DDDDDDDDDDDDDC ",
+            " CEE    D     A      AAAC H   P P   H CAAA      A     D    EEC ",
+            " CEE    D     A        HHHHHRRPMPRRHHHHH        A     D    EEC ",
+            " CEE    D     A       IR    PPPPPPP    RI       A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CCE    D     AC       R               R       CA     D    ECC ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CCE   D     A        R               R        A     D   ECC  ",
+            "   CE   D     A        R               R        A     D   EC   ",
+            "   CE   D     H        R               R        H     D   EC   ",
+            "   CE   D              R               R              D   EC   ",
+            "   CE   D   HKKK       R               R       KKKH   D   EC   ",
+            "   CE   D             IR               RI             D   EC   ",
+            "   CE   D   HKK        H               H        KKH   D   EC   ",
+            "   CE   D             IR               RI             D   EC   ",
+            "   CE   D   HKKK       R               R       KKKH   D   EC   ",
+            "   CE   D              R               R              D   EC   ",
+            "   CCE  D     H        R               R        H     D  ECC   ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     AC       R               R       CA     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CCE D     A        R               R        A     D ECC    ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     H        R               R        H     D EC     ",
+            "     CE D              R               R              D EC     ",
+            "     CE D   HKKK       R               R       KKKH   D EC     ",
+            "     CE D             IR               RI             D EC     ",
+            "     CCED   HKKK       H               H        KKH   DECC     ",
+            "      CED             IR               RI             DEC      ",
+            "      CED   HKKK       R               R       KKKH   DEC      ",
+            "      CED              R               R              DEC      ",
+            "      CED     H        R               R        H     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CCD     A        R               R        A     DCC      ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     AC      IR               RI      CA     DC       ",
+            "         DDDDDDDDDDDDD HHHHHHHHMHHHHHHHH DDDDDDDDDDDDD         ",
+            "              A      IIGGGGGGGGGGGGGGGGGII      A              ",
+            "                     HHHHHHHHHHGHHHHHHHHHH                     ",
+        },
+        {
+            "ADDDDDDDDDDDDDD  AOOOOOOOOHHHJHHHJHHHOOOOOOOOA  DDDDDDDDDDDDDDA",
+            "ADD           D          IG  J J J  G           D           DDA",
+            "ADD          ID           G PJ J JP G           DI          DDA",
+            "ADD           D           G  J J J  G           D           DDA",
+            "ADD           D           G PJ J JP G           D           DDA",
+            "ADD          ID           G  J J J  G           DI          DDA",
+            "ADDDDDDDDD   DD  AAGGGGGGIG PJ J JP GIGGGGGGAA  DD   DDDDDDDDDA",
+            "AAE     D    AA     AA AA H  J J J  H AA AA     AA    D     EAA",
+            " AE     D    AA       HHHHHHRHRMRHRHHHHHH       AA    D     EA ",
+            " AE     D    AA      PRR    PCP PCP    RRP      AA    D     EA ",
+            " AE     D    AA      PRR     C   C     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     C   C     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     T   T     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     T   T     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     T   T     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     J   J     RRP      AA    D     EA ",
+            " ACE    D    AAC     PRR     J   J     RRP     CAA    D    ECA ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AAE   D    AA      PRR     J   J     RRP      AA    D   EAA  ",
+            "   AE   D    AA      PRR     J   J     RRP      AA    D   EA   ",
+            "   AE   D    AH      PRR     J   J     RRP      HA    D   EA   ",
+            "   AE   D    A       PRR     J   J     RRP       A    D   EA   ",
+            "   AE   D   HA       PRR     J   J     RRP       AH   D   EA   ",
+            "   AE   D    A       PRR     J   J     RRP       A    D   EA   ",
+            "   CE   D   HA       PHH     M   M     HHP       AH   D   EC   ",
+            "    E   D    A       PRR     J   J     RRP       A    D   E    ",
+            "    E   D   HA       PRR     J   J     RRP       AH   D   E    ",
+            "    E   D    A       PRR     J   J     RRP       A    D   E    ",
+            "     E  D    AH      PRR     J   J     RRP      HA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AAC     PRR     J   J     RRP     CAA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AH      PRR     J   J     RRP      HA    D E      ",
+            "      E D    A       PRR     J   J     RRP       A    D E      ",
+            "      E D   HA       PRR     J   J     RRP       AH   D E      ",
+            "      E D    A       PRR     J   J     RRP       A    D E      ",
+            "      CED   HA       PHH     M   M     HHP       AH   DEC      ",
+            "       ED    A       PRR     J   J     RRP       A    DE       ",
+            "       ED   HA       PRR     J   J     RRP       AH   DE       ",
+            "       ED    A       PRR     J   J     RRP       A    DE       ",
+            "       ED    AH      PRR     J   J     RRP      HA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     T   T     RRP      AA    D        ",
+            "        D    AA      PRR     T   T     RRP      AA    D        ",
+            "        D    AA      PRR     T   T     RRP      AA    D        ",
+            "        D    AA      PRR     C   C     RRP      AA    D        ",
+            "        D    AA      PRR     C   C     RRP      AA    D        ",
+            "       CD    AAC     PRR     C   C     RRP     CAA    DC       ",
+            "         DDDDDDCCCCCCCHHHHHHHHHMHHHHHHHHHCCCCCCCDDDDDD         ",
+            "              A      IGGGGGGGGGGGGGGGGGGGI      A              ",
+            "                     HHHHHHHHHHGHHHHHHHHHH                     ",
+        },
+        {
+            "ADDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDDA",
+            "BD            D          IG P     P G           D            DB",
+            "BD           ID           G P     P G           DI           DB",
+            "BD            D           G P     P G           D            DB",
+            " D            D           G P     P G           D            D ",
+            " D           ID           G P     P G           DI           D ",
+            " DDDDDDDDD   DD  AAGGGGGGIG P     P GIGGGGGGAA  DD   DDDDDDDDD ",
+            " AE     D   AA     AA   AAH P     P HAA   AA     AA   D     EA ",
+            "  E     D   AA       HHHHHHHPRRMRRPHHHHHHH       AA   D     E  ",
+            "  E     D   AA      PQPPPPPPPPPPPPPPPPPPPQP      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  CE    D   AACC    KQR                 RQK    CCAA   D    EC  ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      PQR                 RQP      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      PQR                 RQP      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "    E   D   AA      KQR                 RQK      AA   D   E    ",
+            "    E   D   AA      KQR                 RQK      AA   D   E    ",
+            "    E   D   AAH     KQR                 RQK     HAA   D   E    ",
+            "    E   D   AA      KQR                 RQK      AA   D   E    ",
+            "    E   D   HA      KQR                 RQK      AH   D   E    ",
+            "    E   D    AL     PQR                 RQP     LA    D   E    ",
+            "   CE   D   HAL      HH                 HH      LAH   D   EC   ",
+            "    E   D    AL     PQR                 RQP     LA    D   E    ",
+            "    E   D   HA      KQR                 RQK      AH   D   E    ",
+            "    E   D    A      KQR                 RQK      A    D   E    ",
+            "     E  D    AH     KQR                 RQK     HA    D  E     ",
+            "     E  D   AA      KQR                 RQK      AA   D  E     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     F  D   AA      PQR                 RQP      AA   D  F     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     E  D   AACC    KQR                 RQK    CCAA   D  E     ",
+            "     E  D   AA      KQR                 RQK      AA   D  E     ",
+            "      E D   AA      PQR                 RQP      AA   D E      ",
+            "      E D   AA      KQR                 RQK      AA   D E      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      F D   AAH     KQR                 RQK     HAA   D F      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      E D   HA      KQR                 RQK      AH   D E      ",
+            "      E D    AL     PQR                 RQP     LA    D E      ",
+            "      CED   HAL      HH                 HH      LAH   DEC      ",
+            "       ED    AL     PQR                 RQP     LA    DE       ",
+            "       FD   HA      KQR                 RQK      AH   DF       ",
+            "       FD    A      KQR                 RQK      A    DF       ",
+            "       FD    AH     KQR                 RQK     HA    DF       ",
+            "       FD   AA      KQR                 RQK      AA   DF       ",
+            "       FD   AA      KQR                 RQK      AA   DF       ",
+            "       FD   AA      KQR                 RQK      AA   DF       ",
+            "       ED   AA      KQR                 RQK      AA   DE       ",
+            "       ED   AA      KQR                 RQK      AA   DE       ",
+            "        D   AA      PQR                 RQP      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      PQR                 RQP      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "       CD   AACC    PQPP               PPQP    CCAA   DC       ",
+            "         DDDDDD      HHHHHHHHHHMHHHHHHHHHH      DDDDDD         ",
+            "              A      IGGGGGGGGGGGGGGGGGGGI      A              ",
+            "                     HHHHHHHHHLLLHHHHHHHHH                     ",
+        },
+        {
+            "ADDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDDA",
+            "BD            D          IG  J   J  G           D            DB",
+            "BD           ID           G PJ   JP G           DI           DB",
+            "BD            D           G  J   J  G           D            DB",
+            " D            D           G PJ   JP G           D            D ",
+            " D           ID           G  J   J  G           DI           D ",
+            " DDDDDDDDD   JD  AAGGGGGGIG PJ   JP GIGGGGGGAA  DJ   DDDDDDDDD ",
+            " AE     D   AJ   AAA     AH  J   J  HA     AAA   JA   D     EA ",
+            "  E     D   AJ       MHMMMMMMMMMMMMMMMMMHM       JA   D     E  ",
+            "  E     D   AJ      PHPP    P P P P    PPHP      JA   D     E  ",
+            "  E     D   AJ      KHR                 RHK      JA   D     E  ",
+            "  E     D   AJ       HR                 RH       JA   D     E  ",
+            "  E     D   AJ       HR                 RH       JA   D     E  ",
+            "  E     D   AJ       HR                 RH       JA   D     E  ",
+            "  E     D   AJ      KHR                 RHK      JA   D     E  ",
+            "  E     D   AJ       HR                 RH       JA   D     E  ",
+            "  CE    D   AJ       HR                 RH       JA   D    EC  ",
+            "   E    D   AJ       HR                 RH       JA   D    E   ",
+            "   E    D   AJ      PHR                 RHP      JA   D    E   ",
+            "   E    D   AJ       HR                 RH       JA   D    E   ",
+            "   E    D   AJ       HR                 RH       JA   D    E   ",
+            "   E    D   AJ       HR                 RH       JA   D    E   ",
+            "   E    D   AJ      PHR                 RHP      JA   D    E   ",
+            "   E    D   AJ       HR                 RH       JA   D    E   ",
+            "   E    D   AJ       HR                 RH       JA   D    E   ",
+            "   E    D   AJ       HR                 RH       JA   D    E   ",
+            "    E   D   AJ      KHR                 RHK      JA   D   E    ",
+            "    E   D   AJ       HR                 RH       JA   D   E    ",
+            "    E   D   AJH      HR                 RH      HJA   D   E    ",
+            "    E   D   AJ       HR                 RH       JA   D   E    ",
+            "    E   D   HJ      KHR                 RHK      JH   D   E    ",
+            "    E   D    JL     PHR                 RHP     LJ    D   E    ",
+            "   CE   D   HJMMM    MS                 SM    MMMJH   D   EC   ",
+            "    E   D    JL     PHR                 RHP     LJ    D   E    ",
+            "    E   D   HJ      KHR                 RHK      JH   D   E    ",
+            "    E   D    J       HR                 RH       J    D   E    ",
+            "     E  D    JH      HR                 RH      HJ    D  E     ",
+            "     E  D   AJ       HR                 RH       JA   D  E     ",
+            "     F  D   AJ      KHR                 RHK      JA   D  F     ",
+            "     F  D   AJ       HR                 RH       JA   D  F     ",
+            "     F  D   AJ       HR                 RH       JA   D  F     ",
+            "     F  D   AJ       HR                 RH       JA   D  F     ",
+            "     F  D   AJ      PHR                 RHP      JA   D  F     ",
+            "     F  D   AJ       HR                 RH       JA   D  F     ",
+            "     E  D   AJ       HR                 RH       JA   D  E     ",
+            "     E  D   AJ       HR                 RH       JA   D  E     ",
+            "      E D   AJ      PHR                 RHP      JA   D E      ",
+            "      E D   AJ       HR                 RH       JA   D E      ",
+            "      F D   AJ       HR                 RH       JA   D F      ",
+            "      F D   AJ       HR                 RH       JA   D F      ",
+            "      F D   AJ      KHR                 RHK      JA   D F      ",
+            "      F D   AJ       HR                 RH       JA   D F      ",
+            "      F D   AJH      HR                 RH      HJA   D F      ",
+            "      F D   AJ       HR                 RH       JA   D F      ",
+            "      E D   HJ      KHR                 RHK      JH   D E      ",
+            "      E D    JL     PHR                 RHP     LJ    D E      ",
+            "      CED   HJMMM    MS                 SM    MMMJH   DEC      ",
+            "       ED    JL     PHR                 RHP     LJ    DE       ",
+            "       FD   HJ      KHR                 RHK      JH   DF       ",
+            "       FD    J       HR                 RH       J    DF       ",
+            "       FD    JH      HR                 RH      HJ    DF       ",
+            "       FD   AJ       HR                 RH       JA   DF       ",
+            "       FD   AJ      KHR                 RHK      JA   DF       ",
+            "       FD   AJ       HR                 RH       JA   DF       ",
+            "       ED   AJ       HR                 RH       JA   DE       ",
+            "       ED   AJ       HR                 RH       JA   DE       ",
+            "        D   AJ      PHR                 RHP      JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ      PHR                 RHP      JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ      KHR                 RHK      JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ       HR                 RH       JA   D        ",
+            "        D   AJ      KHR                 RHK      JA   D        ",
+            "       CD   AJ      PHPPPPPPPPPPPPPPPPPPPHP      JA   DC       ",
+            "         DDDDDD      MSMMMMMMMMMMMMMMMMMSM      DDDDDD         ",
+            "              A      IGGGGGGGGGGGGGGGGGGGI      A              ",
+            "                     HGGGGGGGGLLLGGGGGGGGH                     ",
+        },
+        {
+            "ADDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDDA",
+            "BD            D          IG P     P G           D            DB",
+            "BD           ID           G P     P G           DI           DB",
+            "BD            D           G P     P G           D            DB",
+            " D            D           G P     P G           D            D ",
+            " D           ID           G P     P G           DI           D ",
+            " DDDDDDDDD   DD  AAGGGGGGIG P     P GIGGGGGGAA  DD   DDDDDDDDD ",
+            " AE     D   AA     AA   AAH P     P HAA   AA     AA   D     EA ",
+            "  E     D   AA       HHHHHHHPRRMRRPHHHHHHH       AA   D     E  ",
+            "  E     D   AA      PQPPPPPPPPPPPPPPPPPPPQP      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  E     D   AA      KQR                 RQK      AA   D     E  ",
+            "  CE    D   AACC    KQR                 RQK    CCAA   D    EC  ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      PQR                 RQP      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      PQR                 RQP      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "   E    D   AA      KQR                 RQK      AA   D    E   ",
+            "    E   D   AA      KQR                 RQK      AA   D   E    ",
+            "    E   D   AA      KQR                 RQK      AA   D   E    ",
+            "    E   D   AAH     KQR                 RQK     HAA   D   E    ",
+            "    E   D   AA      KQR                 RQK      AA   D   E    ",
+            "    E   D   HA      KQR                 RQK      AH   D   E    ",
+            "    E   D    AL     PQR                 RQP     LA    D   E    ",
+            "   CE   D   HAL      HH                 HH      LAH   D   EC   ",
+            "    E   D    AL     PQR                 RQP     LA    D   E    ",
+            "    E   D   HA      KQR                 RQK      AH   D   E    ",
+            "    E   D    A      KQR                 RQK      A    D   E    ",
+            "     E  D    AH     KQR                 RQK     HA    D  E     ",
+            "     E  D   AA      KQR                 RQK      AA   D  E     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     F  D   AA      PQR                 RQP      AA   D  F     ",
+            "     F  D   AA      KQR                 RQK      AA   D  F     ",
+            "     E  D   AACC    KQR                 RQK    CCAA   D  E     ",
+            "     E  D   AA      KQR                 RQK      AA   D  E     ",
+            "      E D   AA      PQR                 RQP      AA   D E      ",
+            "      E D   AA      KQR                 RQK      AA   D E      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      F D   AAH     KQR                 RQK     HAA   D F      ",
+            "      F D   AA      KQR                 RQK      AA   D F      ",
+            "      E D   HA      KQR                 RQK      AH   D E      ",
+            "      E D    AL     PQR                 RQP     LA    D E      ",
+            "      CED   HAL      HH                 HH      LAH   DEC      ",
+            "       ED    AL     PQR                 RQP     LA    DE       ",
+            "       FD   HA      KQR                 RQK      AH   DF       ",
+            "       FD    A      KQR                 RQK      A    DF       ",
+            "       FD    AH     KQR                 RQK     HA    DF       ",
+            "       FD   AA      KQR                 RQK      AA   DF       ",
+            "       FD   AA      KQR                 RQK      AA   DF       ",
+            "       FD   AA      KQR                 RQK      AA   DF       ",
+            "       ED   AA      KQR                 RQK      AA   DE       ",
+            "       ED   AA      KQR                 RQK      AA   DE       ",
+            "        D   AA      PQR                 RQP      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      PQR                 RQP      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "        D   AA      KQR                 RQK      AA   D        ",
+            "       CD   AACC    PQPP               PPQP    CCAA   DC       ",
+            "         DDDDDD      HHHHHHHHHHMHHHHHHHHHH      DDDDDD         ",
+            "              A      IGGGGGGGGGGGGGGGGGGGI      A              ",
+            "                     HHHHHHHHHLLLHHHHHHHHH                     ",
+        },
+        {
+            "ADDDDDDDDDDDDDD  AOOOOOOOOHHHJHHHJHHHOOOOOOOOA  DDDDDDDDDDDDDDA",
+            "ADD           D          IG  J J J  G           D           DDA",
+            "ADD          ID           G PJ J JP G           DI          DDA",
+            "ADD           D           G  J J J  G           D           DDA",
+            "ADD           D           G PJ J JP G           D           DDA",
+            "ADD          ID           G  J J J  G           DI          DDA",
+            "ADDDDDDDDD   DD  AAGGGGGGIG PJ J JP GIGGGGGGAA  DD   DDDDDDDDDA",
+            "AAE     D    AA     AA AA H  J J J  H AA AA     AA    D     EAA",
+            " AE     D    AA       HHHHHHRHRMRHRHHHHHH       AA    D     EA ",
+            " AE     D    AA      PRR    PCP PCP    RRP      AA    D     EA ",
+            " AE     D    AA      PRR     C   C     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     C   C     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     T   T     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     T   T     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     T   T     RRP      AA    D     EA ",
+            " AE     D    AA      PRR     J   J     RRP      AA    D     EA ",
+            " ACE    D    AAC     PRR     J   J     RRP     CAA    D    ECA ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AE    D    AA      PRR     J   J     RRP      AA    D    EA  ",
+            "  AAE   D    AA      PRR     J   J     RRP      AA    D   EAA  ",
+            "   AE   D    AA      PRR     J   J     RRP      AA    D   EA   ",
+            "   AE   D    AH      PRR     J   J     RRP      HA    D   EA   ",
+            "   AE   D    A       PRR     J   J     RRP       A    D   EA   ",
+            "   AE   D   HA       PRR     J   J     RRP       AH   D   EA   ",
+            "   AE   D    A       PRR     J   J     RRP       A    D   EA   ",
+            "   CE   D   HA       PHH     M   M     HHP       AH   D   EC   ",
+            "    E   D    A       PRR     J   J     RRP       A    D   E    ",
+            "    E   D   HA       PRR     J   J     RRP       AH   D   E    ",
+            "    E   D    A       PRR     J   J     RRP       A    D   E    ",
+            "     E  D    AH      PRR     J   J     RRP      HA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "     E  D    AAC     PRR     J   J     RRP     CAA    D  E     ",
+            "     E  D    AA      PRR     J   J     RRP      AA    D  E     ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AA      PRR     J   J     RRP      AA    D E      ",
+            "      E D    AH      PRR     J   J     RRP      HA    D E      ",
+            "      E D    A       PRR     J   J     RRP       A    D E      ",
+            "      E D   HA       PRR     J   J     RRP       AH   D E      ",
+            "      E D    A       PRR     J   J     RRP       A    D E      ",
+            "      CED   HA       PHH     M   M     HHP       AH   DEC      ",
+            "       ED    A       PRR     J   J     RRP       A    DE       ",
+            "       ED   HA       PRR     J   J     RRP       AH   DE       ",
+            "       ED    A       PRR     J   J     RRP       A    DE       ",
+            "       ED    AH      PRR     J   J     RRP      HA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "       ED    AA      PRR     J   J     RRP      AA    DE       ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     J   J     RRP      AA    D        ",
+            "        D    AA      PRR     T   T     RRP      AA    D        ",
+            "        D    AA      PRR     T   T     RRP      AA    D        ",
+            "        D    AA      PRR     T   T     RRP      AA    D        ",
+            "        D    AA      PRR     C   C     RRP      AA    D        ",
+            "        D    AA      PRR     C   C     RRP      AA    D        ",
+            "       CD    AAC     PRR     C   C     RRP     CAA    DC       ",
+            "         DDDDDDCCCCCCCHHHHHHHHHMHHHHHHHHHCCCCCCCDDDDDD         ",
+            "              A      IGGGGGGGGGGGGGGGGGGGI      A              ",
+            "                     HHHHHHHHHHGHHHHHHHHHH                     ",
+        },
+        {
+            "ACDDDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDDCA",
+            " CDD          D          II   P P   I           D          DDC ",
+            " CDD         IIIIIIIIIIIIII  PPPPP  I   IIIIIIIIII         DDC ",
+            " CDD          D           I   P P   I           D          DDC ",
+            " CDD          D           I  PPPPP  I           D          DDC ",
+            " CDD         IIIIIIIIIIIIII   P P   I   IIIIIIIIII         DDC ",
+            " CDDDDDDDDDDDDD  AAGGGGGGII  PPPPP  IIGGGGGGAA  DDDDDDDDDDDDDC ",
+            " CEE    D     A      AAAC H   P P   H CAAA      A     D    EEC ",
+            " CEE    D     A        HHHHHRRPMPRRHHHHH        A     D    EEC ",
+            " CEE    D     A       IR    PPPPPPP    RI       A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CEE    D     A        R               R        A     D    EEC ",
+            " CCE    D     AC       R               R       CA     D    ECC ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CE    D     A        R               R        A     D    EC  ",
+            "  CCE   D     A        R               R        A     D   ECC  ",
+            "   CE   D     A        R               R        A     D   EC   ",
+            "   CE   D     H        R               R        H     D   EC   ",
+            "   CE   D              R               R              D   EC   ",
+            "   CE   D   HKKK       R               R       KKKH   D   EC   ",
+            "   CE   D             IR               RI             D   EC   ",
+            "   CE   D   HKK        H               H        KKH   D   EC   ",
+            "   CE   D             IR               RI             D   EC   ",
+            "   CE   D   HKKK       R               R       KKKH   D   EC   ",
+            "   CE   D              R               R              D   EC   ",
+            "   CCE  D     H        R               R        H     D  ECC   ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CE  D     AC       R               R       CA     D  EC    ",
+            "    CE  D     A        R               R        A     D  EC    ",
+            "    CCE D     A        R               R        A     D ECC    ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     A        R               R        A     D EC     ",
+            "     CE D     H        R               R        H     D EC     ",
+            "     CE D              R               R              D EC     ",
+            "     CE D   HKKK       R               R       KKKH   D EC     ",
+            "     CE D             IR               RI             D EC     ",
+            "     CCED   HKK        H               H       KKKH   DECC     ",
+            "      CED             IR               RI             DEC      ",
+            "      CED   HKKK       R               R       KKKH   DEC      ",
+            "      CED              R               R              DEC      ",
+            "      CED     H        R               R        H     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CED     A        R               R        A     DEC      ",
+            "      CCD     A        R               R        A     DCC      ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     A        R               R        A     DC       ",
+            "       CD     AC      IR               RI      CA     DC       ",
+            "         DDDDDDDDDDDDD HHHHHHHHMHHHHHHHH DDDDDDDDDDDDD         ",
+            "              A      IIGGGGGGGGGGGGGGGGGII      A              ",
+            "                     HHHHHHHHHHGHHHHHHHHHH                     ",
+        },
+        {
+            "AAADDDDDDDDDDDD  AOOOOOOOOHHHHHHHHHHHOOOOOOOOA  DDDDDDDDDDDDAAA",
+            "   DDDDDADDDDDD          IGG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD           GG       GG           DDDDDDADDDDD   ",
+            "   DDDDDADDDDDD  AAGGGGGGIGG       GGIGGGGGGAA  DDDDDDADDDDD   ",
+            "   EEEEEADDDDDD      AA CCHH       HHCC AA      DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        HHHHHHHHMHHHHHHHH        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD       IRR             RRI       DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "   EEEEEADDDDDD        RR             RR        DDDDDDAEEEEE   ",
+            "  CCEEEEADDDDDDC       RR             RR       CDDDDDDAEEEEC   ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDDD        RR             RR        DDDDDDAEEEE    ",
+            "    EEEEADDDDHH        RR             RR        HHDDDDAEEEE    ",
+            "    EEEEADDDHH         RR             RR         HHDDDAEEEE    ",
+            "    EEEEADDDH  H       RR             RR       H  HDDDAEEEE    ",
+            "    EEEEADDDH         IRR             RRI         HDDDAEEEE    ",
+            "   CEEEEADDDHC         HH             HH        DCHDDDAEEEEC   ",
+            "    EEEEADDDH         IRR             RRI         HDDDAEEEE    ",
+            "    EEEEADDDH  H       RR             RR       H  HDDDAEEEE    ",
+            "    EEEEADDDHH         RR             RR         HHDDDAEEEE    ",
+            "     EEEADDDDHH        RR             RR        HHDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "     EEEADDDDDDC       RR             RR       CDDDDDDAEEE     ",
+            "     EEEADDDDDD        RR             RR        DDDDDDAEEE     ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDDD        RR             RR        DDDDDDAEE      ",
+            "      EEADDDDHH        RR             RR        HHDDDDAEE      ",
+            "      EEADDDHH         RR             RR         HHDDDAEE      ",
+            "      EEADDDH  H       RR             RR       H  HDDDAEE      ",
+            "      EEADDDH         IRR             RRI         HDDDAEE      ",
+            "      CEADDDHCD        HH             HH         CHDDDAEC      ",
+            "       EADDDH         IRR             RRI         HDDDAE       ",
+            "       EADDDH  H       RR             RR       H  HDDDAE       ",
+            "       EADDDHH         RR             RR         HHDDDAE       ",
+            "       EADDDDHH        RR             RR        HHDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "       EADDDDDD        RR             RR        DDDDDDAE       ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "        ADDDDDD        RR             RR        DDDDDDA        ",
+            "       CADDDDDDC      IRR             RRI      CDDDDDDAC       ",
+            "         AAAAAA        HHHHHHHHMHHHHHHHH        AAAAAA         ",
+            "              A       IGGGGGGGGGGGGGGGGGI       A              ",
+            "                      HHHHHHHHHGHHHHHHHHH                      ",
+        },
+        {
+            "  AAAAAAAAAAAADC AAAAAAAAAAHHHHHHHHHAAAAAAAAAA CDAAAAAAAAAAAA  ",
+            "        C    ADC AAC   CHHAGIGGGGGIGAHHC   CAA CDA    C        ",
+            "        C   A DC AA C C HHAGIGGGGGIGAHH C C AA CD A   C        ",
+            "        C  A  DC AA  C  HHAGIGGGGGIGAHH  C  AA CD  A  C        ",
+            "        C A   DC AA C C HHAGIGGGGGIGAHH C C AA CD   A C        ",
+            "        CA    DC AAC   CHHAGIGGGGGIGAHHC   CAA CD    AC        ",
+            "        C A   DC AAAAAAAAAAGIGGGGGIGAAAAAAAAAA CD   A C        ",
+            "        C  A   C    AA   CCHHHHHHHHHCC   AA    C   A  C        ",
+            "        C   A  C        HHHHHHHMHHHHHHH        C  A   C        ",
+            "        C    A C      IIR             RII      C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA     C        R             R        C     AC        ",
+            "   CCCCCCCCCCCCC        R             R        CCCCCCCCCCCCC   ",
+            "        C    AAC        R             R        CAA    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA    AC        R             R        CA    AC        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA    AC        R             R        CA    AC        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    H        R             R        H    A C        ",
+            "        CA            IIR             RII            AC        ",
+            "   CCCCCCCCCCCD         H             H         DCCCCCCCCCCC   ",
+            "        CA            IIR             RII            AC        ",
+            "        C A    H        R             R        H    A C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA     C        R             R        C     AC        ",
+            "        CCCCCCCC        R             R        CCCCCCCC        ",
+            "        CA     C        R             R        C     AC        ",
+            "        C A    C        R             R        C    A C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    H        R             R        H    A C        ",
+            "        CA            IIR             RII            AC        ",
+            "      CCCCCCCCD         H             H         DCCCCCCCC      ",
+            "        CA            IIR             RII            AC        ",
+            "        C A    H        R             R        H    A C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA     C        R             R        C     AC        ",
+            "        C A    C        R             R        C    A C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C     AC        R             R        CA     C        ",
+            "        C    A C        R             R        C A    C        ",
+            "        C   A  C        R             R        C  A   C        ",
+            "        C  A   C        R             R        C   A  C        ",
+            "        C A    C        R             R        C    A C        ",
+            "        CA     C        R             R        C     AC        ",
+            "        A      C        R             R        C      A        ",
+            "       CCCCCCCCC      IIR             RII      CCCCCCCCC       ",
+            "                        HHHHHHHMHHHHHHH                        ",
+            "                      IIGGGGGGGGGGGGGGGII                      ",
+            "                      HHHHHHHHHGHHHHHHHHH                      ",
+        },
+        {
+            "             DDD  AFFFFFFFAOOOOOOOOOAFFFFFFFA  DDD             ",
+            "             D D   GGGGGQQH         HQQGGGGG   D D             ",
+            "             D D   GGGGGQQH         HQQGGGGG   D D             ",
+            "             D D   GGGGGQQHBBBBBBBBBHQQGGGGG   D D             ",
+            "             D D   GGGGGQQH         HQQGGGGG   D D             ",
+            "             D D   GGGGGQQH         HQQGGGGG   D D             ",
+            "             DDD  AFFFFFFFAIIIIIIIIIAFFFFFFFA  DDD             ",
+            "                   AACC   CC  AAA  CC   CCAA                   ",
+            "                        HHHHHHHMHHHHHHH                        ",
+            "                       IRR           RRI                       ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "               HH       RR           RR       HH               ",
+            "                       IRR           RRI                       ",
+            "                        HH           HH         D              ",
+            "                       IRR           RRI                       ",
+            "               HH       RR           RR       HH               ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "               HH       RR           RR       HH               ",
+            "                       IRR           RRI                       ",
+            "           CC D         HH           HH                        ",
+            "                       IRR           RRI                       ",
+            "               HH       RR           RR       HH               ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                        RR           RR                        ",
+            "                       IRR           RRI                       ",
+            "                        HHHHHHHMHHHHHHH                        ",
+            "                       IGGGGGGGGGGGGGGGI                       ",
+            "                       HHHHHHHHGHHHHHHHH                       ",
+        },
+        {
+            "            DDDDD  AFFFFFFAOOOOOOOOOAFFFFFFA  DDDDD            ",
+            "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ",
+            "            D   D   GGLGQQHBBBBUBBBBHQQGLGG   D   D            ",
+            "            D   D   GGLGQQHBBBBBBBBBHQQGLGG   D   D            ",
+            "            D   D   GGLGQQH         HQQGLGG   D   D            ",
+            "            D   D   GGLGQQH         HQQGLGG   D   D            ",
+            "            DDDDD  AFFFFFFAGGGGGGGGGAFFFFFFA  DDDDD            ",
+            "                  AA  CC   CCAA AACC   CC  AA                  ",
+            "                         HHHHHHMHHHHHH                         ",
+            "                       IIRRR       RRRII                       ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                H        RRR       RRR        H                ",
+            "                       IIRRR       RRRII                       ",
+            "                         HHH       HHH         DD              ",
+            "                       IIRRR       RRRII                       ",
+            "                H        RRR       RRR        H                ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                H        RRR       RRR        H                ",
+            "                       IIRRR       RRRII                       ",
+            "            CCDD         HHH       HHH                         ",
+            "                       IIRRR       RRRII                       ",
+            "                H        RRR       RRR        H                ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                         RRR       RRR                         ",
+            "                       IIRRR       RRRII                       ",
+            "                         HHHHHHMHHHHHH                         ",
+            "                       IIGGGGGGGGGGGGGII                       ",
+            "                       HHHHHHHHGHHHHHHHH                       ",
+        },
+        {
+            "           DDDDDDD  AFFFFFAOOOOOOOOOAFFFFFA  DDDDDDD           ",
+            "           D III D   GGLGGC         CGGLGG   D III D           ",
+            "           D CCC D   GGLGG           GGLGG   D CCC D           ",
+            "           D CCC D   GGLGG           GGLGG   D CCC D           ",
+            "           D CCC D   GGLGG           GGLGG   D CCC D           ",
+            "           D III D   GGLGGC         CGGLGG   D III D           ",
+            "           DDDDDDD  AFFFFFAGGGGGGGGGAFFFFFA  DDDDDDD           ",
+            "                 AA    CC   AA   AA   CC    AA                 ",
+            "                           HHHHMHHHH                           ",
+            "                        IIIRRR   RRRIII                        ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                HH         RRR   RRR         HH                ",
+            "                K       IIIRRR   RRRIII       K                ",
+            "                K          HHH   HHH          KD               ",
+            "                K       IIIRRR   RRRIII       K                ",
+            "                HH         RRR   RRR         HH                ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                HH         RRR   RRR         HH                ",
+            "                K       IIIRRR   RRRIII       K                ",
+            "             CCDK          HHH   HHH          K                ",
+            "                K       IIIRRR   RRRIII       K                ",
+            "                HH         RRR   RRR         HH                ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                           RRR   RRR                           ",
+            "                        IIIRRR   RRRIII                        ",
+            "                           HHHHMHHHH                           ",
+            "                        IIIGGGGGGGGGIII                        ",
+            "                        HHHHHHHGHHHHHHH                        ",
+        },
+        {
+            "          DDDDDDDDD  AFFFFAOOOOOOOOOAFFFFA  DDDDDDDDD          ",
+            "          D  ILI  D   GGLG           GLGG   D  ILI  D          ",
+            "          D   LC  D   GGLGC         CGLGG   D  CL   D          ",
+            "          D   LC  D   GGLG           GLGG   D  CL   D          ",
+            "          D   LC  D   GGLGC         CGLGG   D  CL   D          ",
+            "          D  ILI  D   GGLG           GLGG   D  ILI  D          ",
+            "          DDDDDDDDD  AFFFFAGGGGGGGGGAFFFFA  DDDDDDDDD          ",
+            "                AA      CC AA     AA CC      AA                ",
+            "                             HHHHH                             ",
+            "                          IIIRRRRRIII                          ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                 H           RRRRR           H                 ",
+            "                          IIIRRRRRIII                          ",
+            "                             HHSHH            DD               ",
+            "                          IIIRRRRRIII                          ",
+            "                 H           RRRRR           H                 ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                 H           RRRRR           H                 ",
+            "                          IIIRRRRRIII                          ",
+            "               DD            HHSHH                             ",
+            "                          IIIRRRRRIII                          ",
+            "                 H           RRRRR           H                 ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                             RRRRR                             ",
+            "                          IIIRRRRRIII                          ",
+            "                             HHSHH                             ",
+            "                          IIIGGGGGIII                          ",
+            "                          HHHHHGHHHHH                          ",
+        },
+        {
+            "         DDDDDDDDDDD  AFFFAOOOOOOOOOAFFFA  DDDDDDDDDDD         ",
+            "         D   IIIII D   GGG           GGG   D IIIII   D         ",
+            "         D   C CCC D   GGG           GGG   D CCC C   D         ",
+            "         D   C CCC D   GGGC         CGGG   D CCC C   D         ",
+            "         D   C CCC D   GGG           GGG   D CCC C   D         ",
+            "         D   IIIII D   GGG           GGG   D IIIII   D         ",
+            "         DDDDDDDDDDD  AFFFAGGGGGGGGGAFFFA  DDDDDDDDDDD         ",
+            "               AAC       CAAAA   AAAAC       CAA               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                 HH                         HH                 ",
+            "                                                               ",
+            "                                              D                ",
+            "                                                               ",
+            "                 HH                         HH                 ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                 HH                         HH                 ",
+            "                                                               ",
+            "                D                                              ",
+            "                                                               ",
+            "                 HH                         HH                 ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                            IIIIIII                            ",
+            "                            HHHHHHH                            ",
+        },
+        {
+            "        DDDDDDDDDDDDD  AFFAOOOOOOOOOAFFA  DDDDDDDDDDDDD        ",
+            "        DGG  ILILI  D   GG           GG   D  ILILI  GGD        ",
+            "        DGG   LCLC  D   GGC         CGG   D  CLCL   GGD        ",
+            "        DGG   LCLC  D   GG           GG   D  CLCL   GGD        ",
+            "        DGG   LCLC  D   GGC         CGG   D  CLCL   GGD        ",
+            "        DGG  ILILI  D   GG           GG   D  ILILI  GGD        ",
+            "        DDDDDDDDDDDDD  AFFAGGGGGGGGGAFFA  DDDDDDDDDDDDD        ",
+            "              AACC       AA  AA AA  AA       CCAA              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                  HH KK                 KK HH                  ",
+            "                  K                         K                  ",
+            "                  K                         KDD                ",
+            "                  K                         K                  ",
+            "                  HH KK                 KK HH                  ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                  HH KK                 KK HH                  ",
+            "                  K                         K                  ",
+            "                DDK                         K                  ",
+            "                  K                         K                  ",
+            "                  HH KK                 KK HH                  ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "         DDDDDDDDDDDEE  AFAOOOOOOOOOAFA  EEDDDDDDDDDDD         ",
+            "         DGG IIIII D E   GC         CG   E D IIIII GGD         ",
+            "          GG C C C D E   G           G   E D C C C GG          ",
+            "         DGG C C C D E   G           G   E D C C C GGD         ",
+            "          GG C C C D E   G           G   E D C C C GG          ",
+            "         DGG IIIII D E   GC         CG   E D IIIII GGD         ",
+            "         DDDDDDDDDDDEE  AFAGGGGGGGGGAFA  EEDDDDDDDDDDD         ",
+            "             AA   C     AA    AAA    AA     C   AA             ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                      HLH             HLH                      ",
+            "                   HKKHMH             HMHKKH                   ",
+            "                      HLH             HLH                      ",
+            "                                             D                 ",
+            "                      HLH             HLH                      ",
+            "                   HKKHMH             HMHKKH                   ",
+            "                      HLH             HLH                      ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                      HLH             HLH                      ",
+            "                   HKKHMH             HMHKKH                   ",
+            "                      HLH             HLH                      ",
+            "                 D                                             ",
+            "                      HLH             HLH                      ",
+            "                   HKKHMH             HMHKKH                   ",
+            "                      HLH             HLH                      ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "          DDDDDDDDDEEEE  AAOOOOOOOOOAA  EEEEDDDDDDDDD          ",
+            "          DGG     D   E   A         A   E   D     GGD          ",
+            "           GG     D   E   A         A   E   D     GG           ",
+            "          DGG     D   E   A         A   E   D     GGD          ",
+            "           GG     D   E   A         A   E   D     GG           ",
+            "          DGG     D  NE   A         A   EN  D     GGD          ",
+            "          DDDDDDDDDEE    AAAAAAAAAAAAA    EEDDDDDDDDD          ",
+            "            AAC   C            A            C   CAA            ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                     KK                 KK                     ",
+            "                                                               ",
+            "                                            DD                 ",
+            "                                                               ",
+            "                     KK                 KK                     ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                     KK                 KK                     ",
+            "                                                               ",
+            "                 DD                                            ",
+            "                                                               ",
+            "                     KK                 KK                     ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "           DDDDDDDEEEEEE  AAAAAAAAAAA  EEEEEEDDDDDDD           ",
+            "           DGG   D     E  A         A  E     D   GGD           ",
+            "            GG   D     E  A         A  E     D   GG            ",
+            "           DGG   D     E  A         A  E     D   GGD           ",
+            "            GG   D    NE  A         A  EN    D   GG            ",
+            "           DGG   D ENN    A         A    NNE D   GGD           ",
+            "          ADDDDDDDEE      AAAAAAAAAAA      EEDDDDDDDA          ",
+            "          AAACC   C            A            C   CCAAA          ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                               M          DDD                  ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                  DDD          M                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "            DDDDDEEEEEEEE             EEEEEEEEDDDDD            ",
+            "            DGG D       E             E       D GGD            ",
+            "             GG D       E             E       D GG             ",
+            "            DGG D      NE             EN      D GGD            ",
+            "             GG D    NN                 NN    D GG             ",
+            "            DGG D EEE                     EEE D GGD            ",
+            "           ADDDDDEEC                       CEEDDDDDA           ",
+            "           A   CCCC                         CCCC   A           ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                               M        DDD                    ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                    DDD        M                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "             DDDEEEEEEEEEE           EEEEEEEEEEDDD             ",
+            "             DGD         E           E         DGD             ",
+            "              GD        NE           EN        DG              ",
+            "             DGD      NN               NN      DGD             ",
+            "              GD    EE                   EE    DG              ",
+            "             DGD EEE                       EEE DGD             ",
+            "             DDDEEC                         CEEDDD             ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                               L                               ",
+            "                              LML     DDD                      ",
+            "                               L                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                               L                               ",
+            "                      DDD     LML                              ",
+            "                               L                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "              DEEEEEEEEEEEE         EEEEEEEEEEEED              ",
+            "              D          NE         EN          D              ",
+            "              D        NN             NN        D              ",
+            "              D      EE                 EE      D              ",
+            "              D    EE                     EE    D              ",
+            "              D  NE                         EN  D              ",
+            "              DEE                             EED              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                              DDDKKKKK                         ",
+            "                              DMDDDDDDD                        ",
+            "                              DDDKKKKK                         ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                         KKKKKDDD                              ",
+            "                        DDDDDDDMD                              ",
+            "                         KKKKKDDD                              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "               EEEEEEEEEEEE         EEEEEEEEEEEE               ",
+            "               E        NN           NN        E               ",
+            "               E      EE               EE      E               ",
+            "               E    EE                   EE    E               ",
+            "               E  NE                       EN  E               ",
+            "               ENN                           NNE               ",
+            "               E                               E               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                              FFF                              ",
+            "                              FMF                              ",
+            "                              FFF                              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                              FFF                              ",
+            "                              FMF                              ",
+            "                              FFF                              ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                EEEEEEEEEEE         EEEEEEEEEEE                ",
+            "                E      EE             EE      E                ",
+            "                E    EE                 EE    E                ",
+            "                E  NE                     EN  E                ",
+            "                ENN                         NNE                ",
+            "                E                             E                ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                 EEEEEEEEE           EEEEEEEEE                 ",
+            "                 E    EE               EE    E                 ",
+            "                 E  NE                   EN  E                 ",
+            "                 ENN                       NNE                 ",
+            "                 E                           E                 ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                  EEEEEEE             EEEEEEE                  ",
+            "                  E  NE                 EN  E                  ",
+            "                  ENN                     NNE                  ",
+            "                  E                         E                  ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                   EEEEE               EEEEE                   ",
+            "                   ENN                   NNE                   ",
+            "                   E                       E                   ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
+        {
+            "                    EEE                 EEE                    ",
+            "                    E                     E                    ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+            "                                                               ",
+        },
     };
 
     static BlockPattern build(MultiblockMachineDefinition definition) {
@@ -4105,84 +4040,77 @@ public final class HpfcStructures {
             pattern.aisle(slice);
         }
 
-        // A / H：超维度机械方块（纯外壳，不放仓）。
         TraceabilityPredicate plainCasing = blocksOf("gtlcore", "dimensionally_transcendent_casing");
 
-        // B：超维度机械方块 + 并行仓（上限 1）+ 常规 IO / 能源 / 激光仓 + 线程仓（上限 1）
-        //    —— 对齐 GTO 的 `blocks(DIMENSIONALLY_TRANSCENDENT_CASING)
-        //       .or(abilities(PARALLEL_HATCH).setMaxGlobalLimited(1))
-        //       .or(GTOPredicates.autoThreadLaserAbilities(definition.getRecipeTypes()))`。
-        //    GTO 的 autoThreadLaserAbilities = autoLaserAbilities + THREAD_HATCH(限1)
-        //    + OVERCLOCK_HATCH(限1) + ACCELERATE_HATCH(限1)；本包没有后两种能力（gtlcore /
-        //    gtladditions 都没有对应方块），照旧跳过。**线程仓 2026-11-02 已接**：
-        //    本模组 `gtlmodular:thread_hatch_<tier>`（UV=4 … MAX=256）挂在与 GTO 同名的自定义
-        //    PartAbility[thread_hatch] 下，一条谓词即可收全部 7 档；控制器侧由
-        //    HyperdimensionalPlasmaFusionCoreMachine#baseThreads() 求和驱动跨配方线程引擎。
         TraceabilityPredicate hatchableCasing = blocksOf("gtlcore", "dimensionally_transcendent_casing")
-                .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1).setPreviewCount(1))
-                .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
-                .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))
-                .or(ability(PartAbility.IMPORT_FLUIDS).setPreviewCount(1))
-                .or(ability(PartAbility.EXPORT_FLUIDS).setPreviewCount(1))
-                .or(ability(PartAbility.INPUT_ENERGY).setMaxGlobalLimited(2))
-                .or(ability(PartAbility.INPUT_LASER).setMaxGlobalLimited(1))
-                // —— GTO 线程仓（setMaxGlobalLimited(1)，与 GTO 原谓词同口径）；
-                //    GTO 这条没有 previewCount ⇒ 预览格不占位，只在点开候选时出现。
-                .or(ability(ThreadHatchMachines.THREAD_HATCH).setMaxGlobalLimited(1))
-                .or(com.gtlmodular.common.data.fuel.OverclockHatches.predicate())
-                .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate());
+            .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1))
+            .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
+            .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))
+            .or(ability(PartAbility.IMPORT_FLUIDS).setPreviewCount(1))
+            .or(ability(PartAbility.EXPORT_FLUIDS).setPreviewCount(1))
+            .or(ability(PartAbility.INPUT_ENERGY).setMaxGlobalLimited(2))
+            .or(ability(PartAbility.INPUT_LASER).setMaxGlobalLimited(1))
+            .or(ability(ThreadHatchMachines.THREAD_HATCH).setMaxGlobalLimited(1))
+            .or(OverclockHatches.predicate())
+            .or(AccelerateHatches.predicate());
 
-        return pattern
-                .where('A', plainCasing)
-                .where('B', hatchableCasing)
-                .where('C', blocksOf("gtceu", "neutronium_frame"))
-                .where('D', blocksOf("gtlcore", "sps_casing"))
-                .where('E', absCasings())
-                .where('F', Predicates.blocks(HpfcBlocks.STRONTIUM_CARBONATE_CERAMIC_RAY_ABSORBING_CUBE.get()))
-                .where('G', blocksOf("gtceu", "fusion_glass"))
-                .where('H', blocksOf("gtlcore", "dimensionally_transcendent_casing"))
-                .where('I', blocksOf("gtceu", "high_power_casing"))
-                .where('J', blocksOf("kubejs", "molecular_coil"))
-                .where('K', blocksOf("gtceu", "naquadria_frame"))
-                .where('L', blocksOf("gtlcore", "hyper_core"))
-                .where('M', blocksOf("kubejs", "dimensional_bridge_casing"))
-                .where('N', Predicates.blocks(HpfcBlocks.ABS_ORANGE_CASING.get()))
-                .where('O', blocksOf("kubejs", "high_strength_concrete"))
-                .where('P', Predicates.heatingCoils())
-                .where('Q', Predicates.blocks(HpfcBlocks.COBALT_OXIDE_CERAMIC_STRONG_THERMALLY_CONDUCTIVE_BLOCK.get()))
-                .where('R', blocksOf("gtlcore", "rhenium_reinforced_energy_glass"))
-                .where('S', blocksOf("kubejs", "hollow_casing"))
-                .where('T', blocksOf("gtlcore", "dimension_injection_casing"))
-                .where('U', Predicates.controller(Predicates.blocks(definition.get())))
-                .where(' ', Predicates.any())
-                .build();
+        return pattern.where('A', plainCasing)
+            .where('B', hatchableCasing)
+            .where('C', blocksOf("gtceu", "neutronium_frame"))
+            .where('D', blocksOf("gtlcore", "sps_casing"))
+            .where('E', absCasings())
+            .where(
+                'F',
+                Predicates.blocks(
+                    HpfcBlocks.STRONTIUM_CARBONATE_CERAMIC_RAY_ABSORBING_CUBE.get()
+                )
+            )
+            .where('G', blocksOf("gtceu", "fusion_glass"))
+            .where('H', blocksOf("gtlcore", "dimensionally_transcendent_casing"))
+            .where('I', blocksOf("gtceu", "high_power_casing"))
+            .where('J', blocksOf("kubejs", "molecular_coil"))
+            .where('K', blocksOf("gtceu", "naquadria_frame"))
+            .where('L', blocksOf("gtlcore", "hyper_core"))
+            .where('M', blocksOf("kubejs", "dimensional_bridge_casing"))
+            .where('N', Predicates.blocks(HpfcBlocks.ABS_ORANGE_CASING.get()))
+            .where('O', blocksOf("kubejs", "high_strength_concrete"))
+            .where('P', Predicates.heatingCoils())
+            .where(
+                'Q',
+                Predicates.blocks(
+                    HpfcBlocks.COBALT_OXIDE_CERAMIC_STRONG_THERMALLY_CONDUCTIVE_BLOCK
+                        .get()
+                )
+            )
+            .where('R', blocksOf("gtlcore", "rhenium_reinforced_energy_glass"))
+            .where('S', blocksOf("kubejs", "hollow_casing"))
+            .where('T', blocksOf("gtlcore", "dimension_injection_casing"))
+            .where('U', Predicates.controller(Predicates.blocks(definition.get())))
+            .where(' ', Predicates.any())
+            .build();
     }
 
-    /** E 位：GTO 的 {@code absBlocks()} = 16 色 ABS 机壳任选（白 + 15 色染料化学浴变体）。 */
     private static TraceabilityPredicate absCasings() {
-        return Predicates.blocks(HpfcBlocks.ABS_CASINGS.stream().map(BlockEntry::get)
-                .toArray(Block[]::new));
+        return Predicates.blocks(
+            HpfcBlocks.ABS_CASINGS.stream().map(BlockEntry::get).toArray(Block[]::new)
+        );
     }
 
-    // ------------------------------------------------------------------
-    // 方块 / 能力 谓词（与 NyarlathotepsTentacleStructures 同款实现，原因见其类注释）
-    // ------------------------------------------------------------------
-
-    /** 档位前缀（低 → 高），与 GTCEu {@code GTValues.VN} 的小写形式一致。 */
     private static final String[] TIER_PREFIXES = {
-            "ulv", "lv", "mv", "hv", "ev", "iv", "luv", "zpm", "uv", "uhv", "uev", "uiv", "uxv", "opv", "max"
+        "ulv", "lv", "mv", "hv", "ev", "iv", "luv", "zpm", "uv", "uhv", "uev", "uiv", "uxv", "opv",
+        "max"
     };
 
     private static TraceabilityPredicate blocksOf(String namespace, String path) {
         Block block = blockById(new ResourceLocation(namespace, path));
         if (block == null) {
             GTLModular.LOGGER.error(
-                    "[gtlmodular] 高维等离子聚变核心结构：方块 {}/{} 取不到，退回惰性谓词（预览里该符号不显示具体方块）",
-                    namespace, path);
+                "[gtlmodular] 高维等离子聚变核心结构：方块 {}/{} 取不到，退回惰性谓词（预览里该符号不显示具体方块）", namespace, path
+            );
             return lazy(namespace, path);
         }
         TraceabilityPredicate predicate = Predicates.blocks(block);
-        BlockInfo[] candidates = {BlockInfo.fromBlockState(block.defaultBlockState())};
+        BlockInfo[] candidates = { BlockInfo.fromBlockState(block.defaultBlockState()) };
         for (SimplePredicate simple : predicate.common) {
             simple.candidates = () -> candidates;
         }
@@ -4192,15 +4120,16 @@ public final class HpfcStructures {
     private static TraceabilityPredicate ability(PartAbility ability) {
         if (ability.getAllBlocks().isEmpty()) {
             GTLModular.LOGGER.error(
-                    "[gtlmodular] 高维等离子聚变核心结构：PartAbility[{}] 下没有任何方块（该能力退化为永不匹配）",
-                    ability.getName());
+                "[gtlmodular] 高维等离子聚变核心结构：PartAbility[{}] 下没有任何方块（该能力退化为永不匹配）",
+                ability.getName()
+            );
             return new TraceabilityPredicate(state -> false, () -> new BlockInfo[0]);
         }
         TraceabilityPredicate predicate = Predicates.abilities(ability);
         Block representative = representative(ability);
         BlockInfo candidate = representative == null ? null : blockInfo(representative);
         if (candidate != null) {
-            BlockInfo[] candidates = {candidate};
+            BlockInfo[] candidates = { candidate };
             for (SimplePredicate simple : predicate.common) {
                 simple.candidates = () -> candidates;
             }
@@ -4215,9 +4144,7 @@ public final class HpfcStructures {
         try {
             return BlockInfo.fromBlock(block);
         } catch (Exception t) {
-            GTLModular.LOGGER.warn(
-                    "[gtlmodular] 高维等离子聚变核心结构：预览候选 {} 实例化失败，退回方块状态渲染（{}）",
-                    BuiltInRegistries.BLOCK.getKey(block), t.toString());
+
             return BlockInfo.fromBlockState(block.defaultBlockState());
         }
     }
@@ -4267,19 +4194,18 @@ public final class HpfcStructures {
     private static TraceabilityPredicate lazy(String namespace, String path) {
         ResourceLocation id = new ResourceLocation(namespace, path);
         return new TraceabilityPredicate(
-                (MultiblockState state) -> {
-                    Block block = ForgeRegistries.BLOCKS.getValue(id);
-                    return block != null && block != Blocks.AIR
-                            && state.getBlockState().getBlock() == block;
-                },
-                () -> {
-                    Block block = ForgeRegistries.BLOCKS.getValue(id);
-                    if (block == null || block == Blocks.AIR) {
-                        GTLModular.LOGGER.error(
-                                "[gtlmodular] 高维等离子聚变核心结构：方块 {} 不存在（该符号退化为不判定）", id);
-                        return new BlockInfo[0];
-                    }
-                    return new BlockInfo[]{BlockInfo.fromBlockState(block.defaultBlockState())};
-                });
+            (MultiblockState state) -> {
+                Block block = ForgeRegistries.BLOCKS.getValue(id);
+                return block != null && block != Blocks.AIR && state.getBlockState().getBlock() == block;
+            },
+            () -> {
+                Block block = ForgeRegistries.BLOCKS.getValue(id);
+                if (block == null || block == Blocks.AIR) {
+                    GTLModular.LOGGER.error("[gtlmodular] 高维等离子聚变核心结构：方块 {} 不存在（该符号退化为不判定）", id);
+                    return new BlockInfo[0];
+                }
+                return new BlockInfo[] { BlockInfo.fromBlockState(block.defaultBlockState()) };
+            }
+        );
     }
 }

@@ -5,13 +5,8 @@ import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEKey;
 import appeng.api.storage.MEStorage;
 
-/**
- * 把 {@link ProductFlusher} 接到 AE 网络上。
- *
- * <p>只做一件事：把“批量刷写”翻译成 {@link MEStorage#insert}，并把实际接受量原样返回。
- * 部分成功、拒收、离线全部由上层逻辑处理，这里不做任何假设。</p>
- */
 public final class AeStorageSink implements ProductFlusher.Sink<AEKey> {
+
     private final MEStorage storage;
     private final IActionSource source;
 

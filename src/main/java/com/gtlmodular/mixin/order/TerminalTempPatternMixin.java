@@ -1,11 +1,10 @@
 package com.gtlmodular.mixin.order;
 
-import com.gtlmodular.common.item.terminal.TerminalTempPatternHolder;
-import com.gtlmodular.common.order.OrderBridge;
-
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEKey;
 import appeng.me.service.CraftingService;
+import com.gtlmodular.common.item.terminal.TerminalTempPatternHolder;
+import com.gtlmodular.common.order.OrderBridge;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -32,8 +31,9 @@ public abstract class TerminalTempPatternMixin implements TerminalTempPatternHol
     }
 
     @Inject(method = "getCraftingFor", at = @At("RETURN"), cancellable = true, remap = false)
-    private void gtlmodular$appendOrderPattern(AEKey what,
-                                               CallbackInfoReturnable<Collection<IPatternDetails>> cir) {
+    private void gtlmodular$appendOrderPattern(
+        AEKey what, CallbackInfoReturnable<Collection<IPatternDetails>> cir
+    ) {
         IPatternDetails pattern = gtlmodular$tempPattern;
         if (pattern == null || !OrderBridge.isMarker(what)) return;
         Collection<IPatternDetails> existing = cir.getReturnValue();

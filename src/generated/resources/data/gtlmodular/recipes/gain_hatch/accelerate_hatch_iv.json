@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": {
+      "item": "gtceu:iv_machine_hull"
+    },
+    "C": {
+      "item": "gtceu:iv_sensor"
+    },
+    "F": {
+      "item": "gtceu:iv_field_generator"
+    }
+  },
+  "pattern": [
+    "CFC",
+    "FAF",
+    "CFC"
+  ],
+  "result": {
+    "item": "gtlmodular:accelerate_hatch_iv"
+  }
+}

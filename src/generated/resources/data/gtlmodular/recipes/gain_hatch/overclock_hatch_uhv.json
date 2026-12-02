@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": {
+      "item": "gtceu:uhv_machine_hull"
+    },
+    "C": {
+      "item": "gtceu:uhv_sensor"
+    },
+    "F": {
+      "item": "gtceu:uhv_emitter"
+    }
+  },
+  "pattern": [
+    "CFC",
+    "FAF",
+    "CFC"
+  ],
+  "result": {
+    "item": "gtlmodular:overclock_hatch_uhv"
+  }
+}

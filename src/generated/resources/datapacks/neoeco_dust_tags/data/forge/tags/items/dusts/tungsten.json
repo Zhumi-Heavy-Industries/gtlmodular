@@ -1,0 +1,10 @@
+{
+  "remove": [
+    {
+      "id": "neoecoae:tungsten_dust",
+      "required": false
+    }
+  ],
+  "replace": false,
+  "values": []
+}

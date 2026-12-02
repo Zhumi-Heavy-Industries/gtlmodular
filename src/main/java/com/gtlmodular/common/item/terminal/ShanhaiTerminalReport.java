@@ -1,6 +1,11 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -8,36 +13,36 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+public record ShanhaiTerminalReport(
+    long id,
+    Type type,
+    BlockPos target,
+    int[] counts,
+    Component summary,
+    List<Category> categories,
+    List<Component> names,
+    List<List<Item>> icons,
+    List<Component> details,
+    List<Line> lines,
+    int omitted,
+    long elapsedMs
+) {
 
-/**
- * 終端完整報告：聊天欄只放摘要，完整條目經封包送到客戶端，由聊天連結開啟的介面顯示。
- * 類別與名稱各自去重成表，條目只存索引，封包因此保持小。
- */
-public record ShanhaiTerminalReport(long id, Type type, BlockPos target, int[] counts, Component summary,
-                                    List<Category> categories, List<Component> names,
-                                    List<List<Item>> icons, List<Component> details,
-                                    List<Line> lines, int omitted, long elapsedMs) {
+    public enum Type {
+        SCAN,
+        MODULES,
+        BUILD,
+        CRAFT
+    }
 
-    public enum Type { SCAN, MODULES, BUILD, CRAFT }
-
-    /** 聊天連結指令前綴；客戶端攔截點擊後開啟報告介面，指令本身不會送到伺服器。 */
     public static final String CHAT_COMMAND = "/gtlmodular_terminal_report ";
 
-    /** {@code label} 是客戶端實際顯示的類別名（可翻譯 Component），{@code color} 為 RGB。 */
     public record Category(Component label, int color) {}
 
     public record Line(BlockPos pos, int category, int name) {}
 
-    /** 單份報告的條目上限；超出的只計數、由介面明示，不靜默丟棄。 */
     public static final int MAX_LINES = 4096;
     private static final int MAX_TABLE = 256;
-    /** 單個名稱最多帶幾個圖示（一個位置可放的仓室候選上限）。 */
     private static final int MAX_ICONS = 512;
     private static final AtomicLong NEXT_ID = new AtomicLong(System.currentTimeMillis());
 
@@ -61,8 +66,8 @@ public record ShanhaiTerminalReport(long id, Type type, BlockPos target, int[] c
         return counts.clone();
     }
 
-    /** 伺服器端組裝器：同類別／同名稱自動去重。 */
     public static final class Builder {
+
         private final long id = nextId();
         private final Type type;
         private final BlockPos target;
@@ -84,7 +89,6 @@ public record ShanhaiTerminalReport(long id, Type type, BlockPos target, int[] c
             this.counts = counts;
         }
 
-        /** 結果摘要（施工報告用：成功／失敗訊息，已帶顏色）。 */
         public Builder summary(Component summary) {
             this.summary = summary;
             return this;
@@ -94,7 +98,6 @@ public record ShanhaiTerminalReport(long id, Type type, BlockPos target, int[] c
             return id;
         }
 
-        /** 掃描/施工耗時（毫秒），報告頁右上「耗時」用；0 表示未計時。 */
         public Builder elapsed(long millis) {
             this.elapsedMs = Math.max(0, millis);
             return this;
@@ -108,39 +111,81 @@ public record ShanhaiTerminalReport(long id, Type type, BlockPos target, int[] c
             return lines.size() >= MAX_LINES;
         }
 
-        public void add(BlockPos pos, String categoryKey, Component categoryLabel, int color, Component name) {
+        public void add(
+            BlockPos pos,
+            String categoryKey,
+            Component categoryLabel,
+            int color,
+            Component name
+        ) {
             add(pos, categoryKey, categoryLabel, color, name, List.of());
         }
 
-        /** {@code items} 是該名稱涵蓋的具體方塊／仓室，客戶端逐個畫成帶圖示的卡片。 */
-        public void add(BlockPos pos, String categoryKey, Component categoryLabel, int color, Component name,
-                        List<ItemStack> items) {
+        public void add(
+            BlockPos pos,
+            String categoryKey,
+            Component categoryLabel,
+            int color,
+            Component name,
+            List<ItemStack> items
+        ) {
             add(pos, categoryKey, categoryLabel, color, name, items, Component.empty());
         }
 
-        /** {@code detail} 是名稱下方的補充說明（合成報告的缺料清單等），空 Component 表示沒有。 */
-        public void add(BlockPos pos, String categoryKey, Component categoryLabel, int color, Component name,
-                        List<ItemStack> items, Component detail) {
+        public void add(
+            BlockPos pos,
+            String categoryKey,
+            Component categoryLabel,
+            int color,
+            Component name,
+            List<ItemStack> items,
+            Component detail
+        ) {
             if (lines.size() >= MAX_LINES) {
                 omitted++;
                 return;
             }
-            int category = categoryIndex.computeIfAbsent(categoryKey, key -> {
-                categories.add(new Category(categoryLabel, color & 0xFFFFFF));
-                return categories.size() - 1;
-            });
-            int nameId = nameIndex.computeIfAbsent(name.getString() + '|' + name.hashCode(), key -> {
-                names.add(name);
-                icons.add(items.stream().filter(stack -> !stack.isEmpty()).map(ItemStack::getItem).distinct()
-                        .limit(MAX_ICONS).toList());
-                details.add(detail);
-                return names.size() - 1;
-            });
+            int category = categoryIndex.computeIfAbsent(
+                categoryKey,
+                key -> {
+                    categories.add(new Category(categoryLabel, color & 0xFFFFFF));
+                    return categories.size() - 1;
+                }
+            );
+            int nameId = nameIndex.computeIfAbsent(
+                name.getString() + '|' + name.hashCode(),
+                key -> {
+                    names.add(name);
+                    icons.add(
+                        items.stream()
+                            .filter(stack -> !stack.isEmpty())
+                            .map(ItemStack::getItem)
+                            .distinct()
+                            .limit(MAX_ICONS)
+                            .toList()
+                    );
+                    details.add(detail);
+                    return names.size() - 1;
+                }
+            );
             lines.add(new Line(pos, category, nameId));
         }
 
         public ShanhaiTerminalReport build() {
-            return new ShanhaiTerminalReport(id, type, target, counts, summary, categories, names, icons, details, lines, omitted, elapsedMs);
+            return new ShanhaiTerminalReport(
+                id,
+                type,
+                target,
+                counts,
+                summary,
+                categories,
+                names,
+                icons,
+                details,
+                lines,
+                omitted,
+                elapsedMs
+            );
         }
     }
 
@@ -180,7 +225,8 @@ public record ShanhaiTerminalReport(long id, Type type, BlockPos target, int[] c
         Component summary = buf.readComponent();
         int categoryCount = checked(buf.readVarInt(), MAX_TABLE);
         List<Category> categories = new ArrayList<>(categoryCount);
-        for (int i = 0; i < categoryCount; i++) categories.add(new Category(buf.readComponent(), buf.readInt()));
+        for (int i = 0; i < categoryCount; i++)
+            categories.add(new Category(buf.readComponent(), buf.readInt()));
         int nameCount = checked(buf.readVarInt(), MAX_LINES);
         List<Component> names = new ArrayList<>(nameCount);
         for (int i = 0; i < nameCount; i++) names.add(buf.readComponent());
@@ -203,7 +249,20 @@ public record ShanhaiTerminalReport(long id, Type type, BlockPos target, int[] c
             int name = checked(buf.readVarInt(), nameCount - 1);
             lines.add(new Line(pos, category, name));
         }
-        return new ShanhaiTerminalReport(id, type, target, counts, summary, categories, names, icons, details, lines, omitted, elapsedMs);
+        return new ShanhaiTerminalReport(
+            id,
+            type,
+            target,
+            counts,
+            summary,
+            categories,
+            names,
+            icons,
+            details,
+            lines,
+            omitted,
+            elapsedMs
+        );
     }
 
     private static int checked(int value, int max) {

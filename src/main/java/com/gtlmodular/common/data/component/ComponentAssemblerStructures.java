@@ -11,55 +11,37 @@ import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.common.data.GCyMBlocks;
 import com.gregtechceu.gtceu.common.data.GTBlocks;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
+
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import com.gtlmodular.common.data.fuel.AccelerateHatches;
+import com.gtlmodular.common.data.fuel.OverclockHatches;
+import com.gtlmodular.common.data.thread.ThreadHatchMachines;
+
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * GTO「部件组装机」合并后的唯一结构：本体 + ASSEMBLY 扩展合体，29×6×13。
- *
- * <p>控制器在正面底部正中；BASE 本体（原基础机的 7×5×5）嵌在扩展正面中央的凹槽
- * （x 11..17、y 0..4、z 1..5，控制器在 z=1）。结构升级 1 级只检查 BASE 格
- * （大写 A~J / S，其余格被 Add 替换成 any()），2 级才检查扩展段格（小写）。
- *
- * <p>扩展段的舱面位 {@code Q} 与激光位 {@code L} 用<b>无计数</b>谓词，
- * 以满足 Add 3.6.2 对二级格 "不能是控制器或计数部件" 的硬约束。
- *
- * <p>方块按 GTO 原结构的符号映射；GTO 专属方块里只有
- * {@code TITANIUM_NITRIDE_CERAMIC_IMPACT_RESISTANT_MECHANICAL_BLOCK}（原符号 {@code l}、现二级位 {@code L}）在包里没有，
- * 按需求替换成 GTCEu 的「激光安全机械方块」（{@code gtceu:laser_safe_engraving_casing}）。
- * 其余 GTO 方块（multifunctional / process / oxidation-resistant hastelloy N）在本包由 gtlcore 提供，
- * 按 id 取；取不到时回落到钢制机壳。
- */
 final class ComponentAssemblerStructures {
 
     private static final String[] CAL_TIERS = {
-            "lv", "mv", "hv", "ev", "iv", "luv", "zpm", "uv", "uhv", "uev", "uiv", "uxv", "opv", "max"
+        "lv", "mv", "hv", "ev", "iv", "luv", "zpm", "uv", "uhv", "uev", "uiv", "uxv", "opv", "max"
     };
 
     private ComponentAssemblerStructures() {}
 
     static BlockPattern buildFull(MultiblockMachineDefinition definition) {
-        // 结构外壳仍接受 LV~MAX 任意档；IV 只约束「配方里的外壳输入」，不约束结构。
         return build(definition, FULL_SLICES);
     }
 
-    /** 结构升级分类用：完整型的切片表。 */
     public static String[][] fullSlices() {
         return FULL_SLICES;
     }
 
-    /**
-     * 一级形态（原基础机）占用的符号：BASE 本体用大写 A~J 与控制器 S。
-     * 扩展段全用小写，二者无交集，因此按字符即可给 Add 的 StructureTierLayout 分类。
-     */
     private static final String TIER1_CHARS = "AaCD EFGHIJS";
 
-    /** Add 结构升级的分类器：BASE 格 = 1 级，扩展段格 = 2 级。 */
     public static boolean isTier2Cell(char ch) {
         return TIER1_CHARS.indexOf(ch) < 0;
     }
@@ -71,84 +53,90 @@ final class ComponentAssemblerStructures {
         }
 
         TraceabilityPredicate io = Predicates.autoAbilities(definition.getRecipeTypes());
-        TraceabilityPredicate extra = Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1)
-                .or(Predicates.abilities(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1))
-                // ★ 2026-11-05：线程仓（自定义 PartAbility，autoAbilities 不带它）。
-                //   装仓后引擎线程数 = 仓的当前设定值；没装时保持 v1=4 / v2=8（见机器 baseThreads）。
-                .or(Predicates.abilities(
-                        com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH)
-                        .setMaxGlobalLimited(1))
-                // 超频仓：凡可插线程仓的机器都同样可插
-                .or(com.gtlmodular.common.data.fuel.OverclockHatches.predicate())
-                .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate());
+        TraceabilityPredicate extra = Predicates.abilities(PartAbility.MAINTENANCE)
+            .setExactLimit(1)
+            .or(Predicates.abilities(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1))
+            .or(
+                Predicates.abilities(ThreadHatchMachines.THREAD_HATCH)
+                    .setMaxGlobalLimited(1)
+            )
+            .or(OverclockHatches.predicate())
+            .or(AccelerateHatches.predicate());
         TraceabilityPredicate hatchable = Predicates.blocks(GTBlocks.CASING_STEEL_SOLID.get()).or(io).or(extra);
         TraceabilityPredicate steel = Predicates.blocks(GTBlocks.CASING_STEEL_SOLID.get());
 
-        // ★ 结构升级二级格的舱面/激光位必须不带计数限制：Add 3.6.2 的
-        //   StructureTierLayout.collect() 对二级格强制 predicate.limited.isEmpty()。
-        //   这里只做能力识别（scan 仍能认出舱面），数量约束交给一级 BASE 的 hatchable。
         TraceabilityPredicate ioNoLimit = Predicates.abilities(PartAbility.INPUT_ENERGY)
-                .or(Predicates.abilities(PartAbility.OUTPUT_ENERGY))
-                .or(Predicates.abilities(PartAbility.IMPORT_ITEMS))
-                .or(Predicates.abilities(PartAbility.EXPORT_ITEMS))
-                .or(Predicates.abilities(PartAbility.IMPORT_FLUIDS))
-                .or(Predicates.abilities(PartAbility.EXPORT_FLUIDS));
+            .or(Predicates.abilities(PartAbility.OUTPUT_ENERGY))
+            .or(Predicates.abilities(PartAbility.IMPORT_ITEMS))
+            .or(Predicates.abilities(PartAbility.EXPORT_ITEMS))
+            .or(Predicates.abilities(PartAbility.IMPORT_FLUIDS))
+            .or(Predicates.abilities(PartAbility.EXPORT_FLUIDS));
         TraceabilityPredicate extraNoLimit = Predicates.abilities(PartAbility.MAINTENANCE)
-                .or(Predicates.abilities(PartAbility.PARALLEL_HATCH))
-                .or(Predicates.abilities(com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH))
-                .or(Predicates.abilities(com.gtlmodular.common.data.fuel.OverclockHatches.OVERCLOCK_HATCH))
-                .or(Predicates.abilities(com.gtlmodular.common.data.fuel.AccelerateHatches.ACCELERATE_HATCH));
-        TraceabilityPredicate hatchableNoLimit = Predicates.blocks(GTBlocks.CASING_STEEL_SOLID.get())
-                .or(ioNoLimit).or(extraNoLimit);
+            .or(Predicates.abilities(PartAbility.PARALLEL_HATCH))
+            .or(Predicates.abilities(ThreadHatchMachines.THREAD_HATCH))
+            .or(Predicates.abilities(OverclockHatches.OVERCLOCK_HATCH))
+            .or(Predicates.abilities(AccelerateHatches.ACCELERATE_HATCH));
+        TraceabilityPredicate hatchableNoLimit = Predicates.blocks(GTBlocks.CASING_STEEL_SOLID.get()).or(ioNoLimit)
+            .or(extraNoLimit);
         TraceabilityPredicate laserSafeNoLimit = Predicates.blocks(GCyMBlocks.CASING_LASER_SAFE_ENGRAVING.get())
-                .or(Predicates.abilities(PartAbility.INPUT_LASER));
+            .or(Predicates.abilities(PartAbility.INPUT_LASER));
 
         TraceabilityPredicate calCasings = calCasings();
         Block multiFunctional = block("gtlcore:multi_functional_casing", GTBlocks.CASING_STEEL_SOLID.get());
         Block processCasing = block("gtlcore:process_machine_casing", GTBlocks.CASING_STEEL_SOLID.get());
-        Block oxidation = block("gtlcore:oxidation_resistant_hastelloy_n_mechanical_casing",
-                GTBlocks.CASING_STEEL_SOLID.get());
+        Block oxidation = block(
+            "gtlcore:oxidation_resistant_hastelloy_n_mechanical_casing",
+            GTBlocks.CASING_STEEL_SOLID.get()
+        );
 
-        return pattern
-                .where('S', Predicates.controller(Predicates.blocks(definition.get())))
-                // GTO 本体
-                .where('A', steel)
-                .where('a', hatchable)
-                .where('C', Predicates.blocks(GTBlocks.CASING_GRATE.get()))
-                .where('D', Predicates.blocks(GTBlocks.CASING_TEMPERED_GLASS.get()))
-                .where('E', Predicates.blocks(GTBlocks.STEEL_HULL.get()))
-                .where('F', calCasings)
-                .where('G', Predicates.blocks(multiFunctional))
-                .where('H', Predicates.blocks(ChemicalHelper.getBlock(TagPrefix.frameGt, GTMaterials.Steel)))
-                .where('I', Predicates.blocks(Blocks.IRON_BARS))
-                .where('J', Predicates.blocks(GTBlocks.CASING_STEEL_GEARBOX.get()))
-                // ASSEMBLY 扩展
-                .where('b', calCasings)
-                .where('c', Predicates.blocks(GCyMBlocks.CASING_NONCONDUCTING.get()))
-                .where('d', steel)
-                .where('e', Predicates.blocks(GTBlocks.CASING_ASSEMBLY_CONTROL.get()))
-                .where('f', Predicates.blocks(GTBlocks.STEEL_HULL.get()))
-                .where('g', Predicates.blocks(GTBlocks.CASING_ASSEMBLY_LINE.get()))
-                .where('h', Predicates.blocks(GTBlocks.CASING_GRATE.get()))
-                .where('i', Predicates.blocks(ChemicalHelper.getBlock(TagPrefix.frameGt, GTMaterials.Trinium)))
-                .where('j', Predicates.blocks(processCasing))
-                .where('k', Predicates.blocks(oxidation))
-                .where('m', Predicates.blocks(GTBlocks.CASING_LAMINATED_GLASS.get()))
-                .where('n', Predicates.blocks(GTBlocks.CASING_TEMPERED_GLASS.get()))
-                .where('o', Predicates.blocks(GTBlocks.CASING_POLYTETRAFLUOROETHYLENE_PIPE.get()))
-                .where('p', Predicates.blocks(Blocks.IRON_BARS))
-                // 二级扩展段舱面/激光位（无计数版本，见上面的说明）
-                .where('Q', hatchableNoLimit)
-                .where('L', laserSafeNoLimit)
-                .build();
+        return pattern.where('S', Predicates.controller(Predicates.blocks(definition.get())))
+            .where('A', steel)
+            .where('a', hatchable)
+            .where('C', Predicates.blocks(GTBlocks.CASING_GRATE.get()))
+            .where('D', Predicates.blocks(GTBlocks.CASING_TEMPERED_GLASS.get()))
+            .where('E', Predicates.blocks(GTBlocks.STEEL_HULL.get()))
+            .where('F', calCasings)
+            .where('G', Predicates.blocks(multiFunctional))
+            .where(
+                'H',
+                Predicates.blocks(
+                    ChemicalHelper.getBlock(TagPrefix.frameGt, GTMaterials.Steel)
+                )
+            )
+            .where('I', Predicates.blocks(Blocks.IRON_BARS))
+            .where('J', Predicates.blocks(GTBlocks.CASING_STEEL_GEARBOX.get()))
+            .where('b', calCasings)
+            .where('c', Predicates.blocks(GCyMBlocks.CASING_NONCONDUCTING.get()))
+            .where('d', steel)
+            .where('e', Predicates.blocks(GTBlocks.CASING_ASSEMBLY_CONTROL.get()))
+            .where('f', Predicates.blocks(GTBlocks.STEEL_HULL.get()))
+            .where('g', Predicates.blocks(GTBlocks.CASING_ASSEMBLY_LINE.get()))
+            .where('h', Predicates.blocks(GTBlocks.CASING_GRATE.get()))
+            .where(
+                'i',
+                Predicates.blocks(
+                    ChemicalHelper.getBlock(TagPrefix.frameGt, GTMaterials.Trinium)
+                )
+            )
+            .where('j', Predicates.blocks(processCasing))
+            .where('k', Predicates.blocks(oxidation))
+            .where('m', Predicates.blocks(GTBlocks.CASING_LAMINATED_GLASS.get()))
+            .where('n', Predicates.blocks(GTBlocks.CASING_TEMPERED_GLASS.get()))
+            .where('o', Predicates.blocks(GTBlocks.CASING_POLYTETRAFLUOROETHYLENE_PIPE.get()))
+            .where('p', Predicates.blocks(Blocks.IRON_BARS))
+            .where('Q', hatchableNoLimit)
+            .where('L', laserSafeNoLimit)
+            .build();
     }
 
-    /** gtlcore 的部件装配线外壳，接受 LV~MAX 任意档；缺失时回落钢制机壳。 */
     private static TraceabilityPredicate calCasings() {
         List<Block> list = new ArrayList<>(CAL_TIERS.length);
         for (int i = 0; i < CAL_TIERS.length; i++) {
             Block block = BuiltInRegistries.BLOCK.get(
-                    new ResourceLocation("gtlcore", "component_assembly_line_casing_" + CAL_TIERS[i]));
+                new ResourceLocation(
+                    "gtlcore", "component_assembly_line_casing_" + CAL_TIERS[i]
+                )
+            );
             if (block != Blocks.AIR) {
                 list.add(block);
             }
@@ -164,8 +152,6 @@ final class ComponentAssemblerStructures {
         Block block = BuiltInRegistries.BLOCK.get(new ResourceLocation(id));
         return block == Blocks.AIR ? fallback : block;
     }
-
-
 
     private static final String[][] FULL_SLICES = {
         {

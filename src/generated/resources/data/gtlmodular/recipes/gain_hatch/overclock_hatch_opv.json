@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": {
+      "item": "gtceu:opv_machine_hull"
+    },
+    "C": {
+      "item": "gtceu:opv_sensor"
+    },
+    "F": {
+      "item": "gtceu:opv_emitter"
+    }
+  },
+  "pattern": [
+    "CFC",
+    "FAF",
+    "CFC"
+  ],
+  "result": {
+    "item": "gtlmodular:overclock_hatch_opv"
+  }
+}

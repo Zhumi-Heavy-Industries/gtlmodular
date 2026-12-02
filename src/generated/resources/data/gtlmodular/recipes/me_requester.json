@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": {
+      "item": "gtceu:advanced_smd_capacitor"
+    },
+    "H": {
+      "item": "gtceu:ev_machine_hull"
+    },
+    "I": {
+      "item": "ae2:cable_interface"
+    },
+    "P": {
+      "item": "gtceu:stainless_steel_plate"
+    },
+    "S": {
+      "item": "gtceu:ev_sensor"
+    }
+  },
+  "pattern": [
+    "PCP",
+    "IHI",
+    "PSP"
+  ],
+  "result": {
+    "count": 1,
+    "item": "gtlmodular:me_requester"
+  }
+}

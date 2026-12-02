@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_top",
+  "textures": {
+    "side": "gtlmodular:block/casings/nanochip_firewall_projection_casing",
+    "top": "gtlmodular:block/casings/nanochip_firewall_projection_casing_top"
+  }
+}

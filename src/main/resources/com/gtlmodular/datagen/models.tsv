@@ -1,0 +1,560 @@
+# path parent render_type textures
+block/casings/abs_black_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_black_casing
+block/casings/abs_blue_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_blue_casing
+block/casings/abs_brown_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_brown_casing
+block/casings/abs_cyan_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_cyan_casing
+block/casings/abs_green_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_green_casing
+block/casings/abs_grey_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_grey_casing
+block/casings/abs_light_bull_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_light_bull_casing
+block/casings/abs_light_grey_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_light_grey_casing
+block/casings/abs_lime_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_lime_casing
+block/casings/abs_magenta_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_magenta_casing
+block/casings/abs_orange_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_orange_casing
+block/casings/abs_pink_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_pink_casing
+block/casings/abs_purple_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_purple_casing
+block/casings/abs_red_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_red_casing
+block/casings/abs_white_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_white_casing
+block/casings/abs_yellow_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/abs_yellow_casing
+block/casings/amprosium_active_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/amprosium_active_casing
+block/casings/amprosium_borosilicate_glass	minecraft:block/cube_all	minecraft:translucent	all=gtlmodular:block/casings/amprosium_borosilicate_glass
+block/casings/biocomputer_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/biocomputer_casing
+block/casings/boron_carbide_ceramic_radiation_resistant_mechanical_cube	minecraft:block/cube_all		all=gtlmodular:block/casings/boron_carbide_ceramic_radiation_resistant_mechanical_cube
+block/casings/calcium_oxide_ceramic_anti_metal_corrosion_mechanical_block	minecraft:block/cube_all		all=gtlmodular:block/casings/calcium_oxide_ceramic_anti_metal_corrosion_mechanical_block
+block/casings/chemical_corrosion_resistant_pipe_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/chemical_corrosion_resistant_pipe_casing
+block/casings/chemical_grade_glass	minecraft:block/cube_all	minecraft:translucent	all=gtlmodular:block/casings/chemical_grade_glass
+block/casings/cobalt_oxide_ceramic_strong_thermally_conductive_mechanical_block	minecraft:block/cube_all		all=gtlmodular:block/casings/cobalt_oxide_ceramic_strong_thermally_conductive_mechanical_block
+block/casings/electron_permeable_amprosium_coated_glass	minecraft:block/cube_all	minecraft:translucent	all=gtlmodular:block/casings/electron_permeable_amprosium_coated_glass
+block/casings/hastelloy_n_75_pipe	minecraft:block/cube_all		all=gtlmodular:block/casings/hastelloy_n_75_pipe
+block/casings/high_pressure_pipe_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/high_pressure_pipe_casing
+block/casings/high_pressure_resistant_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/high_pressure_resistant_casing
+block/casings/high_strength_support_mechanical_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/high_strength_support_mechanical_casing
+block/casings/industrial_frameless_glass	minecraft:block/cube_all	minecraft:translucent	all=gtlmodular:block/casings/industrial_frameless_glass
+block/casings/iridium_pipe_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/iridium_pipe_casing
+block/casings/laser_casing	minecraft:block/cube_all	minecraft:translucent	all=gtlmodular:block/casings/laser_casing
+block/casings/lithium_oxide_ceramic_heat_resistant_shock_resistant_mechanical_cube	minecraft:block/cube_all		all=gtlmodular:block/casings/lithium_oxide_ceramic_heat_resistant_shock_resistant_mechanical_cube
+block/casings/magnesium_oxide_ceramic_high_temperature_insulation_mechanical_block	minecraft:block/cube_all		all=gtlmodular:block/casings/magnesium_oxide_ceramic_high_temperature_insulation_mechanical_block
+block/casings/magtech_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/magtech_casing
+block/casings/nanochip_computational_matrix_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/nanochip_computational_matrix_casing
+block/casings/nanochip_firewall_projection_casing	minecraft:block/cube_top		side=gtlmodular:block/casings/nanochip_firewall_projection_casing;top=gtlmodular:block/casings/nanochip_firewall_projection_casing_top
+block/casings/nanochip_mesh_interface_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/nanochip_mesh_interface_casing
+block/casings/nanochip_reinforcement_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/nanochip_reinforcement_casing
+block/casings/naquadah_alloy_sheetmetal	minecraft:block/cube_all		all=gtlmodular:block/casings/naquadah_alloy_sheetmetal
+block/casings/naquadria_reinforced_water_plant_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/naquadria_reinforced_water_plant_casing
+block/casings/neutronium_stable_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/neutronium_stable_casing
+block/casings/non_photonic_matter_exclusion_glass	minecraft:block/cube_all	minecraft:translucent	all=gtlmodular:block/casings/non_photonic_matter_exclusion_glass
+block/casings/oil_gas_transportation_pipe_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/oil_gas_transportation_pipe_casing
+block/casings/pikyonium_machine_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/pikyonium_machine_casing
+block/casings/plasma_heater_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/plasma_heater_casing
+block/casings/pps_corrosion_resistant_mechanical_housing	minecraft:block/cube_all		all=gtlmodular:block/casings/pps_corrosion_resistant_mechanical_housing
+block/casings/pressure_containment_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/pressure_containment_casing
+block/casings/quark_pipe	minecraft:block/cube_all		all=gtlmodular:block/casings/quark_pipe
+block/casings/radiation_absorbent_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/radiation_absorbent_casing
+block/casings/shielded_accelerator_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/shielded_accelerator_casing
+block/casings/strontium_carbonate_ceramic_ray_absorbing_mechanical_cube	minecraft:block/cube_all		all=gtlmodular:block/casings/strontium_carbonate_ceramic_ray_absorbing_mechanical_cube
+block/casings/superconductor_uev_base_sheetmetal	minecraft:block/cube_all		all=gtlmodular:block/casings/superconductor_uev_base_sheetmetal
+block/casings/supercritical_turbine_casing	minecraft:block/cube_all		all=gtlmodular:block/casings/supercritical_turbine_casing
+block/casings/uev_solenoid_superconductor_coil	minecraft:block/cube_bottom_top		top=gtlmodular:block/casings/uev_solenoid_superconductor_coil_top;bottom=gtlmodular:block/casings/uev_solenoid_superconductor_coil_top;side=gtlmodular:block/casings/uev_solenoid_superconductor_coil_side
+block/casings/uhv_solenoid_superconductor_coil	minecraft:block/cube_bottom_top		top=gtlmodular:block/casings/uhv_solenoid_superconductor_coil_top;bottom=gtlmodular:block/casings/uhv_solenoid_superconductor_coil_top;side=gtlmodular:block/casings/uhv_solenoid_superconductor_coil_side
+block/machine/part/me_requester	block/block		overlay=gtlmodular:block/machine/part/me_requester_front;particle=gtlmodular:block/machine/part/me_requester_front
+block/machine/part/nanochip_receiver_assembly	block/block		particle=gtceu:block/overlay/machine/overlay_hatch;front=gtceu:block/overlay/appeng/me_buffer_hatch;tint=gtlmodular:block/overlay/nanochip_port_tint
+block/machine/part/nanochip_sender_assembly	block/block		particle=gtceu:block/overlay/machine/overlay_hatch;front=gtceu:block/overlay/appeng/me_buffer_hatch;tint=gtlmodular:block/overlay/nanochip_port_tint
+block/machine/part/nanochip_vacuum_input	block/block		particle=gtceu:block/overlay/machine/overlay_hatch;overlay=gtlmodular:block/overlay/vacuum_hatch_input;pipe_port=gtlmodular:block/overlay/vacuum_pipe_port_input
+block/machine/part/nanochip_vacuum_input_active	block/block		particle=gtceu:block/overlay/machine/overlay_hatch;overlay=gtlmodular:block/overlay/vacuum_hatch_input_active;pipe_port=gtlmodular:block/overlay/vacuum_pipe_port_input
+block/machine/part/nanochip_vacuum_output	block/block		particle=gtceu:block/overlay/machine/overlay_hatch;overlay=gtlmodular:block/overlay/vacuum_hatch_output;pipe_port=gtlmodular:block/overlay/vacuum_pipe_port_output
+block/machine/part/nanochip_vacuum_output_active	block/block		particle=gtceu:block/overlay/machine/overlay_hatch;overlay=gtlmodular:block/overlay/vacuum_hatch_output_active;pipe_port=gtlmodular:block/overlay/vacuum_pipe_port_output
+block/machine/part/vacuum_pipe	block/block	minecraft:cutout	particle=gtlmodular:block/overlay/vacuum_pipe;pipe=gtlmodular:block/overlay/vacuum_pipe;bar=gtlmodular:block/overlay/vacuum_pipe_bar
+item/abs_black_casing	gtlmodular:block/casings/abs_black_casing
+item/abs_blue_casing	gtlmodular:block/casings/abs_blue_casing
+item/abs_brown_casing	gtlmodular:block/casings/abs_brown_casing
+item/abs_cyan_casing	gtlmodular:block/casings/abs_cyan_casing
+item/abs_green_casing	gtlmodular:block/casings/abs_green_casing
+item/abs_grey_casing	gtlmodular:block/casings/abs_grey_casing
+item/abs_light_bull_casing	gtlmodular:block/casings/abs_light_bull_casing
+item/abs_light_grey_casing	gtlmodular:block/casings/abs_light_grey_casing
+item/abs_lime_casing	gtlmodular:block/casings/abs_lime_casing
+item/abs_magenta_casing	gtlmodular:block/casings/abs_magenta_casing
+item/abs_orange_casing	gtlmodular:block/casings/abs_orange_casing
+item/abs_pink_casing	gtlmodular:block/casings/abs_pink_casing
+item/abs_purple_casing	gtlmodular:block/casings/abs_purple_casing
+item/abs_red_casing	gtlmodular:block/casings/abs_red_casing
+item/abs_white_casing	gtlmodular:block/casings/abs_white_casing
+item/abs_yellow_casing	gtlmodular:block/casings/abs_yellow_casing
+item/amprosium_active_casing	gtlmodular:block/casings/amprosium_active_casing
+item/amprosium_borosilicate_glass	gtlmodular:block/casings/amprosium_borosilicate_glass
+item/atto_pic_chip	item/generated		layer0=gtlmodular:item/missing/atto_pic_chip
+item/atto_pic_wafer	item/generated		layer0=gtlmodular:item/wafer/atto_pic_wafer
+item/biocomputer_casing	gtlmodular:block/casings/biocomputer_casing
+item/black_dwarf_mtter_item_casing	item/generated		layer0=gtlmodular:item/missing/black_dwarf_mtter_item_casing
+item/boron_carbide_ceramic_radiation_resistant_mechanical_cube	gtlmodular:block/casings/boron_carbide_ceramic_radiation_resistant_mechanical_cube
+item/boron_carbide_ceramics_block	item/generated		layer0=gtlmodular:item/ceramics/boron_carbide_ceramics_block
+item/boron_carbide_ceramics_brick	item/generated		layer0=gtlmodular:item/ceramics/boron_carbide_ceramics_brick
+item/boron_carbide_ceramics_flake	item/generated		layer0=gtlmodular:item/ceramics/boron_carbide_ceramics_flake
+item/boron_carbide_ceramics_rough_blank	item/generated		layer0=gtlmodular:item/ceramics/boron_carbide_ceramics_rough_blank
+item/calcium_oxide_ceramic_anti_metal_corrosion_mechanical_block	gtlmodular:block/casings/calcium_oxide_ceramic_anti_metal_corrosion_mechanical_block
+item/catalyst_base	minecraft:item/generated		layer0=gtlmodular:item/hpfc/catalyst_base
+item/cc_adamantine_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_adamantium_frame	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_adv_smd_capacitor	item/generated		layer0=gtceu:item/advanced_smd_capacitor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_adv_smd_diode	item/generated		layer0=gtceu:item/advanced_smd_diode;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_adv_smd_inductor	item/generated		layer0=gtceu:item/advanced_smd_inductor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_adv_smd_resistor	item/generated		layer0=gtceu:item/advanced_smd_resistor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_adv_smd_transistor	item/generated		layer0=gtceu:item/advanced_smd_transistor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_awakened_core	item/generated		layer0=kubejs:item/awakened_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bio_processing_unit	item/generated		layer0=kubejs:item/bioware_processing_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bioware_assembly	item/generated		layer0=kubejs:item/bioware_assembly;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bioware_computer	item/generated		layer0=kubejs:item/bioware_computer;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bioware_mainframe	item/generated		layer0=kubejs:item/bioware_mainframe;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bioware_processor	item/generated		layer0=kubejs:item/bioware_processor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_black_titanium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_board_bio_mutated	item/generated		layer0=kubejs:item/bioware_printed_circuit_board;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_board_multifiberglass_elite	item/generated		layer0=gtceu:item/multilayer_fiber_reinforced_circuit_board;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_board_optical	item/generated		layer0=kubejs:item/optical_printed_circuit_board;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_board_wetware_lifesupport	item/generated		layer0=gtceu:item/wetware_circuit_board;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bolt_chromatic_glass	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bolt_cosmic_neutronium	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bolt_enriched_holmium	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bolt_transcendent_metal	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bolt_umv_superconductor	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bolt_white_dwarf_matter	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_bolt_yttrium_barium_cuprate	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cable_optical_fiber	item/generated		layer0=gtceu:block/pipe/pipe_optical_in;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_casing_black_dwarf_matter	item/generated		layer0=gtlmodular:item/missing/black_dwarf_mtter_item_casing;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_casing_creon	item/generated		layer0=gtlmodular:item/missing/creon_item_casing;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_casing_eternity	item/generated		layer0=gtlmodular:item/missing/eternity_item_casing;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_casing_uev_superconductor	item/generated		layer0=gtlmodular:item/missing/superconductor_uev_base_item_casing;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chaos_soc	item/generated		layer0=gtladditions:item/chaos_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_asoc	item/generated		layer0=gtceu:item/advanced_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_atto_pic	item/generated		layer0=gtlmodular:item/missing/atto_pic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_crystal_cpu	item/generated		layer0=gtceu:item/crystal_cpu;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_crystal_so_c	item/generated		layer0=gtceu:item/crystal_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_living_crystal	item/generated		layer0=gtlmodular:item/missing/living_crystal_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_nand	item/generated		layer0=gtceu:item/nand_memory_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_nano_cpu	item/generated		layer0=gtceu:item/nano_cpu_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_nor	item/generated		layer0=gtceu:item/nor_memory_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_optical_cpu	item/generated		layer0=kubejs:item/optical_processing_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_piko_pic	item/generated		layer0=kubejs:item/pm_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_planck_pic	item/generated		layer0=gtlmodular:item/missing/planck_pic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_quantum_pic	item/generated		layer0=gtlmodular:item/missing/quantum_pic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_ram	item/generated		layer0=gtceu:item/ram_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_raw_advanced_crystal	item/generated		layer0=gtceu:item/raw_crystal_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_yocto_pic	item/generated		layer0=gtlmodular:item/missing/yocto_pic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_chip_zepto_pic	item/generated		layer0=gtlmodular:item/missing/zepto_pic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cinobite_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_contained_exotic_matter	item/generated		layer0=kubejs:item/contained_exotic_matter;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_assembly	item/generated		layer0=kubejs:item/cosmic_assembly;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_computer	item/generated		layer0=kubejs:item/cosmic_computer;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_fabric	item/generated		layer0=kubejs:item/cosmic_fabric;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_mainframe	item/generated		layer0=kubejs:item/cosmic_mainframe;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_printed_circuit_board	item/generated		layer0=kubejs:item/cosmic_printed_circuit_board;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_processing_core	item/generated		layer0=kubejs:item/cosmic_processing_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_processing_unit_core	item/generated		layer0=kubejs:item/cosmic_processing_unit_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_processor	item/generated		layer0=kubejs:item/cosmic_processor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmic_ram_chip	item/generated		layer0=kubejs:item/cosmic_ram_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_cosmicneutronium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_crystal_assembly	item/generated		layer0=gtceu:item/crystal_processor_assembly;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_crystal_computer	item/generated		layer0=gtceu:item/crystal_processor_computer;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_crystal_mainframe	item/generated		layer0=gtceu:item/crystal_processor_mainframe;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_crystal_processor	item/generated		layer0=gtceu:item/crystal_processor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_crystalmatrix_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_ctc_computational_unit	item/generated		layer0=kubejs:item/ctc_computational_unit;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_data_module	item/generated		layer0=gtceu:item/data_module;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_data_orb	item/generated		layer0=gtceu:item/data_orb;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_data_stick	item/generated		layer0=gtceu:item/data_stick;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_double_naquadriatictaranium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate_double;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_double_technetium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate_double;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_double_trinium_titanium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate_double;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_draconic_core	item/generated		layer0=kubejs:item/draconic_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_draconiumawakened_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_duranium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_echoite_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_eigenfolded_kerr_manifold	item/generated		layer0=kubejs:item/eigenfolded_kerr_manifold;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_enderite_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_enriched_naquadah_trinium_europium_duranide_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_europium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_exotic_assembly	item/generated		layer0=kubejs:item/exotic_assembly;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_exotic_computer	item/generated		layer0=kubejs:item/exotic_computer;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_exotic_mainframe	item/generated		layer0=kubejs:item/exotic_mainframe;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_exotic_printed_circuit_board	item/generated		layer0=kubejs:item/exotic_printed_circuit_board;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_exotic_processing_core	item/generated		layer0=kubejs:item/exotic_processing_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_exotic_processor	item/generated		layer0=kubejs:item/exotic_processor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_exotic_ram_chip	item/generated		layer0=kubejs:item/exotic_ram_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_extraordinary_soc	item/generated		layer0=gtladditions:item/extraordinary_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_fine_cinobite_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_fine_dubnium_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_fine_heavy_quark_degenerate_matter_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_fine_naquadah_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_fm_chip	item/generated		layer0=kubejs:item/fm_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_foil_eternity	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_foil_polybenzimidazole	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_foil_radox_polymer	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_foil_shirabon	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_foil_silicone_rubber	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_foil_styrene_rubber	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_framebox_aluminium	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_framebox_celestial_tungsten	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_framebox_hypogen	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_framebox_mag_matter	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_framebox_tritanium	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_fullerene_polymer_matrix_pulp_foil	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_gravi_star	item/generated		layer0=gtceu:item/gravi_star;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_highly_advanced_soc	item/generated		layer0=gtceu:item/highly_advanced_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_highurabilityompoundteel_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_hpic_chip	item/generated		layer0=gtceu:item/hpic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_hsse_frame	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_infuscolium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_legendarium_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_living_bio_chip	item/generated		layer0=kubejs:item/bioware_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_manifold_oscillatory_power_cell	item/generated		layer0=kubejs:item/manifold_oscillatory_power_cell;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_microwormhole_generator	item/generated		layer0=kubejs:item/microwormhole_generator;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_mithril_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_naquadah_bolt	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_neuro_processing_unit	item/generated		layer0=gtceu:item/neuro_processing_unit;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_neutronium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_niobium_titanium_single_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_nm_chip	item/generated		layer0=kubejs:item/nm_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_nuclear_star	item/generated		layer0=kubejs:item/nuclear_star;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_assembly	item/generated		layer0=kubejs:item/optical_assembly;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_computer	item/generated		layer0=kubejs:item/optical_computer;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_mainframe	item/generated		layer0=kubejs:item/optical_mainframe;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_processor	item/generated		layer0=kubejs:item/optical_processor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_ram	item/generated		layer0=kubejs:item/optical_ram_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_smd_capacitor	item/generated		layer0=kubejs:item/smd_capacitor_optical;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_smd_diode	item/generated		layer0=kubejs:item/smd_diode_optical;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_smd_inductor	item/generated		layer0=kubejs:item/smd_inductor_optical;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_smd_resistor	item/generated		layer0=kubejs:item/smd_resistor_optical;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_smd_transistor	item/generated		layer0=kubejs:item/smd_transistor_optical;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_optical_soc	item/generated		layer0=kubejs:item/optical_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_outstanding_soc	item/generated		layer0=gtladditions:item/outstanding_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_plate_hexanite	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_plate_metastable_oganesson	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_plate_rhugnor	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_polyetheretherketone_foil	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_primary_soc	item/generated		layer0=gtladditions:item/primary_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_adamantine_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_adamantium_frame	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_adv_smd_capacitor	item/generated		layer0=gtlmodular:item/cc/cc_processed_adv_smd_capacitor
+item/cc_processed_adv_smd_diode	item/generated		layer0=gtlmodular:item/cc/cc_processed_adv_smd_diode
+item/cc_processed_adv_smd_inductor	item/generated		layer0=gtlmodular:item/cc/cc_processed_adv_smd_inductor
+item/cc_processed_adv_smd_resistor	item/generated		layer0=gtlmodular:item/cc/cc_processed_adv_smd_resistor
+item/cc_processed_adv_smd_transistor	item/generated		layer0=gtlmodular:item/cc/cc_processed_adv_smd_transistor
+item/cc_processed_advanced_mainframe_casing	item/generated		layer0=gtlmodular:item/cc/cc_processed_advanced_mainframe_casing
+item/cc_processed_awakened_core	item/generated		layer0=kubejs:item/awakened_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_basic_mainframe_casing	item/generated		layer0=gtlmodular:item/cc/cc_processed_basic_mainframe_casing
+item/cc_processed_bio_processing_unit	item/generated		layer0=gtlmodular:item/cc/cc_processed_bio_processing_unit
+item/cc_processed_black_titanium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_board_bio_mutated	item/generated		layer0=gtlmodular:item/cc/cc_processed_board_bio_mutated
+item/cc_processed_board_multifiberglass_elite	item/generated		layer0=gtlmodular:item/cc/cc_processed_board_multifiberglass_elite
+item/cc_processed_board_optical	item/generated		layer0=gtlmodular:item/cc/cc_processed_board_optical
+item/cc_processed_board_wetware_lifesupport	item/generated		layer0=gtlmodular:item/cc/cc_processed_board_wetware_lifesupport
+item/cc_processed_bolt_chromatic_glass	item/generated		layer0=gtlmodular:item/cc/cc_processed_bolt_chromatic_glass
+item/cc_processed_bolt_cosmic_neutronium	item/generated		layer0=gtlmodular:item/cc/cc_processed_bolt_cosmic_neutronium
+item/cc_processed_bolt_enriched_holmium	item/generated		layer0=gtlmodular:item/cc/cc_processed_bolt_enriched_holmium
+item/cc_processed_bolt_transcendent_metal	item/generated		layer0=gtlmodular:item/cc/cc_processed_bolt_transcendent_metal
+item/cc_processed_bolt_umv_superconductor	item/generated		layer0=gtlmodular:item/cc/cc_processed_bolt_umv_superconductor
+item/cc_processed_bolt_white_dwarf_matter	item/generated		layer0=gtlmodular:item/cc/cc_processed_bolt_white_dwarf_matter
+item/cc_processed_bolt_yttrium_barium_cuprate	item/generated		layer0=gtlmodular:item/cc/cc_processed_bolt_yttrium_barium_cuprate
+item/cc_processed_cable_optical_fiber	item/generated		layer0=gtlmodular:item/cc/cc_processed_cable_optical_fiber
+item/cc_processed_chaos_soc	item/generated		layer0=gtladditions:item/chaos_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_chip_asoc	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_asoc
+item/cc_processed_chip_atto_pic	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_atto_pic
+item/cc_processed_chip_crystal_cpu	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_crystal_cpu
+item/cc_processed_chip_crystal_so_c	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_crystal_so_c
+item/cc_processed_chip_living_crystal	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_living_crystal
+item/cc_processed_chip_nand	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_nand
+item/cc_processed_chip_nano_cpu	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_nano_cpu
+item/cc_processed_chip_nor	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_nor
+item/cc_processed_chip_optical_cpu	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_optical_cpu
+item/cc_processed_chip_piko_pic	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_piko_pic
+item/cc_processed_chip_quantum_pic	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_quantum_pic
+item/cc_processed_chip_ram	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_ram
+item/cc_processed_chip_raw_advanced_crystal	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_raw_advanced_crystal
+item/cc_processed_chip_yocto_pic	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_yocto_pic
+item/cc_processed_chip_zepto_pic	item/generated		layer0=gtlmodular:item/cc/cc_processed_chip_zepto_pic
+item/cc_processed_cinobite_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_coiled_thermal_superconductor	item/generated		layer0=gtlmodular:item/cc/cc_processed_coiled_thermal_superconductor
+item/cc_processed_contained_exotic_matter	item/generated		layer0=kubejs:item/contained_exotic_matter;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_cosmic_fabric	item/generated		layer0=kubejs:item/cosmic_fabric;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_cosmic_printed_circuit_board	item/generated		layer0=gtlmodular:item/cc/cc_processed_cosmic_printed_circuit_board
+item/cc_processed_cosmic_processing_core	item/generated		layer0=gtlmodular:item/cc/cc_processed_cosmic_processing_core
+item/cc_processed_cosmic_processing_unit_core	item/generated		layer0=gtlmodular:item/cc/cc_processed_cosmic_processing_unit_core
+item/cc_processed_cosmic_ram_chip	item/generated		layer0=gtlmodular:item/cc/cc_processed_cosmic_ram_chip
+item/cc_processed_cosmicneutronium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_crystalmatrix_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_ctc_computational_unit	item/generated		layer0=kubejs:item/ctc_computational_unit;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_data_module	item/generated		layer0=gtceu:item/data_module;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_data_orb	item/generated		layer0=gtceu:item/data_orb;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_data_stick	item/generated		layer0=gtceu:item/data_stick;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_double_naquadriatictaranium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate_double;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_double_technetium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate_double;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_double_trinium_titanium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate_double;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_draconic_core	item/generated		layer0=kubejs:item/draconic_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_draconiumawakened_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_duranium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_echoite_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_eigenfolded_kerr_manifold	item/generated		layer0=kubejs:item/eigenfolded_kerr_manifold;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_enderite_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_enriched_naquadah_trinium_europium_duranide_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_europium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_exotic_printed_circuit_board	item/generated		layer0=gtlmodular:item/cc/cc_processed_exotic_printed_circuit_board
+item/cc_processed_exotic_processing_core	item/generated		layer0=gtlmodular:item/cc/cc_processed_exotic_processing_core
+item/cc_processed_exotic_ram_chip	item/generated		layer0=gtlmodular:item/cc/cc_processed_exotic_ram_chip
+item/cc_processed_extraordinary_soc	item/generated		layer0=gtladditions:item/extraordinary_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_fine_cinobite_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_fine_dubnium_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_fine_heavy_quark_degenerate_matter_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_fine_naquadah_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_fm_chip	item/generated		layer0=kubejs:item/fm_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_foil_eternity	item/generated		layer0=gtlmodular:item/cc/cc_processed_foil_eternity
+item/cc_processed_foil_polybenzimidazole	item/generated		layer0=gtlmodular:item/cc/cc_processed_foil_polybenzimidazole
+item/cc_processed_foil_radox_polymer	item/generated		layer0=gtlmodular:item/cc/cc_processed_foil_radox_polymer
+item/cc_processed_foil_shirabon	item/generated		layer0=gtlmodular:item/cc/cc_processed_foil_shirabon
+item/cc_processed_foil_silicone_rubber	item/generated		layer0=gtlmodular:item/cc/cc_processed_foil_silicone_rubber
+item/cc_processed_foil_styrene_rubber	item/generated		layer0=gtlmodular:item/cc/cc_processed_foil_styrene_rubber
+item/cc_processed_framebox_aluminium	item/generated		layer0=gtlmodular:item/cc/cc_processed_framebox_aluminium
+item/cc_processed_framebox_celestial_tungsten	item/generated		layer0=gtlmodular:item/cc/cc_processed_framebox_celestial_tungsten
+item/cc_processed_framebox_hypogen	item/generated		layer0=gtlmodular:item/cc/cc_processed_framebox_hypogen
+item/cc_processed_framebox_mag_matter	item/generated		layer0=gtlmodular:item/cc/cc_processed_framebox_mag_matter
+item/cc_processed_framebox_tritanium	item/generated		layer0=gtlmodular:item/cc/cc_processed_framebox_tritanium
+item/cc_processed_fullerene_polymer_matrix_pulp_foil	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_gravi_star	item/generated		layer0=gtceu:item/gravi_star;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_highly_advanced_soc	item/generated		layer0=gtceu:item/highly_advanced_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_highurabilityompoundteel_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_hpic_chip	item/generated		layer0=gtceu:item/hpic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_hsse_frame	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_infuscolium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_legendarium_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_living_bio_chip	item/generated		layer0=gtlmodular:item/cc/cc_processed_living_bio_chip
+item/cc_processed_manifold_oscillatory_power_cell	item/generated		layer0=kubejs:item/manifold_oscillatory_power_cell;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_microwormhole_generator	item/generated		layer0=kubejs:item/microwormhole_generator;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_mithril_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_naquadah_bolt	item/generated		layer0=gtceu:item/material_sets/dull/bolt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_neuro_processing_unit	item/generated		layer0=gtlmodular:item/cc/cc_processed_neuro_processing_unit
+item/cc_processed_neutronium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_niobium_titanium_single_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_nm_chip	item/generated		layer0=kubejs:item/nm_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_nuclear_star	item/generated		layer0=kubejs:item/nuclear_star;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_optical_ram	item/generated		layer0=gtlmodular:item/cc/cc_processed_optical_ram
+item/cc_processed_optical_smd_capacitor	item/generated		layer0=gtlmodular:item/cc/cc_processed_optical_smd_capacitor
+item/cc_processed_optical_smd_diode	item/generated		layer0=gtlmodular:item/cc/cc_processed_optical_smd_diode
+item/cc_processed_optical_smd_inductor	item/generated		layer0=gtlmodular:item/cc/cc_processed_optical_smd_inductor
+item/cc_processed_optical_smd_resistor	item/generated		layer0=gtlmodular:item/cc/cc_processed_optical_smd_resistor
+item/cc_processed_optical_smd_transistor	item/generated		layer0=gtlmodular:item/cc/cc_processed_optical_smd_transistor
+item/cc_processed_optical_soc	item/generated		layer0=kubejs:item/optical_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_outstanding_soc	item/generated		layer0=gtladditions:item/outstanding_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_plate_hexanite	item/generated		layer0=gtlmodular:item/cc/cc_processed_plate_hexanite
+item/cc_processed_plate_metastable_oganesson	item/generated		layer0=gtlmodular:item/cc/cc_processed_plate_metastable_oganesson
+item/cc_processed_plate_rhugnor	item/generated		layer0=gtlmodular:item/cc/cc_processed_plate_rhugnor
+item/cc_processed_polyetheretherketone_foil	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_primary_soc	item/generated		layer0=gtladditions:item/primary_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_proto_matter	item/generated		layer0=kubejs:item/proto_matter;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_qbit_cpu_chip	item/generated		layer0=gtceu:item/qbit_cpu_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_quantanium_frame	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_quantumchromodynamically_confined_matter_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_radox_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_recursively_folded_negative_space	item/generated		layer0=kubejs:item/recursively_folded_negative_space;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_ruthenium_trinium_americium_neutronate_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_seaborgium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_smd_capacitor_bioware	item/generated		layer0=kubejs:item/smd_capacitor_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_smd_capacitor_cosmic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_capacitor_cosmic
+item/cc_processed_smd_capacitor_exotic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_capacitor_exotic
+item/cc_processed_smd_capacitor_supracausal	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_capacitor_supracausal
+item/cc_processed_smd_diode_bioware	item/generated		layer0=kubejs:item/smd_diode_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_smd_diode_cosmic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_diode_cosmic
+item/cc_processed_smd_diode_exotic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_diode_exotic
+item/cc_processed_smd_diode_supracausal	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_diode_supracausal
+item/cc_processed_smd_inductor_bioware	item/generated		layer0=kubejs:item/smd_inductor_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_smd_inductor_cosmic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_inductor_cosmic
+item/cc_processed_smd_inductor_exotic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_inductor_exotic
+item/cc_processed_smd_inductor_supracausal	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_inductor_supracausal
+item/cc_processed_smd_resistor_bioware	item/generated		layer0=kubejs:item/smd_resistor_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_smd_resistor_cosmic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_resistor_cosmic
+item/cc_processed_smd_resistor_exotic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_resistor_exotic
+item/cc_processed_smd_resistor_supracausal	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_resistor_supracausal
+item/cc_processed_smd_transistor_bioware	item/generated		layer0=kubejs:item/smd_transistor_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_smd_transistor_cosmic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_transistor_cosmic
+item/cc_processed_smd_transistor_exotic	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_transistor_exotic
+item/cc_processed_smd_transistor_supracausal	item/generated		layer0=gtlmodular:item/cc/cc_processed_smd_transistor_supracausal
+item/cc_processed_spacetime_soc	item/generated		layer0=gtladditions:item/spacetime_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_starmetal_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_superconductor_lu_v	item/generated		layer0=gtlmodular:item/cc/cc_processed_superconductor_lu_v
+item/cc_processed_superconductor_uev	item/generated		layer0=gtlmodular:item/cc/cc_processed_superconductor_uev
+item/cc_processed_superconductor_uhv	item/generated		layer0=gtlmodular:item/cc/cc_processed_superconductor_uhv
+item/cc_processed_superconductor_uiv	item/generated		layer0=gtlmodular:item/cc/cc_processed_superconductor_uiv
+item/cc_processed_superconductor_umv	item/generated		layer0=gtlmodular:item/cc/cc_processed_superconductor_umv
+item/cc_processed_superconductor_uv	item/generated		layer0=gtlmodular:item/cc/cc_processed_superconductor_uv
+item/cc_processed_superconductor_zpm	item/generated		layer0=gtlmodular:item/cc/cc_processed_superconductor_zpm
+item/cc_processed_supracausal_printed_circuit_board	item/generated		layer0=gtlmodular:item/cc/cc_processed_supracausal_printed_circuit_board
+item/cc_processed_supracausal_processing_core	item/generated		layer0=gtlmodular:item/cc/cc_processed_supracausal_processing_core
+item/cc_processed_supracausal_ram_chip	item/generated		layer0=gtlmodular:item/cc/cc_processed_supracausal_ram_chip
+item/cc_processed_titansteel_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_trinium_titanium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_uhpic_chip	item/generated		layer0=gtceu:item/uhpic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_ultrashort_pulse_laser	item/generated		layer0=kubejs:item/ultrashort_pulse_laser;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_unstable_star	item/generated		layer0=kubejs:item/unstable_star;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_vibranium_frame	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_wire_hypogen	item/generated		layer0=gtlmodular:item/cc/cc_processed_wire_hypogen
+item/cc_processed_wire_infinity	item/generated		layer0=gtlmodular:item/cc/cc_processed_wire_infinity
+item/cc_processed_wire_lumiium	item/generated		layer0=gtlmodular:item/cc/cc_processed_wire_lumiium
+item/cc_processed_wire_mag_matter	item/generated		layer0=gtlmodular:item/cc/cc_processed_wire_mag_matter
+item/cc_processed_wire_niobium_titanium	item/generated		layer0=gtlmodular:item/cc/cc_processed_wire_niobium_titanium
+item/cc_processed_wire_proto_halkonite	item/generated		layer0=gtlmodular:item/cc/cc_processed_wire_proto_halkonite
+item/cc_processed_wire_yttrium_barium_cuprate	item/generated		layer0=gtlmodular:item/cc/cc_processed_wire_yttrium_barium_cuprate
+item/cc_processed_wyvern_core	item/generated		layer0=kubejs:item/wyvern_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_processed_zylon_foil	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_proto_matter	item/generated		layer0=kubejs:item/proto_matter;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_qbit_cpu_chip	item/generated		layer0=gtceu:item/qbit_cpu_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_quantanium_frame	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_quantumchromodynamically_confined_matter_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_radox_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_recursively_folded_negative_space	item/generated		layer0=kubejs:item/recursively_folded_negative_space;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_ruthenium_trinium_americium_neutronate_double_wire	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_screw_astral_titanium	item/generated		layer0=gtceu:item/material_sets/dull/screw;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_screw_six_phased_copper	item/generated		layer0=gtceu:item/material_sets/dull/screw;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_screw_universium	item/generated		layer0=gtceu:item/material_sets/dull/screw;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_seaborgium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_capacitor_bioware	item/generated		layer0=kubejs:item/smd_capacitor_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_capacitor_cosmic	item/generated		layer0=kubejs:item/smd_capacitor_cosmic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_capacitor_exotic	item/generated		layer0=kubejs:item/smd_capacitor_exotic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_capacitor_supracausal	item/generated		layer0=kubejs:item/smd_capacitor_supracausal;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_diode_bioware	item/generated		layer0=kubejs:item/smd_diode_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_diode_cosmic	item/generated		layer0=kubejs:item/smd_diode_cosmic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_diode_exotic	item/generated		layer0=kubejs:item/smd_diode_exotic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_diode_supracausal	item/generated		layer0=kubejs:item/smd_diode_supracausal;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_inductor_bioware	item/generated		layer0=kubejs:item/smd_inductor_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_inductor_cosmic	item/generated		layer0=kubejs:item/smd_inductor_cosmic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_inductor_exotic	item/generated		layer0=kubejs:item/smd_inductor_exotic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_inductor_supracausal	item/generated		layer0=kubejs:item/smd_inductor_supracausal;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_resistor_bioware	item/generated		layer0=kubejs:item/smd_resistor_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_resistor_cosmic	item/generated		layer0=kubejs:item/smd_resistor_cosmic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_resistor_exotic	item/generated		layer0=kubejs:item/smd_resistor_exotic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_resistor_supracausal	item/generated		layer0=kubejs:item/smd_resistor_supracausal;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_transistor_bioware	item/generated		layer0=kubejs:item/smd_transistor_bioware;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_transistor_cosmic	item/generated		layer0=kubejs:item/smd_transistor_cosmic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_transistor_exotic	item/generated		layer0=kubejs:item/smd_transistor_exotic;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_smd_transistor_supracausal	item/generated		layer0=kubejs:item/smd_transistor_supracausal;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_spacetime_soc	item/generated		layer0=gtladditions:item/spacetime_soc;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_starmetal_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_superconductor_lu_v	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_superconductor_uev	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_superconductor_uhv	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_superconductor_uiv	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_superconductor_umv	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_superconductor_uv	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_superconductor_zpm	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_supracausal_assembly	item/generated		layer0=kubejs:item/supracausal_assembly;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_supracausal_computer	item/generated		layer0=kubejs:item/supracausal_computer;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_supracausal_mainframe	item/generated		layer0=kubejs:item/supracausal_mainframe;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_supracausal_printed_circuit_board	item/generated		layer0=kubejs:item/supracausal_printed_circuit_board;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_supracausal_processing_core	item/generated		layer0=kubejs:item/supracausal_processing_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_supracausal_processor	item/generated		layer0=kubejs:item/supracausal_processor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_supracausal_ram_chip	item/generated		layer0=kubejs:item/supracausal_ram_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_thermal_superconductor	item/generated		layer0=gtladditions:item/thermal_superconductor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_titansteel_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_trinium_titanium_plate	item/generated		layer0=gtceu:item/material_sets/dull/plate;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_uhpic_chip	item/generated		layer0=gtceu:item/uhpic_chip;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_ultrashort_pulse_laser	item/generated		layer0=kubejs:item/ultrashort_pulse_laser;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_unstable_star	item/generated		layer0=kubejs:item/unstable_star;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_vibranium_frame	item/generated		layer0=gtceu:block/material_sets/dull/frame_gt;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wetware_assembly	item/generated		layer0=gtceu:item/wetware_processor_assembly;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wetware_computer	item/generated		layer0=gtceu:item/wetware_processor_computer;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wetware_mainframe	item/generated		layer0=gtceu:item/wetware_processor_mainframe;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wetware_processor	item/generated		layer0=gtceu:item/wetware_processor;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wire_hypogen	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wire_infinity	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wire_lumiium	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wire_mag_matter	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wire_niobium_titanium	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wire_proto_halkonite	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wire_yttrium_barium_cuprate	item/generated		layer0=gtceu:item/material_sets/dull/wire_fine;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_wyvern_core	item/generated		layer0=kubejs:item/wyvern_core;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cc_zylon_foil	item/generated		layer0=gtceu:item/material_sets/dull/foil;layer1=gtlmodular:item/cc/circuit_component_overlay
+item/cerebrum	item/generated		layer0=gtlmodular:item/cerebrum
+item/chemical_corrosion_resistant_pipe_casing	gtlmodular:block/casings/chemical_corrosion_resistant_pipe_casing
+item/chemical_grade_glass	gtlmodular:block/casings/chemical_grade_glass
+item/cobalt_oxide_ceramic_block	minecraft:item/generated		layer0=gtlmodular:item/hpfc/cobalt_oxide_ceramic_block
+item/cobalt_oxide_ceramic_brick	minecraft:item/generated		layer0=gtlmodular:item/hpfc/cobalt_oxide_ceramic_brick
+item/cobalt_oxide_ceramic_flake	minecraft:item/generated		layer0=gtlmodular:item/hpfc/cobalt_oxide_ceramic_flake
+item/cobalt_oxide_ceramic_rough_blank	minecraft:item/generated		layer0=gtlmodular:item/hpfc/cobalt_oxide_ceramic_rough_blank
+item/cobalt_oxide_ceramic_strong_thermally_conductive_mechanical_block	gtlmodular:block/casings/cobalt_oxide_ceramic_strong_thermally_conductive_mechanical_block
+item/creon_item_casing	item/generated		layer0=gtlmodular:item/missing/creon_item_casing
+item/disposable_crowbar_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_crowbar_mold
+item/disposable_file_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_file_mold
+item/disposable_hammer_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_hammer_mold
+item/disposable_knife_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_knife_mold
+item/disposable_mallet_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_mallet_mold
+item/disposable_mortar_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_mortar_mold
+item/disposable_saw_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_saw_mold
+item/disposable_screwdriver_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_screwdriver_mold
+item/disposable_wire_cutter_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_wire_cutter_mold
+item/disposable_wrench_mold	minecraft:item/generated		layer0=gtlmodular:item/disposable_wrench_mold
+item/electron_permeable_amprosium_coated_glass	gtlmodular:block/casings/electron_permeable_amprosium_coated_glass
+item/eternity_item_casing	item/generated		layer0=gtlmodular:item/missing/eternity_item_casing
+item/gwca_computing_component	item/generated		layer0=gtlmodular:item/gwca_computing_component
+item/gwca_empty_component	item/generated		layer0=gtlmodular:item/gwca_empty_component
+item/hafnium_catalyst	minecraft:item/generated		layer0=gtlmodular:item/hpfc/hafnium_catalyst
+item/hastelloy_n_75_pipe	gtlmodular:block/casings/hastelloy_n_75_pipe
+item/high_pressure_pipe_casing	gtlmodular:block/casings/high_pressure_pipe_casing
+item/high_pressure_resistant_casing	gtlmodular:block/casings/high_pressure_resistant_casing
+item/high_strength_support_mechanical_casing	gtlmodular:block/casings/high_strength_support_mechanical_casing
+item/industrial_frameless_glass	gtlmodular:block/casings/industrial_frameless_glass
+item/integrated_control_core_max	item/generated		layer0=gtlmodular:item/max_integrated_control_core
+item/integrated_control_core_opv	item/generated		layer0=gtlmodular:item/opv_integrated_control_core
+item/integrated_control_core_uev	item/generated		layer0=gtlmodular:item/uev_integrated_control_core
+item/integrated_control_core_uhv	item/generated		layer0=gtlmodular:item/uhv_integrated_control_core
+item/integrated_control_core_uiv	item/generated		layer0=gtlmodular:item/uiv_integrated_control_core
+item/integrated_control_core_uv	item/generated		layer0=gtlmodular:item/uv_integrated_control_core
+item/integrated_control_core_uxv	item/generated		layer0=gtlmodular:item/uxv_integrated_control_core
+item/iridium_pipe_casing	gtlmodular:block/casings/iridium_pipe_casing
+item/laser_casing	gtlmodular:block/casings/laser_casing
+item/lithium_oxide_ceramic_heat_resistant_shock_resistant_mechanical_cube	gtlmodular:block/casings/lithium_oxide_ceramic_heat_resistant_shock_resistant_mechanical_cube
+item/living_crystal_chip	item/generated		layer0=gtlmodular:item/missing/living_crystal_chip
+item/magnesium_oxide_ceramic_block	item/generated		layer0=gtlmodular:item/ceramics/magnesium_oxide_ceramic_block
+item/magnesium_oxide_ceramic_brick	item/generated		layer0=gtlmodular:item/ceramics/magnesium_oxide_ceramic_brick
+item/magnesium_oxide_ceramic_flake	item/generated		layer0=gtlmodular:item/ceramics/magnesium_oxide_ceramic_flake
+item/magnesium_oxide_ceramic_high_temperature_insulation_mechanical_block	gtlmodular:block/casings/magnesium_oxide_ceramic_high_temperature_insulation_mechanical_block
+item/magnesium_oxide_ceramic_rough_blank	item/generated		layer0=gtlmodular:item/ceramics/magnesium_oxide_ceramic_rough_blank
+item/magtech_casing	gtlmodular:block/casings/magtech_casing
+item/nanochip_computational_matrix_casing	gtlmodular:block/casings/nanochip_computational_matrix_casing
+item/nanochip_firewall_projection_casing	gtlmodular:block/casings/nanochip_firewall_projection_casing
+item/nanochip_mesh_interface_casing	gtlmodular:block/casings/nanochip_mesh_interface_casing
+item/nanochip_reinforcement_casing	gtlmodular:block/casings/nanochip_reinforcement_casing
+item/naquadah_alloy_sheetmetal	gtlmodular:block/casings/naquadah_alloy_sheetmetal
+item/naquadria_reinforced_water_plant_casing	gtlmodular:block/casings/naquadria_reinforced_water_plant_casing
+item/neural_matrix	item/generated		layer0=gtlmodular:item/neural_matrix
+item/neutronium_stable_casing	gtlmodular:block/casings/neutronium_stable_casing
+item/nich_computing_component	item/generated		layer0=gtlmodular:item/nich_computing_component
+item/nich_empty_component	item/generated		layer0=gtlmodular:item/nich_empty_component
+item/non_photonic_matter_exclusion_glass	gtlmodular:block/casings/non_photonic_matter_exclusion_glass
+item/obsidian_matrix	item/generated		layer0=gtlmodular:item/obsidian_matrix
+item/oil_gas_transportation_pipe_casing	gtlmodular:block/casings/oil_gas_transportation_pipe_casing
+item/pattern_archive	minecraft:item/generated		layer0=gtlmodular:item/pattern_archive
+item/pattern_archive_cut	minecraft:item/generated		layer0=gtlmodular:item/pattern_archive_cut
+item/pikyonium_machine_casing	gtlmodular:block/casings/pikyonium_machine_casing
+item/planck_pic_chip	item/generated		layer0=gtlmodular:item/missing/planck_pic_chip
+item/planck_pic_wafer	item/generated		layer0=gtlmodular:item/wafer/planck_pic_wafer
+item/plasma_heater_casing	gtlmodular:block/casings/plasma_heater_casing
+item/pps_corrosion_resistant_mechanical_housing	gtlmodular:block/casings/pps_corrosion_resistant_mechanical_housing
+item/pressure_containment_casing	gtlmodular:block/casings/pressure_containment_casing
+item/quantum_pic_chip	item/generated		layer0=gtlmodular:item/missing/quantum_pic_chip
+item/quantum_pic_wafer	item/generated		layer0=gtlmodular:item/wafer/quantum_pic_wafer
+item/quark_pipe	gtlmodular:block/casings/quark_pipe
+item/radiation_absorbent_casing	gtlmodular:block/casings/radiation_absorbent_casing
+item/relativistic_spinorial_memory_system	item/generated		layer0=gtlmodular:item/relativistic_spinorial_memory_system
+item/rydberg_spinorial_assembly	item/generated		layer0=gtlmodular:item/rydberg_spinorial_assembly
+item/shielded_accelerator_casing	gtlmodular:block/casings/shielded_accelerator_casing
+item/strontium_carbonate_ceramic_block	minecraft:item/generated		layer0=gtlmodular:item/hpfc/strontium_carbonate_ceramic_block
+item/strontium_carbonate_ceramic_brick	minecraft:item/generated		layer0=gtlmodular:item/hpfc/strontium_carbonate_ceramic_brick
+item/strontium_carbonate_ceramic_flake	minecraft:item/generated		layer0=gtlmodular:item/hpfc/strontium_carbonate_ceramic_flake
+item/strontium_carbonate_ceramic_ray_absorbing_mechanical_cube	gtlmodular:block/casings/strontium_carbonate_ceramic_ray_absorbing_mechanical_cube
+item/strontium_carbonate_ceramic_rough_blank	minecraft:item/generated		layer0=gtlmodular:item/hpfc/strontium_carbonate_ceramic_rough_blank
+item/super_cerebrum	item/generated		layer0=gtlmodular:item/super_cerebrum
+item/superconductor_uev_base_item_casing	item/generated		layer0=gtlmodular:item/missing/superconductor_uev_base_item_casing
+item/superconductor_uev_base_sheetmetal	gtlmodular:block/casings/superconductor_uev_base_sheetmetal
+item/supercritical_turbine_casing	gtlmodular:block/casings/supercritical_turbine_casing
+item/uev_solenoid_superconductor_coil	gtlmodular:block/casings/uev_solenoid_superconductor_coil
+item/uhv_solenoid_superconductor_coil	gtlmodular:block/casings/uhv_solenoid_superconductor_coil
+item/whale_terminal	minecraft:item/generated		layer0=gtlmodular:item/whale_terminal
+item/yocto_pic_chip	item/generated		layer0=gtlmodular:item/missing/yocto_pic_chip
+item/yocto_pic_wafer	item/generated		layer0=gtlmodular:item/wafer/yocto_pic_wafer
+item/zepto_pic_chip	item/generated		layer0=gtlmodular:item/missing/zepto_pic_chip
+item/zepto_pic_wafer	item/generated		layer0=gtlmodular:item/wafer/zepto_pic_wafer
