@@ -22,6 +22,7 @@
         "gtceu.MultiblockDefinitionExtendHatchMixin",
         "gtladditions.MutableRecipesLogicGainHatchMixin",
         "gtladditions.ExoticChemicalTierCoilMixin",
+        "AdaptiveNetTerminalMixin",
         "order.TerminalTempPatternMixin",
         "order.TerminalOrderCpuMixin",
         "order.TerminalOrderEcoCpuMixin"

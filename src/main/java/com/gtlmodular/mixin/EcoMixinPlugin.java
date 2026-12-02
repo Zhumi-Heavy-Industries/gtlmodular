@@ -14,6 +14,7 @@ import java.util.Set;
 public final class EcoMixinPlugin implements IMixinConfigPlugin {
 
     private static boolean ecoPresent;
+    private static boolean gtmahPresent;
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -22,6 +23,13 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
                     .getModFileById("neoecoae") != null;
         } catch (Throwable ignored) {
             ecoPresent = false;
+        }
+        // 自适配电网终端的 Mixin 只在装了 GTMAdvancedHatch 时应用，避免软依赖缺失导致启动崩溃。
+        try {
+            gtmahPresent = net.minecraftforge.fml.loading.LoadingModList.get()
+                    .getModFileById("gtmadvancedhatch") != null;
+        } catch (Throwable ignored) {
+            gtmahPresent = false;
         }
         if (!ecoPresent) {
             try {
@@ -53,6 +61,9 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName != null && mixinClassName.endsWith("TerminalOrderEcoCpuMixin")) {
             return ecoPresent;
+        }
+        if (mixinClassName != null && mixinClassName.endsWith("AdaptiveNetTerminalMixin")) {
+            return gtmahPresent;
         }
         if (mixinClassName != null && mixinClassName.contains(".eco.")) {
             // 2026-10-27 临时停用：先确认 AE 下单卡住是否由我们的 eco mixin 引起

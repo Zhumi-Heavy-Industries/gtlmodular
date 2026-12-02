@@ -1719,5 +1719,19 @@
   "gtlmodular.petrochemical_plant.tooltip.7": "§7Tier 2 unlock: Clean Machine Casing x32 / High Power Casing x32 / Stress Proof Casing x32 (no hatches)",
   "gtlmodular.fuel_refining_complex.tooltip.2": "§7Tier 2 unlock: Robust Machine Casing x32 / Clean Machine Casing x32 / Inert Machine Casing x32 (no hatches)",
   "gtlmodular.nanochip.parallel.gto": "Performing up to §d%s§r Recipes in Parallel",
-  "gtlmodular.nanochip.parallel.gto.batch": "(Batch/OC Compensation §9×%s§r)"
+  "gtlmodular.nanochip.parallel.gto.batch": "(Batch/OC Compensation §9×%s§r)",
+  "block.gtlmodular.adaptive_accelerate_hatch": "§bAdaptive Accelerate Hatch",
+  "block.gtlmodular.adaptive_overclock_hatch": "§dAdaptive Overclock Hatch",
+  "gtlmodular.adaptive_hatch.hatch.tooltip.accelerate": "§6Main: §rTier is distributed by the Adaptive Net Terminal\nPlace a regular Accelerate Hatch sample in the terminal to set the tier\nFalls back to MAX tier when unlinked",
+  "gtlmodular.adaptive_hatch.hatch.tooltip.overclock": "§6Main: §rTier is distributed by the Adaptive Net Terminal\nPlace a regular Overclock Hatch sample in the terminal to set the tier\nFalls back to MAX tier when unlinked",
+  "gtlmodular.adaptive_hatch.tooltip": "%s §7Tier §f%s§7 Factor §f%s%%",
+  "gtlmodular.adaptive_hatch.tooltip.accelerate": "Accelerate",
+  "gtlmodular.adaptive_hatch.tooltip.overclock": "Overclock",
+  "gtlmodular.adaptive_hatch.ui.title": "§bAdaptive Boost Hatch (tier from net terminal)",
+  "gtlmodular.adaptive_hatch.ui.status": "Status: %s\nTier: %s / Factor: %s%%",
+  "gtlmodular.adaptive_hatch.ui.linked": "§aLinked",
+  "gtlmodular.adaptive_hatch.ui.unlinked": "§cUnlinked",
+  "gtlmodular.adaptive_hatch.gui.title": "§bAdaptive Boost Tiers",
+  "gtlmodular.adaptive_hatch.gui.accelerate": "Accel",
+  "gtlmodular.adaptive_hatch.gui.overclock": "Overclock"
 }

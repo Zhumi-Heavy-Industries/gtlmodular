@@ -1721,5 +1721,19 @@
   "gtlmodular.petrochemical_plant.tooltip.7": "§7解锁二级：洁净机械外壳×32 / 高能机械外壳×32 / 应力机械外壳×32（无舱室）",
   "gtlmodular.fuel_refining_complex.tooltip.2": "§7解锁二级：坚固机械外壳×32 / 洁净机械外壳×32 / 惰性机械外壳×32（无舱室）",
   "gtlmodular.nanochip.parallel.gto": "同时处理至多 §d%s§r 个配方",
-  "gtlmodular.nanochip.parallel.gto.batch": "（批处理/超频补偿 §9×%s§r）"
+  "gtlmodular.nanochip.parallel.gto.batch": "（批处理/超频补偿 §9×%s§r）",
+  "block.gtlmodular.adaptive_accelerate_hatch": "§b自适配加速仓",
+  "block.gtlmodular.adaptive_overclock_hatch": "§d自适配超频仓",
+  "gtlmodular.adaptive_hatch.hatch.tooltip.accelerate": "§6主功能 : §r加速档位由自适配电网终端统一下发\n在终端放入普通加速仓样品即可设定档位\n本仓自身不单独调档，未连接时回退 MAX 档",
+  "gtlmodular.adaptive_hatch.hatch.tooltip.overclock": "§6主功能 : §r超频档位由自适配电网终端统一下发\n在终端放入普通超频仓样品即可设定档位\n本仓自身不单独调档，未连接时回退 MAX 档",
+  "gtlmodular.adaptive_hatch.tooltip": "%s §7档位 §f%s§7 倍率 §f%s%%",
+  "gtlmodular.adaptive_hatch.tooltip.accelerate": "加速",
+  "gtlmodular.adaptive_hatch.tooltip.overclock": "超频",
+  "gtlmodular.adaptive_hatch.ui.title": "§b自适配增益仓（档位由电网终端下发）",
+  "gtlmodular.adaptive_hatch.ui.status": "状态：%s\n档位：%s / 倍率：%s%%",
+  "gtlmodular.adaptive_hatch.ui.linked": "§a已连接",
+  "gtlmodular.adaptive_hatch.ui.unlinked": "§c未连接",
+  "gtlmodular.adaptive_hatch.gui.title": "§b自适配增益档位",
+  "gtlmodular.adaptive_hatch.gui.accelerate": "加速档",
+  "gtlmodular.adaptive_hatch.gui.overclock": "超频档"
 }
