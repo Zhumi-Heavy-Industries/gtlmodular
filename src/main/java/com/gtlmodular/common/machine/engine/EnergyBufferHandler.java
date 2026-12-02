@@ -164,11 +164,17 @@ public final class EnergyBufferHandler implements IRecipeHandler<Long> {
             countdown = refillTicks;
             return;
         }
+        // ★ 内核清单 #2：旧版丢弃 changeEnergy 返回值、无条件 cachedEU=0，
+        //   能源仓满时那部分电凭空蒸发。改为按「实际退回量」扣账，退不回的留在缓存里
+        //   （下次 refill 会少取同样多，不复制也不丢失）。
         long hatchPart = Math.max(0L, cachedEU - gridEU);
         if (hatchPart > 0L) {
             IEnergyContainer container = energyContainer();
             if (container != null) {
-                container.changeEnergy(hatchPart);
+                long changed = container.changeEnergy(hatchPart);
+                if (changed > 0L) {
+                    cachedEU -= changed;
+                }
             }
         }
         long gridPart = Math.min(gridEU, cachedEU);
@@ -176,15 +182,25 @@ public final class EnergyBufferHandler implements IRecipeHandler<Long> {
             UUID user = user();
             if (user != null) {
                 try {
-                    com.hepdd.gtmthings.api.misc.WirelessEnergyManager
-                            .addEUToGlobalEnergyMap(user, gridPart, machine.self());
+                    if (com.hepdd.gtmthings.api.misc.WirelessEnergyManager
+                            .addEUToGlobalEnergyMap(user, gridPart, machine.self())) {
+                        cachedEU -= gridPart;
+                        gridEU -= gridPart;
+                    }
+                    // 返回 false = 电网满，退不回：那份电留在 cachedEU/gridEU 账上，
+                    // 绝不能灌进能源仓（会复制），也不清零（会丢失）。
                 } catch (Throwable ignored) {
-                    // 退不回电网就丢弃（绝不允许把它灌进能源仓 → 复制）
+                    // 退电网异常：同样保留账面，不丢弃也不复制。
                 }
             }
         }
-        cachedEU = 0L;
-        gridEU = 0L;
+        // 能源仓已全额退回时，对应 gridEU 也清掉（电网那份要么已退、要么账上保留待退）。
+        if (cachedEU <= 0L) {
+            cachedEU = 0L;
+            gridEU = 0L;
+        } else {
+            gridEU = Math.max(0L, Math.min(gridEU, cachedEU));
+        }
         windowDemand = 0L;
         countdown = refillTicks;
     }

@@ -559,6 +559,15 @@ public final class BatchFinder {
                     continue;
                 }
             }
+            // ★ 内核清单 #1（唯一会持续吞料的生产事故）：开批链此前只查输入，
+            //   输出空间从没检查——输出仓满时照样扣输入、跑完、出料失败，产物不放入 ⇒ 无限吞料。
+            //   放在两条折算路径汇合后、charge 提交前：selected 才是真正要跑的配方（含 accurateParallel 结果）。
+            //   gtlcore 的 matchRecipeOutput 对 ME 输出仓/覆写 isRecipeOutputAlwaysMatch 的机器短路放行，
+            //   不会误判现有 ME 机器。
+            if (!RecipeRunnerHelper.matchRecipeOutput(machine, selected)) {
+                diag.noteScanReject(type, selected, "输出空间不足（产物放不下，拒绝开批以免吞料）", null);
+                continue;
+            }
 
             // ★ GTO RecipeCharge：只读判定全部通过后预留，提交失败立即回滚。
             if (charge != null) {
