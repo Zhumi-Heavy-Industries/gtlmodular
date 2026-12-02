@@ -101,7 +101,7 @@ public class AdaptiveOverclockHatchPartMachine extends OverclockHatchPartMachine
                 Component.translatable("gtlmodular.adaptive_hatch.ui.status",
                         isConnect ? Component.translatable("gtlmodular.adaptive_hatch.ui.linked").getString()
                                 : Component.translatable("gtlmodular.adaptive_hatch.ui.unlinked").getString(),
-                        netTier == 0 ? "-" : GTValues.VNF[Math.min(netTier, GTValues.VNF.length - 1)],
+                        GTValues.VNF[Math.min(getTier(), GTValues.VNF.length - 1)],
                         fmt(getOverclockDurationFactor() * 100.0)).getString()));
         return group;
     }
@@ -110,7 +110,7 @@ public class AdaptiveOverclockHatchPartMachine extends OverclockHatchPartMachine
     public void addMultiText(List<Component> textList) {
         textList.add(Component.translatable("gtlmodular.adaptive_hatch.tooltip",
                 Component.translatable("gtlmodular.adaptive_hatch.tooltip.overclock"),
-                netTier == 0 ? "-" : GTValues.VNF[Math.min(netTier, GTValues.VNF.length - 1)],
+                GTValues.VNF[Math.min(getTier(), GTValues.VNF.length - 1)],
                 fmt(getOverclockDurationFactor() * 100.0)).withStyle(ChatFormatting.AQUA));
     }
 

@@ -8,7 +8,6 @@ import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.data.GTLModularMachines;
 import com.gtlmodular.common.machine.fuel.AdaptiveAccelerateHatchPartMachine;
 import com.gtlmodular.common.machine.fuel.AdaptiveOverclockHatchPartMachine;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -35,26 +34,24 @@ public final class AdaptiveBoostHatches {
     public static void register() {
         ADAPTIVE_ACCELERATE = GTLModularMachines.REGISTRATE
                 .machine("adaptive_accelerate_hatch",
-                        holder -> new AdaptiveAccelerateHatchPartMachine(holder, GTValues.MAX))
+                        holder -> new AdaptiveAccelerateHatchPartMachine(holder, GTValues.LV))
                 .rotationState(RotationState.ALL)
                 .abilities(AccelerateHatches.ACCELERATE_HATCH)
                 .tier(GTValues.MAX)
                 .renderer(() -> new OverlayTieredMachineRenderer(GTValues.MAX,
                         new ResourceLocation(GTLModular.MOD_ID, "block/machines/adaptive_accelerate_hatch")))
                 .langValue("Adaptive Accelerate Hatch")
-                .tooltips(Component.translatable("gtlmodular.adaptive_hatch.hatch.tooltip.accelerate"))
                 .register();
 
         ADAPTIVE_OVERCLOCK = GTLModularMachines.REGISTRATE
                 .machine("adaptive_overclock_hatch",
-                        holder -> new AdaptiveOverclockHatchPartMachine(holder, GTValues.MAX))
+                        holder -> new AdaptiveOverclockHatchPartMachine(holder, GTValues.UV))
                 .rotationState(RotationState.ALL)
                 .abilities(OverclockHatches.OVERCLOCK_HATCH)
                 .tier(GTValues.MAX)
                 .renderer(() -> new OverlayTieredMachineRenderer(GTValues.MAX,
                         new ResourceLocation(GTLModular.MOD_ID, "block/machines/adaptive_overclock_hatch")))
                 .langValue("Adaptive Overclock Hatch")
-                .tooltips(Component.translatable("gtlmodular.adaptive_hatch.hatch.tooltip.overclock"))
                 .register();
 
         GTLModular.LOGGER.info("[gtlmodular] 已注册自适配增益仓 2 种（加速 / 超频，档位由自适配电网终端下发）");

@@ -1722,8 +1722,6 @@
   "gtlmodular.nanochip.parallel.gto.batch": "(Batch/OC Compensation §9×%s§r)",
   "block.gtlmodular.adaptive_accelerate_hatch": "§bAdaptive Accelerate Hatch",
   "block.gtlmodular.adaptive_overclock_hatch": "§dAdaptive Overclock Hatch",
-  "gtlmodular.adaptive_hatch.hatch.tooltip.accelerate": "§6Main: §rTier is distributed by the Adaptive Net Terminal\nPlace a regular Accelerate Hatch sample in the terminal to set the tier\nFalls back to MAX tier when unlinked",
-  "gtlmodular.adaptive_hatch.hatch.tooltip.overclock": "§6Main: §rTier is distributed by the Adaptive Net Terminal\nPlace a regular Overclock Hatch sample in the terminal to set the tier\nFalls back to MAX tier when unlinked",
   "gtlmodular.adaptive_hatch.tooltip": "%s §7Tier §f%s§7 Factor §f%s%%",
   "gtlmodular.adaptive_hatch.tooltip.accelerate": "Accelerate",
   "gtlmodular.adaptive_hatch.tooltip.overclock": "Overclock",

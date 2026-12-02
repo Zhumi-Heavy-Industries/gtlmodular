@@ -49,7 +49,7 @@ import java.util.function.Supplier;
  *
  * <p>继承 {@link AccelerateHatchPartMachine} 是关键：引擎里的
  * {@code AccelerateHatchLogic.find()} 用 {@code instanceof} 找仓，子类自动被识别，
- * 不需要改任何配方逻辑；未绑定网络时回退到父类构造档位，行为与普通加速仓一致。
+ * 不需要改任何配方逻辑；未绑定网络时回退到父类构造档位（LV），行为与 LV 普通加速仓一致。
  */
 public class AdaptiveAccelerateHatchPartMachine extends AccelerateHatchPartMachine
         implements INetEndpoint, IInteractedMachine, IMachineLife {

@@ -1724,8 +1724,6 @@
   "gtlmodular.nanochip.parallel.gto.batch": "（批处理/超频补偿 §9×%s§r）",
   "block.gtlmodular.adaptive_accelerate_hatch": "§b自适配加速仓",
   "block.gtlmodular.adaptive_overclock_hatch": "§d自适配超频仓",
-  "gtlmodular.adaptive_hatch.hatch.tooltip.accelerate": "§6主功能 : §r加速档位由自适配电网终端统一下发\n在终端放入普通加速仓样品即可设定档位\n本仓自身不单独调档，未连接时回退 MAX 档",
-  "gtlmodular.adaptive_hatch.hatch.tooltip.overclock": "§6主功能 : §r超频档位由自适配电网终端统一下发\n在终端放入普通超频仓样品即可设定档位\n本仓自身不单独调档，未连接时回退 MAX 档",
   "gtlmodular.adaptive_hatch.tooltip": "%s §7档位 §f%s§7 倍率 §f%s%%",
   "gtlmodular.adaptive_hatch.tooltip.accelerate": "加速",
   "gtlmodular.adaptive_hatch.tooltip.overclock": "超频",
