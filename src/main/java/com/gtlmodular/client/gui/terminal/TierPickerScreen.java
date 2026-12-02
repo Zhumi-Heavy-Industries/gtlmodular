@@ -1,14 +1,5 @@
 package com.gtlmodular.client.gui.terminal;
 
-import com.lowdragmc.lowdraglib.gui.modular.IUIHolder;
-import com.lowdragmc.lowdraglib.gui.modular.ModularUI;
-import com.lowdragmc.lowdraglib.gui.texture.ColorBorderTexture;
-import com.lowdragmc.lowdraglib.gui.texture.ColorRectTexture;
-import com.lowdragmc.lowdraglib.gui.texture.GuiTextureGroup;
-import com.lowdragmc.lowdraglib.gui.widget.ButtonWidget;
-import com.lowdragmc.lowdraglib.gui.widget.ImageWidget;
-import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,6 +7,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.common.util.Lazy;
+
+import com.lowdragmc.lowdraglib.gui.modular.IUIHolder;
+import com.lowdragmc.lowdraglib.gui.modular.ModularUI;
+import com.lowdragmc.lowdraglib.gui.texture.ColorBorderTexture;
+import com.lowdragmc.lowdraglib.gui.texture.ColorRectTexture;
+import com.lowdragmc.lowdraglib.gui.texture.GuiTextureGroup;
+import com.lowdragmc.lowdraglib.gui.widget.ButtonWidget;
+import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
 import org.gtlcore.gtlcore.common.block.BlockMap;
 
 import java.util.ArrayList;
@@ -23,7 +22,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.BiConsumer;
 
-/** A client-side LDLib index: each selectable block is an actual ButtonWidget. */
 public final class TierPickerScreen extends Screen {
 
     private static final int MAX_W = 480;
@@ -55,14 +53,16 @@ public final class TierPickerScreen extends Screen {
     private int cols;
     private int scroll;
 
-    /** Existing screen callers retain their original replacement operation. */
     public TierPickerScreen(WhaleTerminalScreen parent, String currentFamily, int currentTier) {
         this(parent, currentFamily, currentTier, parent::applyReplacement);
     }
 
-    /** Other parent screens provide their own replacement operation without depending on a particular UI. */
-    public TierPickerScreen(Screen parent, String currentFamily, int currentTier,
-            BiConsumer<String, Integer> onPick) {
+    public TierPickerScreen(
+        Screen parent,
+        String currentFamily,
+        int currentTier,
+        BiConsumer<String, Integer> onPick
+    ) {
         super(Component.translatable("gui.gtlmodular.whale_terminal.tier_picker.title"));
         this.parent = parent;
         this.onPick = onPick;
@@ -73,13 +73,18 @@ public final class TierPickerScreen extends Screen {
 
     private static List<String> families() {
         List<String> keys = new ArrayList<>(BlockMap.tierBlockMap.keySet());
-        keys.sort(Comparator.comparingInt((String key) -> switch (key) {
-            case "sc" -> 0;
-            case "sepm" -> 1;
-            case "cal" -> 2;
-            case "coil" -> 3;
-            default -> 4;
-        }).thenComparing(Comparator.naturalOrder()));
+        keys.sort(
+            Comparator.comparingInt(
+                (String key) -> switch (key) {
+                    case "sc" -> 0;
+                    case "sepm" -> 1;
+                    case "cal" -> 2;
+                    case "coil" -> 3;
+                    default -> 4;
+                }
+            )
+                .thenComparing(Comparator.naturalOrder())
+        );
         return keys;
     }
 
@@ -111,7 +116,6 @@ public final class TierPickerScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        // Remain legible at common Minecraft GUI scales without clipping off-screen.
         panelW = Math.min(MAX_W, Math.max(170, width - 16));
         panelH = Math.min(MAX_H, Math.max(125, height - 16));
         left = (width - panelW) / 2;
@@ -168,11 +172,21 @@ public final class TierPickerScreen extends Screen {
     }
 
     private void button(int x, int y, int w, int h, Runnable action) {
-        ButtonWidget widget = new ButtonWidget(x, y, w, h,
-                new GuiTextureGroup(new ColorRectTexture(0xFFF8F9F7), new ColorBorderTexture(1, RULE)),
-                click -> action.run());
-        widget.setHoverTexture(new GuiTextureGroup(
-                new ColorRectTexture(0xFFE6ECFA), new ColorBorderTexture(1, COBALT)));
+        ButtonWidget widget = new ButtonWidget(
+            x,
+            y,
+            w,
+            h,
+            new GuiTextureGroup(
+                new ColorRectTexture(0xFFF8F9F7), new ColorBorderTexture(1, RULE)
+            ),
+            click -> action.run()
+        );
+        widget.setHoverTexture(
+            new GuiTextureGroup(
+                new ColorRectTexture(0xFFE6ECFA), new ColorBorderTexture(1, COBALT)
+            )
+        );
         widget.setClientSideWidget();
         root.addWidget(widget);
     }
@@ -188,19 +202,31 @@ public final class TierPickerScreen extends Screen {
             for (int i = 0; i < blocks.length; i++) {
                 int x = 18 + i % cols * STEP;
                 int cy = y + FAMILY_HEAD + i / cols * STEP;
-                // Do not create partially cropped hit targets: the header/footer remain untouchable.
                 if (cy < listTop() || cy + SLOT > listBottom()) continue;
                 final int index = i;
                 boolean selected = family.equals(currentFamily) && i == currentTier;
-                ButtonWidget cell = new ButtonWidget(x, cy, SLOT, SLOT,
-                        new GuiTextureGroup(new ColorRectTexture(selected ? 0xFFE3E9F8 : 0xFFF8F9F7),
-                                new ColorBorderTexture(selected ? 2 : 1, selected ? COBALT : RULE)),
-                        click -> {
-                            onPick.accept(family, index);
-                            Minecraft.getInstance().setScreen(parent);
-                        });
-                cell.setHoverTexture(new GuiTextureGroup(
-                        new ColorRectTexture(0xFFE3E9F8), new ColorBorderTexture(2, COBALT)));
+                ButtonWidget cell = new ButtonWidget(
+                    x,
+                    cy,
+                    SLOT,
+                    SLOT,
+                    new GuiTextureGroup(
+                        new ColorRectTexture(selected ? 0xFFE3E9F8 : 0xFFF8F9F7),
+                        new ColorBorderTexture(
+                            selected ? 2 : 1, selected ? COBALT : RULE
+                        )
+                    ),
+                    click -> {
+                        onPick.accept(family, index);
+                        Minecraft.getInstance().setScreen(parent);
+                    }
+                );
+                cell.setHoverTexture(
+                    new GuiTextureGroup(
+                        new ColorRectTexture(0xFFE3E9F8),
+                        new ColorBorderTexture(2, COBALT)
+                    )
+                );
                 cell.setClientSideWidget();
                 slots.addWidget(cell);
                 visibleCells.add(new TierCell(x, cy, family, i, blocks[i]));
@@ -222,7 +248,6 @@ public final class TierPickerScreen extends Screen {
         root.drawInBackground(graphics, mouseX - left, mouseY - top, partialTick);
         graphics.pose().popPose();
 
-        // Minecraft's native font is 9 px; no microscaled texture-font labels are used.
         int x = left + 18;
         int y = top + 12;
         graphics.drawString(font, "FIG. 02", x, y, MUTED, false);
@@ -231,10 +256,15 @@ public final class TierPickerScreen extends Screen {
         int tierCount = 0;
         for (String family : families) {
             int length = tiersOf(family).length;
-            if (length > 0) { familyCount++; tierCount += length; }
+            if (length > 0) {
+                familyCount++;
+                tierCount += length;
+            }
         }
         String summary = familyCount + " FAMILY · " + tierCount + " TIER";
-        graphics.drawString(font, summary, left + panelW - 18 - font.width(summary), y + 1, MUTED, false);
+        graphics.drawString(
+            font, summary, left + panelW - 18 - font.width(summary), y + 1, MUTED, false
+        );
         graphics.fill(left + 18, top + 41, left + panelW - 18, top + 42, RULE);
 
         graphics.enableScissor(left + 14, top + listTop(), left + panelW - 14, top + listBottom());
@@ -247,25 +277,46 @@ public final class TierPickerScreen extends Screen {
                 String english = englishName(family);
                 graphics.drawString(font, english, x, familyY + 11, MUTED, false);
                 String count = String.format("%02d", blocks.length);
-                graphics.drawString(font, count, left + panelW - 28 - font.width(count), familyY + 2, MUTED, false);
+                graphics.drawString(
+                    font,
+                    count,
+                    left + panelW - 28 - font.width(count),
+                    familyY + 2,
+                    MUTED,
+                    false
+                );
                 graphics.fill(x, familyY + 23, left + panelW - 24, familyY + 24, RULE);
             }
             familyY += FAMILY_HEAD + ((blocks.length + cols - 1) / cols) * STEP + FAMILY_GAP;
         }
         for (TierCell cell : visibleCells) {
-            graphics.renderItem(new ItemStack(cell.block()), left + cell.x() + 4, top + cell.y() + 4);
+            graphics.renderItem(
+                new ItemStack(cell.block()), left + cell.x() + 4, top + cell.y() + 4
+            );
         }
         graphics.disableScissor();
 
         if (maxScroll() > 0) {
             int barH = Math.max(12, viewHeight() * viewHeight() / contentHeight());
             int barY = top + listTop() + (viewHeight() - barH) * scroll / maxScroll();
-            graphics.fill(left + panelW - 10, top + listTop(), left + panelW - 8, top + listBottom(), RULE);
+            graphics.fill(
+                left + panelW - 10,
+                top + listTop(),
+                left + panelW - 8,
+                top + listBottom(),
+                RULE
+            );
             graphics.fill(left + panelW - 11, barY, left + panelW - 7, barY + barH, COBALT);
         }
         graphics.fill(left + 18, top + panelH - 32, left + panelW - 18, top + panelH - 31, RULE);
-        graphics.drawString(font, Component.translatable("gui.gtlmodular.whale_terminal.tier_picker.back"),
-                left + 21, top + panelH - 22, INK, false);
+        graphics.drawString(
+            font,
+            Component.translatable("gui.gtlmodular.whale_terminal.tier_picker.back"),
+            left + 21,
+            top + panelH - 22,
+            INK,
+            false
+        );
         String paging = (scroll / viewHeight() + 1) + " / " + (maxScroll() / viewHeight() + 1);
         graphics.drawString(font, paging, left + 80, top + panelH - 22, MUTED, false);
         graphics.drawString(font, "◀", left + panelW - 103, top + panelH - 22, INK, false);
@@ -278,11 +329,19 @@ public final class TierPickerScreen extends Screen {
 
         if (mouseY >= top + listTop() && mouseY < top + listBottom()) {
             for (TierCell cell : visibleCells) {
-                if (mouseX >= left + cell.x() && mouseX < left + cell.x() + SLOT
-                        && mouseY >= top + cell.y() && mouseY < top + cell.y() + SLOT) {
-                    graphics.renderTooltip(font, Component.literal(cell.block().getName().getString()
-                            + "  (" + (cell.index() + 1) + "/" + tiersOf(cell.family()).length + ")"),
-                            mouseX, mouseY);
+                if (
+                    mouseX >= left + cell.x() && mouseX < left + cell.x() + SLOT && mouseY >= top + cell.y() &&
+                        mouseY < top + cell.y() + SLOT
+                ) {
+                    graphics.renderTooltip(
+                        font,
+                        Component.literal(
+                            cell.block().getName().getString() + "  (" + (cell.index() + 1) + "/" +
+                                tiersOf(cell.family()).length + ")"
+                        ),
+                        mouseX,
+                        mouseY
+                    );
                     break;
                 }
             }
@@ -291,14 +350,14 @@ public final class TierPickerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && root != null && root.mouseClicked(mouseX - left, mouseY - top, button)) return true;
+        if (button == 0 && root != null && root.mouseClicked(mouseX - left, mouseY - top, button))
+            return true;
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (mouseX >= left && mouseX < left + panelW
-                && mouseY >= top + listTop() && mouseY < top + listBottom()) {
+        if (mouseX >= left && mouseX < left + panelW && mouseY >= top + listTop() && mouseY < top + listBottom()) {
             scrollTo(scroll - (int) Math.round(delta * STEP * 2));
             return true;
         }

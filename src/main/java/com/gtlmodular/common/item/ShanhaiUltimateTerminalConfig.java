@@ -1,8 +1,4 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item;
-
-import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -12,6 +8,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+
+import java.util.UUID;
 
 public final class ShanhaiUltimateTerminalConfig {
 
@@ -40,8 +38,8 @@ public final class ShanhaiUltimateTerminalConfig {
 
     public static CompoundTag get(ItemStack stack) {
         CompoundTag root = stack.getOrCreateTag();
-        CompoundTag config = root.contains(ROOT_KEY, CompoundTag.TAG_COMPOUND)
-                ? root.getCompound(ROOT_KEY) : new CompoundTag();
+        CompoundTag config = root.contains(ROOT_KEY, CompoundTag.TAG_COMPOUND) ? root.getCompound(ROOT_KEY) :
+            new CompoundTag();
         config.putInt(VERSION_KEY, CONFIG_VERSION);
         if (!config.hasUUID(UUID_KEY)) {
             config.putUUID(UUID_KEY, UUID.randomUUID());
@@ -98,7 +96,6 @@ public final class ShanhaiUltimateTerminalConfig {
         get(stack).putBoolean(AE_MODE_KEY, aeMode);
     }
 
-    /** 下单功能：AE 模式下缺口自动计算合成方案并下单；旧终端没有此标记，默认开启以保持原行为。 */
     public static boolean isOrderMode(ItemStack stack) {
         CompoundTag config = get(stack);
         return !config.contains(ORDER_MODE_KEY) || config.getBoolean(ORDER_MODE_KEY);
@@ -150,8 +147,8 @@ public final class ShanhaiUltimateTerminalConfig {
         config.putString(REPLACEMENT_FAMILY_KEY, normalizedFamily);
         config.putInt(REPLACEMENT_TIER_KEY, normalizedTier);
         if (!normalizedFamily.isEmpty()) {
-            CompoundTag selections = config.contains(TIER_SELECTIONS_KEY, CompoundTag.TAG_COMPOUND)
-                    ? config.getCompound(TIER_SELECTIONS_KEY) : new CompoundTag();
+            CompoundTag selections = config.contains(TIER_SELECTIONS_KEY, CompoundTag.TAG_COMPOUND) ?
+                config.getCompound(TIER_SELECTIONS_KEY) : new CompoundTag();
             selections.putInt(normalizedFamily, normalizedTier);
             config.put(TIER_SELECTIONS_KEY, selections);
         }

@@ -1,6 +1,16 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
+
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gregtechceu.gtceu.api.pattern.BlockPattern;
+import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+
+import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
+import com.gtladd.gtladditions.api.pattern.StructureTierLayout;
+import com.gtladd.gtladditions.common.machine.trait.StructureTierTrait;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -8,32 +18,21 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
-import com.gregtechceu.gtceu.api.pattern.BlockPattern;
-import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
-import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
-import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
-import com.gtladd.gtladditions.api.pattern.StructureTierLayout;
-import com.gtladd.gtladditions.common.machine.trait.StructureTierTrait;
-
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-
 public final class ShanhaiStructurePatternAdapter {
 
     public record Slot(BlockPos pos, int layer, TraceabilityPredicate predicate) {}
 
     private record PatternShape(
-            TraceabilityPredicate[][][] blockMatches,
-            RelativeDirection[] structureDir,
-            int[][] aisleRepetitions,
-            int[] centerOffset) {}
+        TraceabilityPredicate[][][] blockMatches,
+        RelativeDirection[] structureDir,
+        int[][] aisleRepetitions,
+        int[] centerOffset
+    ) {}
 
     private ShanhaiStructurePatternAdapter() {}
 
     public static List<Slot> map(IMultiController controller, int repeatCount, boolean mirrored) {
         PatternShape shape = readShape(controller.getPattern());
-        // Add 3.6.2 结构升级：一级成形只检查 tier 0；未解锁的高级格不能进施工计划，
         // 否则终端会把 2 级扩展段当成缺口，白下单、白搭方块。
         Set<Integer> skip = upperTierCells(controller);
         BlockPos center = controller.self().getPos();
@@ -55,7 +54,8 @@ public final class ShanhaiStructurePatternAdapter {
                         TraceabilityPredicate predicate = shape.blockMatches()[aisle][row][column];
                         if (predicate == null || predicate.isAny()) continue;
                         BlockPos offset = setActualRelativeOffset(
-                                x, y, z, facing, upwards, mirrored, shape.structureDir());
+                            x, y, z, facing, upwards, mirrored, shape.structureDir()
+                        );
                         slots.add(new Slot(center.offset(offset), z, predicate));
                     }
                 }
@@ -65,12 +65,6 @@ public final class ShanhaiStructurePatternAdapter {
         return slots;
     }
 
-    /**
-     * 收集「尚未解锁」的高级结构格，以 (aisle,row,column) 打包的 int 表示。
-     * 普通多方块返回空集；带结构升级的机器按 {@code unlockedTier} 过滤。
-     *
-     * <p>{@code StructureTierLayout.cells()} 的打包格式与这里一致（aisle<<20 | row<<10 | column）。
-     */
     private static Set<Integer> upperTierCells(IMultiController controller) {
         if (!(controller.self() instanceof IStructureTierMachine tierMachine)) return Set.of();
         try {
@@ -105,23 +99,31 @@ public final class ShanhaiStructurePatternAdapter {
             aisleRepetitions.setAccessible(true);
             centerOffset.setAccessible(true);
             return new PatternShape(
-                    (TraceabilityPredicate[][][]) blockMatches.get(pattern),
-                    (RelativeDirection[]) structureDir.get(pattern),
-                    (int[][]) aisleRepetitions.get(pattern),
-                    (int[]) centerOffset.get(pattern));
+                (TraceabilityPredicate[][][]) blockMatches.get(pattern),
+                (RelativeDirection[]) structureDir.get(pattern),
+                (int[][]) aisleRepetitions.get(pattern),
+                (int[]) centerOffset.get(pattern)
+            );
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("无法读取 GTCEu 多方块结构定义", e);
         }
     }
 
-    private static BlockPos setActualRelativeOffset(int x, int y, int z, Direction facing,
-                                                     Direction upwardsFacing, boolean mirrored,
-                                                     RelativeDirection[] structureDir) {
+    private static BlockPos setActualRelativeOffset(
+        int x,
+        int y,
+        int z,
+        Direction facing,
+        Direction upwardsFacing,
+        boolean mirrored,
+        RelativeDirection[] structureDir
+    ) {
         int[] input = { x, y, z };
         int[] output = new int[3];
         if (facing == Direction.UP || facing == Direction.DOWN) {
             Direction origin = facing == Direction.DOWN ? upwardsFacing : upwardsFacing.getOpposite();
-            for (int i = 0; i < 3; i++) applyDirection(output, i, input[i], structureDir[i].getActualFacing(origin));
+            for (int i = 0; i < 3; i++)
+                applyDirection(output, i, input[i], structureDir[i].getActualFacing(origin));
             int xOffset = upwardsFacing.getStepX();
             int zOffset = upwardsFacing.getStepZ();
             if (xOffset == 0) {
@@ -134,14 +136,16 @@ public final class ShanhaiStructurePatternAdapter {
                 output[1] = xOffset > 0 ? -oldX : oldX;
             }
             if (mirrored) {
-                if (upwardsFacing == Direction.NORTH || upwardsFacing == Direction.SOUTH) output[0] = -output[0];
+                if (upwardsFacing == Direction.NORTH || upwardsFacing == Direction.SOUTH)
+                    output[0] = -output[0];
                 else output[2] = -output[2];
             }
         } else {
-            for (int i = 0; i < 3; i++) applyDirection(output, i, input[i], structureDir[i].getActualFacing(facing));
+            for (int i = 0; i < 3; i++)
+                applyDirection(output, i, input[i], structureDir[i].getActualFacing(facing));
             if (upwardsFacing == Direction.WEST || upwardsFacing == Direction.EAST) {
-                Direction side = upwardsFacing == Direction.EAST
-                        ? facing.getClockWise() : facing.getClockWise().getOpposite();
+                Direction side = upwardsFacing == Direction.EAST ? facing.getClockWise() :
+                    facing.getClockWise().getOpposite();
                 int xOffset = side.getStepX();
                 int zOffset = side.getStepZ();
                 if (xOffset == 0) {
@@ -160,7 +164,8 @@ public final class ShanhaiStructurePatternAdapter {
             }
             if (mirrored) {
                 if (upwardsFacing == Direction.NORTH || upwardsFacing == Direction.SOUTH) {
-                    if (facing == Direction.NORTH || facing == Direction.SOUTH) output[0] = -output[0];
+                    if (facing == Direction.NORTH || facing == Direction.SOUTH)
+                        output[0] = -output[0];
                     else output[2] = -output[2];
                 } else {
                     output[1] = -output[1];

@@ -1,5 +1,3 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
 
 import java.util.Collections;
@@ -21,7 +19,9 @@ public final class ShanhaiTerminalMaterialPlan {
         return Collections.unmodifiableMap(required);
     }
 
-    public Map<String, Allocation> allocate(Map<String, Long> playerStock, Map<String, Long> aeStock) {
+    public Map<String, Allocation> allocate(
+        Map<String, Long> playerStock, Map<String, Long> aeStock
+    ) {
         Map<String, Allocation> result = new LinkedHashMap<>();
         for (Map.Entry<String, Long> entry : required.entrySet()) {
             long need = entry.getValue();

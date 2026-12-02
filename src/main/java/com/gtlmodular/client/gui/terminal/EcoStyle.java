@@ -4,13 +4,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 「eco」（Neo ECO AE）风格色板与控件绘制。
- *
- * <p>取值来自整合包里 `neoecoae-20.5.0.jar` 的 `assets/neoecoae/lss/eco.lss`
- * 与它的 AE2 风格界面截图：浅灰紫面板、浅色 1px 斜面边框、内凹槽位、深色小字、
- * 金色只做重点强调（不再拿金边包所有卡片）；不引入 ModernUI 依赖。
- */
 final class EcoStyle {
 
     private EcoStyle() {}
@@ -38,7 +31,6 @@ final class EcoStyle {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    /** 主面板：外深 1px + 内亮 1px + 浅灰底 + 上下斜面；eco 不用金边包整块面板。 */
     static void panel(GuiGraphics g, int l, int t, int r, int b) {
         g.fill(l - 2, t - 2, r + 2, b + 2, PANEL_DEEP);
         g.fill(l - 1, t - 1, r + 1, b + 1, EDGE_LIGHT);
@@ -47,7 +39,6 @@ final class EcoStyle {
         g.fill(l, b - 1, r, b, PANEL_DARK);
     }
 
-    /** 分区框：细深边 + 顶亮底暗，底色比面板略浅一点。 */
     static void box(GuiGraphics g, int l, int t, int w, int h) {
         g.fill(l - 1, t - 1, l + w + 1, t + h + 1, PANEL_DEEP);
         g.fill(l, t, l + w, t + h, PANEL_2);
@@ -55,7 +46,6 @@ final class EcoStyle {
         g.fill(l, t + h - 1, l + w, t + h, PANEL_DARK);
     }
 
-    /** 物品槽/内凹格：eco 的 item-slot 观感。 */
     static void slot(GuiGraphics g, int l, int t, int w, int h, boolean hover) {
         g.fill(l - 1, t - 1, l + w + 1, t + h + 1, PANEL_DEEP);
         g.fill(l, t, l + w, t + h, hover ? SLOT_HI : SLOT);
@@ -73,7 +63,6 @@ final class EcoStyle {
         if (hover && enabled) g.fill(l, t + h - 1, l + w, t + h, GOLD);
     }
 
-    /** eco 的竖直拨杆：深色槽内一条蓝色亮条 + 底部滑块。 */
     static void verticalSwitch(GuiGraphics g, int x, int y, boolean on) {
         g.fill(x, y, x + 14, y + 22, PANEL_DEEP);
         g.fill(x + 1, y + 1, x + 13, y + 21, PANEL_DARK);
@@ -92,7 +81,9 @@ final class EcoStyle {
         g.drawString(font, text, l + (w - font.width(text)) / 2, y, color, false);
     }
 
-    static void centeredShadow(GuiGraphics g, Font font, Component text, int l, int w, int y, int color) {
+    static void centeredShadow(
+        GuiGraphics g, Font font, Component text, int l, int w, int y, int color
+    ) {
         g.drawString(font, text, l + (w - font.width(text)) / 2, y, color, true);
     }
 

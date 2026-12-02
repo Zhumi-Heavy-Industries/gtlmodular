@@ -1,10 +1,7 @@
 package com.gtlmodular.client.gui.terminal;
 
-import com.gtlmodular.GTLModular;
-import com.gtlmodular.common.item.ShanhaiUltimateTerminalConfig;
-import com.gtlmodular.network.GTLModularNetwork;
-import com.gtlmodular.network.UltimateTerminalConfigPacket;
-import com.gtlmodular.network.UltimateTerminalConfigPacket.Field;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,29 +14,30 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
-import java.util.List;
+import com.gtlmodular.GTLModular;
+import com.gtlmodular.common.item.ShanhaiUltimateTerminalConfig;
+import com.gtlmodular.network.GTLModularNetwork;
+import com.gtlmodular.network.OpenEcoSubsystemPacket;
+import com.gtlmodular.network.UltimateTerminalConfigPacket;
+import com.gtlmodular.network.UltimateTerminalConfigPacket.Field;
+import org.gtlcore.gtlcore.common.block.BlockMap;
 
-/**
- * 哦鲸鲸终端 · 设置屏（仿 eco / Neo ECO AE 的浅色终端风格）。
- *
- * <p>布局也按 eco 的终端语言重排：整块浅灰紫面板 + 分区细框 + 4×2 竖直拨杆开关 +
- * 物品槽 + 小号按钮；金色只用于标题分隔线、焦点和选中项。
- */
 public final class WhaleTerminalScreen extends Screen {
 
     private static final int PANEL_W = 420;
     private static final int PANEL_H = 278;
     private static final int REPEAT_MAX = 648;
-    private static final ResourceLocation WHALE_LOGO =
-            new ResourceLocation(GTLModular.MOD_ID, "textures/gui/whale_logo.png");
+    private static final ResourceLocation WHALE_LOGO = new ResourceLocation(
+        GTLModular.MOD_ID, "textures/gui/whale_logo.png"
+    );
 
     private static final Field[] TOGGLE_FIELDS = {
-            Field.MIRROR, Field.REPLACE, Field.ABSOLUTE_REPLACE, Field.AE_MODE,
-            Field.ORDER_MODE, Field.NO_CHAMBER, Field.DISMANTLE, Field.MODULE_CHECK
+        Field.MIRROR, Field.REPLACE, Field.ABSOLUTE_REPLACE, Field.AE_MODE,
+        Field.ORDER_MODE, Field.NO_CHAMBER, Field.DISMANTLE, Field.MODULE_CHECK
     };
     private static final String[] TOGGLE_KEYS = {
-            "mirror", "replace", "absolute_replace", "ae_mode",
-            "order_mode", "no_chamber", "dismantle", "module_check"
+        "mirror", "replace", "absolute_replace", "ae_mode",
+        "order_mode", "no_chamber", "dismantle", "module_check"
     };
 
     private final InteractionHand hand;
@@ -85,8 +83,8 @@ public final class WhaleTerminalScreen extends Screen {
         top = (height - PANEL_H) / 2;
 
         if (!stateLoaded) {
-            ItemStack held = Minecraft.getInstance().player == null
-                    ? ItemStack.EMPTY : Minecraft.getInstance().player.getItemInHand(hand);
+            ItemStack held = Minecraft.getInstance().player == null ? ItemStack.EMPTY :
+                Minecraft.getInstance().player.getItemInHand(hand);
             ItemStack copy = held.copy();
             repeat = ShanhaiUltimateTerminalConfig.getRepeatCount(copy);
             flags[0] = ShanhaiUltimateTerminalConfig.isMirrored(copy);
@@ -100,10 +98,13 @@ public final class WhaleTerminalScreen extends Screen {
             family = ShanhaiUltimateTerminalConfig.getReplacementFamily(copy);
             tier = ShanhaiUltimateTerminalConfig.getReplacementTier(copy, family);
             GlobalPos pos = ShanhaiUltimateTerminalConfig.getBoundAe(copy);
-            bound = pos == null
-                    ? Component.translatable("tooltip.gtlmodular.whale_terminal.unbound")
-                    : Component.translatable("tooltip.gtlmodular.whale_terminal.bound",
-                            pos.dimension().location().toString(), pos.pos().toShortString());
+            bound = pos == null ? Component.translatable(
+                "tooltip.gtlmodular.whale_terminal.unbound"
+            ) : Component.translatable(
+                "tooltip.gtlmodular.whale_terminal.bound",
+                pos.dimension().location().toString(),
+                pos.pos().toShortString()
+            );
             GlobalPos eco = ShanhaiUltimateTerminalConfig.getBoundEco(copy);
             hasBoundEco = eco != null;
             boundEco = tr(eco == null ? "eco_state_unbound" : "eco_state_bound");
@@ -129,24 +130,25 @@ public final class WhaleTerminalScreen extends Screen {
         repeatBox.setMaxLength(3);
         repeatBox.setFilter(value -> value.chars().allMatch(Character::isDigit));
         repeatBox.setValue(String.valueOf(repeat));
-        repeatBox.setResponder(value -> {
-            if (syncing || value.isEmpty()) return;
-            int parsed;
-            try {
-                parsed = Integer.parseInt(value);
-            } catch (NumberFormatException e) {
-                return;
+        repeatBox.setResponder(
+            value -> {
+                if (syncing || value.isEmpty()) return;
+                int parsed;
+                try {
+                    parsed = Integer.parseInt(value);
+                } catch (NumberFormatException e) {
+                    return;
+                }
+                parsed = Math.max(0, Math.min(REPEAT_MAX, parsed));
+                if (parsed != repeat) {
+                    repeat = parsed;
+                    send(Field.REPEAT, repeat, "");
+                }
             }
-            parsed = Math.max(0, Math.min(REPEAT_MAX, parsed));
-            if (parsed != repeat) {
-                repeat = parsed;
-                send(Field.REPEAT, repeat, "");
-            }
-        });
+        );
         addRenderableWidget(repeatBox);
     }
 
-    // ---------- 状态 ----------
     void applyReplacement(String newFamily, int newTier) {
         family = newFamily;
         tier = Math.max(0, newTier);
@@ -173,11 +175,12 @@ public final class WhaleTerminalScreen extends Screen {
 
     private void send(Field field, int value, String text) {
         GTLModularNetwork.CHANNEL.sendToServer(
-                new UltimateTerminalConfigPacket(hand, field, value, text));
+            new UltimateTerminalConfigPacket(hand, field, value, text)
+        );
     }
 
     private static Block[] tiersOf(String key) {
-        var lazy = key == null ? null : org.gtlcore.gtlcore.common.block.BlockMap.tierBlockMap.get(key);
+        var lazy = key == null ? null : BlockMap.tierBlockMap.get(key);
         return lazy == null ? new Block[0] : lazy.get();
     }
 
@@ -198,7 +201,6 @@ public final class WhaleTerminalScreen extends Screen {
         return new ItemStack(blocks[Math.min(tier, blocks.length - 1)]);
     }
 
-    // ---------- 渲染 ----------
     @Override
     public void renderBackground(GuiGraphics graphics) {
         graphics.fill(0, 0, width, height, 0xB0101018);
@@ -222,8 +224,15 @@ public final class WhaleTerminalScreen extends Screen {
         graphics.drawString(font, tr("subtitle"), left + 50, top + 24, EcoStyle.LIGHT, true);
         boolean hoverEco = EcoStyle.hit(mouseX, mouseY, ecoBtnX, ecoBtnY, 92, 18);
         EcoStyle.button(graphics, ecoBtnX, ecoBtnY, 92, 18, hoverEco, true);
-        EcoStyle.centeredShadow(graphics, font, tr(hasBoundEco ? "subsystem.remote" : "subsystem.open"),
-                ecoBtnX, 92, ecoBtnY + 5, EcoStyle.TEXT);
+        EcoStyle.centeredShadow(
+            graphics,
+            font,
+            tr(hasBoundEco ? "subsystem.remote" : "subsystem.open"),
+            ecoBtnX,
+            92,
+            ecoBtnY + 5,
+            EcoStyle.TEXT
+        );
         graphics.fill(left + 8, top + 44, left + PANEL_W - 8, top + 45, EcoStyle.GOLD);
         graphics.fill(left + 8, top + 45, left + PANEL_W - 8, top + 46, EcoStyle.PANEL_DARK);
     }
@@ -238,7 +247,9 @@ public final class WhaleTerminalScreen extends Screen {
             int y = top + 62 + row * 38;
             boolean hover = EcoStyle.hit(mouseX, mouseY, x, y, 96, 36);
             if (hover) graphics.fill(x, y, x + 96, y + 36, 0x22FFFFFF);
-            EcoStyle.centeredShadow(graphics, font, tr(TOGGLE_KEYS[i]), x, 96, y + 3, EcoStyle.TEXT);
+            EcoStyle.centeredShadow(
+                graphics, font, tr(TOGGLE_KEYS[i]), x, 96, y + 3, EcoStyle.TEXT
+            );
             if (flags[i]) graphics.fill(x + 24, y + 13, x + 72, y + 14, EcoStyle.GOLD);
             EcoStyle.verticalSwitch(graphics, x + 41, y + 15, flags[i]);
         }
@@ -251,52 +262,90 @@ public final class WhaleTerminalScreen extends Screen {
         EcoStyle.slot(graphics, repeatSlotX, repeatSlotY, 56, 18, false);
         smallButton(graphics, minusX, repeatSlotY, 18, 18, "-", mouseX, mouseY);
         smallButton(graphics, plusX, repeatSlotY, 18, 18, "+", mouseX, mouseY);
-        graphics.drawString(font, tr("repeat_hint", REPEAT_MAX), left + 228, repeatSlotY + 5,
-                EcoStyle.TEXT_DIM, false);
+        graphics.drawString(
+            font,
+            tr("repeat_hint", REPEAT_MAX),
+            left + 228,
+            repeatSlotY + 5,
+            EcoStyle.TEXT_DIM,
+            false
+        );
 
         Component tierLabel = tr("replacement");
         graphics.drawString(font, tierLabel, left + 16, pickerY + 5, EcoStyle.TEXT, true);
-        graphics.drawString(font, shorten(replacementLabel(), 168),
-                left + 120, pickerY + 5, EcoStyle.TEXT, true);
+        graphics.drawString(
+            font,
+            shorten(replacementLabel(), 168),
+            left + 120,
+            pickerY + 5,
+            EcoStyle.TEXT,
+            true
+        );
         EcoStyle.slot(graphics, left + 294, pickerY, 18, 18, false);
         ItemStack icon = replacementIcon();
         if (!icon.isEmpty()) graphics.renderItem(icon, left + 295, pickerY + 1);
         boolean hover = EcoStyle.hit(mouseX, mouseY, pickerX, pickerY, 84, 18);
         EcoStyle.button(graphics, pickerX, pickerY, 84, 18, hover, true);
-        EcoStyle.centeredShadow(graphics, font, tr("tier_picker.open"), pickerX, 84, pickerY + 5, EcoStyle.TEXT);
+        EcoStyle.centeredShadow(
+            graphics, font, tr("tier_picker.open"), pickerX, 84, pickerY + 5, EcoStyle.TEXT
+        );
     }
 
     private void drawFooter(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, shorten(bound, 160), left + 10, top + 224, EcoStyle.TEXT_DIM, false);
+        graphics.drawString(
+            font, shorten(bound, 160), left + 10, top + 224, EcoStyle.TEXT_DIM, false
+        );
         graphics.drawString(font, boundEco, left + 180, top + 224, EcoStyle.TEXT_DIM, false);
         graphics.drawString(font, tr("hint.0"), left + 10, top + 234, EcoStyle.TEXT_DIM, false);
         graphics.drawString(font, tr("hint.1"), left + 10, top + 244, EcoStyle.TEXT_DIM, false);
         graphics.drawString(font, tr("hint.2"), left + 10, top + 254, EcoStyle.TEXT_DIM, false);
         boolean previewHover = EcoStyle.hit(mouseX, mouseY, previewX, previewY, 88, 20);
         EcoStyle.button(graphics, previewX, previewY, 88, 20, previewHover, true);
-        EcoStyle.centeredShadow(graphics, font, tr("preview.button"), previewX, 88, previewY + 6, EcoStyle.TEXT);
+        EcoStyle.centeredShadow(
+            graphics, font, tr("preview.button"), previewX, 88, previewY + 6, EcoStyle.TEXT
+        );
         boolean hover = EcoStyle.hit(mouseX, mouseY, closeX, closeY, 88, 20);
         EcoStyle.button(graphics, closeX, closeY, 88, 20, hover, true);
-        EcoStyle.centeredShadow(graphics, font, Component.translatable("gui.gtlmodular.whale_terminal.close"),
-                closeX, 88, closeY + 6, EcoStyle.TEXT);
+        EcoStyle.centeredShadow(
+            graphics,
+            font,
+            Component.translatable("gui.gtlmodular.whale_terminal.close"),
+            closeX,
+            88,
+            closeY + 6,
+            EcoStyle.TEXT
+        );
     }
 
     private String shorten(Component text, int width) {
         var lines = font.split(text, Math.max(1, width));
         if (lines.isEmpty()) return "";
         StringBuilder builder = new StringBuilder();
-        lines.get(0).accept((index, style, codePoint) -> {
-            builder.appendCodePoint(codePoint);
-            return true;
-        });
+        lines.get(0)
+            .accept(
+                (index, style, codePoint) -> {
+                    builder.appendCodePoint(codePoint);
+                    return true;
+                }
+            );
         return builder.toString();
     }
 
-    private void smallButton(GuiGraphics graphics, int x, int y, int w, int h, String label,
-                             int mouseX, int mouseY) {
+    private void smallButton(
+        GuiGraphics graphics,
+        int x,
+        int y,
+        int w,
+        int h,
+        String label,
+        int mouseX,
+        int mouseY
+    ) {
         boolean hover = EcoStyle.hit(mouseX, mouseY, x, y, w, h);
         EcoStyle.button(graphics, x, y, w, h, hover, true);
-        graphics.drawString(font, label, x + (w - font.width(label)) / 2, y + 5, EcoStyle.TEXT, true);
+        graphics.drawString(
+            font, label, x + (w - font.width(label)) / 2, y + 5, EcoStyle.TEXT, true
+        );
     }
 
     @Override
@@ -320,13 +369,15 @@ public final class WhaleTerminalScreen extends Screen {
                 setRepeat(repeat + 1);
                 return true;
             }
-            if (EcoStyle.hit(mouseX, mouseY, left + 16, pickerY - 3, 276, 24)
-                    || EcoStyle.hit(mouseX, mouseY, pickerX, pickerY, 84, 18)) {
+            if (
+                EcoStyle.hit(mouseX, mouseY, left + 16, pickerY - 3, 276, 24) ||
+                    EcoStyle.hit(mouseX, mouseY, pickerX, pickerY, 84, 18)
+            ) {
                 openTierPicker();
                 return true;
             }
             if (EcoStyle.hit(mouseX, mouseY, ecoBtnX, ecoBtnY, 92, 18)) {
-                GTLModularNetwork.CHANNEL.sendToServer(new com.gtlmodular.network.OpenEcoSubsystemPacket(hand));
+                GTLModularNetwork.CHANNEL.sendToServer(new OpenEcoSubsystemPacket(hand));
                 onClose();
                 return true;
             }
@@ -335,12 +386,15 @@ public final class WhaleTerminalScreen extends Screen {
                 if (player != null) {
                     var held = player.getItemInHand(hand);
                     var bound = ShanhaiUltimateTerminalConfig.getBoundController(held);
-                    if (bound != null && Minecraft.getInstance().level != null
-                            && bound.dimension().equals(Minecraft.getInstance().level.dimension())) {
-                        var machine = com.gregtechceu.gtceu.api.machine.MetaMachine.getMachine(
-                                Minecraft.getInstance().level, bound.pos());
-                        if (machine instanceof com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine controller
-                                && TerminalPreviewOpener.open(controller.getDefinition())) {
+                    if (
+                        bound != null && Minecraft.getInstance().level != null && bound.dimension()
+                            .equals(Minecraft.getInstance().level.dimension())
+                    ) {
+                        var machine = MetaMachine.getMachine(Minecraft.getInstance().level, bound.pos());
+                        if (
+                            machine instanceof MultiblockControllerMachine controller &&
+                                TerminalPreviewOpener.open(controller.getDefinition())
+                        ) {
                             return true;
                         }
                     }

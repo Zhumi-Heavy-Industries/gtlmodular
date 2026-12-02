@@ -1,0 +1,22 @@
+{
+  "remove": [
+    {
+      "id": "neoecoae:iron_dust",
+      "required": false
+    },
+    {
+      "id": "neoecoae:tungsten_dust",
+      "required": false
+    },
+    {
+      "id": "neoecoae:aluminum_dust",
+      "required": false
+    },
+    {
+      "id": "neoecoae:aluminium_dust",
+      "required": false
+    }
+  ],
+  "replace": false,
+  "values": []
+}

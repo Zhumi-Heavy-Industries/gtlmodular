@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "gtlmodular:block/casings/high_pressure_pipe_casing"
-  }
-}

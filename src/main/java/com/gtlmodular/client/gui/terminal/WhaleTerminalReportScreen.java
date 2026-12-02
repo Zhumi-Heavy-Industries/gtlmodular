@@ -1,10 +1,5 @@
 package com.gtlmodular.client.gui.terminal;
 
-import com.gtlmodular.GTLModular;
-import com.gtlmodular.client.ShanhaiStructureHighlightClient;
-import com.gtlmodular.common.item.terminal.ShanhaiTerminalReport;
-import com.gtlmodular.network.ShanhaiStructureHighlightPacket;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -15,19 +10,19 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import com.gtlmodular.GTLModular;
+import com.gtlmodular.client.ShanhaiStructureHighlightClient;
+import com.gtlmodular.common.item.terminal.ShanhaiTerminalReport;
+import com.gtlmodular.network.ShanhaiStructureHighlightPacket;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 哦鲸鲸终端 · 完整报告屏（仿 eco / Neo ECO AE 的浅色终端风格）。
- *
- * <p>同一类别 + 同一材料会合并成一行；点击分组行展开/收起每个坐标，
- * 避免几百条同材料报告占满列表。
- */
 public final class WhaleTerminalReportScreen extends Screen {
 
     private static final int PANEL_W = 440;
@@ -35,15 +30,16 @@ public final class WhaleTerminalReportScreen extends Screen {
     private static final int ROW_H = 20;
     private static final int BOX_SECONDS = 30;
     private static final int BOX_MAX = 4096;
-    private static final ResourceLocation WHALE_LOGO =
-            new ResourceLocation(GTLModular.MOD_ID, "textures/gui/whale_logo.png");
+    private static final ResourceLocation WHALE_LOGO = new ResourceLocation(
+        GTLModular.MOD_ID, "textures/gui/whale_logo.png"
+    );
 
     private final ShanhaiTerminalReport report;
     private final List<Group> filtered = new ArrayList<>();
     private final Set<Long> expandedKeys = new HashSet<>();
 
-    /** 同一类别、同一材料的合并行。 */
     private static final class Group {
+
         final long key;
         final int category;
         final int name;
@@ -86,7 +82,7 @@ public final class WhaleTerminalReportScreen extends Screen {
     }
 
     private static String titleKey(ShanhaiTerminalReport.Type type) {
-        return "gui.gtlmodular.whale_terminal.report.title." + type.name().toLowerCase(java.util.Locale.ROOT);
+        return "gui.gtlmodular.whale_terminal.report.title." + type.name().toLowerCase(Locale.ROOT);
     }
 
     private static Component tr(String key, Object... args) {
@@ -149,11 +145,22 @@ public final class WhaleTerminalReportScreen extends Screen {
     private Component countsText() {
         int[] counts = report.counts();
         return switch (report.type()) {
-            case SCAN -> tr("report.counts.scan", at(counts, 0), at(counts, 1), at(counts, 2),
-                    at(counts, 3), at(counts, 4));
+            case SCAN -> tr(
+                "report.counts.scan",
+                at(counts, 0),
+                at(counts, 1),
+                at(counts, 2),
+                at(counts, 3),
+                at(counts, 4)
+            );
             case BUILD -> tr("report.counts.build", at(counts, 0), at(counts, 1), at(counts, 2));
-            case CRAFT -> tr("report.counts.craft", at(counts, 0), at(counts, 1), at(counts, 2),
-                    at(counts, 3));
+            case CRAFT -> tr(
+                "report.counts.craft",
+                at(counts, 0),
+                at(counts, 1),
+                at(counts, 2),
+                at(counts, 3)
+            );
             case MODULES -> tr("report.counts.modules", at(counts, 0));
         };
     }
@@ -181,7 +188,6 @@ public final class WhaleTerminalReportScreen extends Screen {
         return Math.max(0, visibleRows().size() * ROW_H - (listBottom - listTop));
     }
 
-    // ---------- 操作 ----------
     private void copyAll() {
         StringBuilder text = new StringBuilder();
         int count = 0;
@@ -215,8 +221,11 @@ public final class WhaleTerminalReportScreen extends Screen {
             setNotice(tr("report.boxes_none"));
             return;
         }
-        ShanhaiStructureHighlightClient.highlightAsync(minecraft.level.dimension(),
-                System.currentTimeMillis() + BOX_SECONDS * 1000L, markers);
+        ShanhaiStructureHighlightClient.highlightAsync(
+            minecraft.level.dimension(),
+            System.currentTimeMillis() + BOX_SECONDS * 1000L,
+            markers
+        );
         setNotice(tr("report.boxes_shown", markers.size(), BOX_SECONDS));
     }
 
@@ -225,7 +234,6 @@ public final class WhaleTerminalReportScreen extends Screen {
         noticeUntil = System.currentTimeMillis() + 2500L;
     }
 
-    // ---------- 渲染 ----------
     @Override
     public void renderBackground(GuiGraphics graphics) {
         graphics.fill(0, 0, width, height, 0xB0101018);
@@ -249,14 +257,26 @@ public final class WhaleTerminalReportScreen extends Screen {
         EcoStyle.title(graphics, font, getTitle(), left + 54, top + 10);
         graphics.drawString(font, countsText(), left + 54, top + 24, EcoStyle.TEXT, false);
         if (!report.summary().getString().isEmpty()) {
-            graphics.drawString(font, firstLine(report.summary(), PANEL_W - 70),
-                    left + 54, top + 36, EcoStyle.TEXT_DIM, false);
+            graphics.drawString(
+                font,
+                firstLine(report.summary(), PANEL_W - 70),
+                left + 54,
+                top + 36,
+                EcoStyle.TEXT_DIM,
+                false
+            );
         }
         graphics.fill(left + 6, top + 46, left + PANEL_W - 6, top + 47, EcoStyle.GOLD);
         graphics.fill(left + 6, top + 47, left + PANEL_W - 6, top + 48, EcoStyle.PANEL_DEEP);
         if (!report.target().equals(BlockPos.ZERO)) {
-            graphics.drawString(font, tr("report.target", posText(report.target())),
-                    left + 10, top + 54, EcoStyle.TEXT_DIM, false);
+            graphics.drawString(
+                font,
+                tr("report.target", posText(report.target())),
+                left + 10,
+                top + 54,
+                EcoStyle.TEXT_DIM,
+                false
+            );
         }
     }
 
@@ -273,8 +293,7 @@ public final class WhaleTerminalReportScreen extends Screen {
             int y = listTop + i * ROW_H - (int) scroll;
             if (y + ROW_H < listTop || y > listBottom) continue;
             VisibleRow row = rows.get(i);
-            boolean hover = mouseX >= left + 8 && mouseX < left + PANEL_W - 8
-                    && mouseY >= y && mouseY < y + ROW_H;
+            boolean hover = mouseX >= left + 8 && mouseX < left + PANEL_W - 8 && mouseY >= y && mouseY < y + ROW_H;
             EcoStyle.slot(graphics, left + 8, y, PANEL_W - 16, ROW_H - 2, hover);
 
             int color = 0xFF7FE3FF;
@@ -287,25 +306,55 @@ public final class WhaleTerminalReportScreen extends Screen {
             if (!icon.isEmpty()) graphics.renderItem(icon, left + 13, y + 1);
             if (row.pos() == null) {
                 boolean expanded = expandedKeys.contains(row.group().key);
-                graphics.drawString(font, categoryLabel(row.group().category),
-                        left + 32, y + 5, EcoStyle.TEXT_DARK, false);
+                graphics.drawString(
+                    font,
+                    categoryLabel(row.group().category),
+                    left + 32,
+                    y + 5,
+                    EcoStyle.TEXT_DARK,
+                    false
+                );
                 String name = firstLine(nameOf(row.group().name), 124);
                 graphics.drawString(font, name, left + 104, y + 5, EcoStyle.TEXT_DARK, false);
                 String count = "×" + row.group().positions.size();
-                graphics.drawString(font, count, left + PANEL_W - 20 - font.width(count),
-                        y + 5, EcoStyle.TEXT_DARK, false);
+                graphics.drawString(
+                    font,
+                    count,
+                    left + PANEL_W - 20 - font.width(count),
+                    y + 5,
+                    EcoStyle.TEXT_DARK,
+                    false
+                );
                 if (row.group().expandable()) {
                     String arrow = expanded ? "−" : "+";
-                    graphics.drawString(font, arrow, left + 22, y + 5,
-                            expanded ? EcoStyle.GOLD : EcoStyle.TEXT_DARK, false);
+                    graphics.drawString(
+                        font,
+                        arrow,
+                        left + 22,
+                        y + 5,
+                        expanded ? EcoStyle.GOLD : EcoStyle.TEXT_DARK,
+                        false
+                    );
                 }
             } else {
                 graphics.drawString(font, "  ↳", left + 30, y + 5, EcoStyle.TEXT_DIM, false);
-                graphics.drawString(font, firstLine(nameOf(row.group().name), 124),
-                        left + 104, y + 5, EcoStyle.TEXT_DARK, false);
+                graphics.drawString(
+                    font,
+                    firstLine(nameOf(row.group().name), 124),
+                    left + 104,
+                    y + 5,
+                    EcoStyle.TEXT_DARK,
+                    false
+                );
                 String pos = posText(row.pos());
-                graphics.drawString(font, pos, left + PANEL_W - 20 - font.width(pos),
-                        y + 5, EcoStyle.TEXT_DARK, false);
+                graphics.drawString(
+                    font,
+                    pos,
+                    left + PANEL_W - 20 - font.width(pos),
+                    y + 5,
+                    EcoStyle.TEXT_DARK,
+                    false
+                );
             }
         }
         graphics.disableScissor();
@@ -313,15 +362,29 @@ public final class WhaleTerminalReportScreen extends Screen {
         if (content > ability) {
             int barH = Math.max(16, ability * ability / content);
             int barY = listTop + (int) ((ability - barH) * scroll / Math.max(1, content - ability));
-            graphics.fill(left + PANEL_W - 5, listTop, left + PANEL_W - 3, listBottom, EcoStyle.PANEL_DEEP);
+            graphics.fill(
+                left + PANEL_W - 5,
+                listTop,
+                left + PANEL_W - 3,
+                listBottom,
+                EcoStyle.PANEL_DEEP
+            );
             graphics.fill(left + PANEL_W - 5, barY, left + PANEL_W - 3, barY + barH, EcoStyle.GOLD);
         }
         if (rows.isEmpty()) {
-            graphics.drawString(font, tr("report.empty"), left + 16, listTop + 8, EcoStyle.TEXT_DIM, false);
+            graphics.drawString(
+                font, tr("report.empty"), left + 16, listTop + 8, EcoStyle.TEXT_DIM, false
+            );
         }
         if (report.omitted() > 0) {
-            graphics.drawString(font, tr("report.omitted", report.omitted()),
-                    left + 16, listBottom + 2, EcoStyle.TEXT_DIM, false);
+            graphics.drawString(
+                font,
+                tr("report.omitted", report.omitted()),
+                left + 16,
+                listBottom + 2,
+                EcoStyle.TEXT_DIM,
+                false
+            );
         }
     }
 
@@ -329,8 +392,14 @@ public final class WhaleTerminalReportScreen extends Screen {
         drawButton(graphics, btnCopyX, 104, tr("report.copy_all"), mouseX, mouseY);
         drawButton(graphics, btnBoxesX, 104, tr("report.show_boxes"), mouseX, mouseY);
         drawButton(graphics, btnFilterX, btnCloseX - btnFilterX - 6, filterLabel(), mouseX, mouseY);
-        drawButton(graphics, btnCloseX, 86,
-                Component.translatable("gui.gtlmodular.whale_terminal.close"), mouseX, mouseY);
+        drawButton(
+            graphics,
+            btnCloseX,
+            86,
+            Component.translatable("gui.gtlmodular.whale_terminal.close"),
+            mouseX,
+            mouseY
+        );
 
         if (!notice.getString().isEmpty() && System.currentTimeMillis() < noticeUntil) {
             int w = font.width(notice) + 12;
@@ -341,7 +410,9 @@ public final class WhaleTerminalReportScreen extends Screen {
         }
     }
 
-    private void drawButton(GuiGraphics graphics, int x, int w, Component label, int mouseX, int mouseY) {
+    private void drawButton(
+        GuiGraphics graphics, int x, int w, Component label, int mouseX, int mouseY
+    ) {
         boolean hover = EcoStyle.hit(mouseX, mouseY, x, btnY, w, btnH);
         EcoStyle.button(graphics, x, btnY, w, btnH, hover, true);
         EcoStyle.centered(graphics, font, label, x, w, btnY + 6, EcoStyle.TEXT);
@@ -354,7 +425,8 @@ public final class WhaleTerminalReportScreen extends Screen {
 
     private ItemStack iconOf(int nameIndex) {
         List<List<Item>> icons = report.icons();
-        if (nameIndex < 0 || nameIndex >= icons.size() || icons.get(nameIndex).isEmpty()) return ItemStack.EMPTY;
+        if (nameIndex < 0 || nameIndex >= icons.size() || icons.get(nameIndex).isEmpty())
+            return ItemStack.EMPTY;
         return new ItemStack(icons.get(nameIndex).get(0));
     }
 
@@ -367,32 +439,44 @@ public final class WhaleTerminalReportScreen extends Screen {
         List<FormattedCharSequence> lines = font.split(text, Math.max(1, width));
         if (lines.isEmpty()) return "";
         StringBuilder builder = new StringBuilder();
-        lines.get(0).accept((index, style, codePoint) -> {
-            builder.appendCodePoint(codePoint);
-            return true;
-        });
+        lines.get(0)
+            .accept(
+                (index, style, codePoint) -> {
+                    builder.appendCodePoint(codePoint);
+                    return true;
+                }
+            );
         return builder.toString();
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            if (EcoStyle.hit(mouseX, mouseY, btnCopyX, btnY, 104, btnH)) { copyAll(); return true; }
-            if (EcoStyle.hit(mouseX, mouseY, btnBoxesX, btnY, 104, btnH)) { showBoxes(); return true; }
+            if (EcoStyle.hit(mouseX, mouseY, btnCopyX, btnY, 104, btnH)) {
+                copyAll();
+                return true;
+            }
+            if (EcoStyle.hit(mouseX, mouseY, btnBoxesX, btnY, 104, btnH)) {
+                showBoxes();
+                return true;
+            }
             if (EcoStyle.hit(mouseX, mouseY, btnFilterX, btnY, btnCloseX - btnFilterX - 6, btnH)) {
                 cycleFilter();
                 return true;
             }
-            if (EcoStyle.hit(mouseX, mouseY, btnCloseX, btnY, 86, btnH)) { onClose(); return true; }
+            if (EcoStyle.hit(mouseX, mouseY, btnCloseX, btnY, 86, btnH)) {
+                onClose();
+                return true;
+            }
 
-            if (mouseX >= left + 8 && mouseX < left + PANEL_W - 8
-                    && mouseY >= listTop && mouseY < listBottom) {
+            if (mouseX >= left + 8 && mouseX < left + PANEL_W - 8 && mouseY >= listTop && mouseY < listBottom) {
                 List<VisibleRow> rows = visibleRows();
                 int index = (int) ((mouseY - listTop + scroll) / ROW_H);
                 if (index >= 0 && index < rows.size()) {
                     VisibleRow row = rows.get(index);
                     if (row.pos() == null && row.group().expandable()) {
-                        if (!expandedKeys.remove(row.group().key)) expandedKeys.add(row.group().key);
+                        if (!expandedKeys.remove(row.group().key))
+                            expandedKeys.add(row.group().key);
                         return true;
                     }
                     BlockPos pos = row.pos() == null ? row.group().positions.get(0) : row.pos();

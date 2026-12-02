@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": {
+      "item": "gtceu:luv_machine_hull"
+    },
+    "C": {
+      "item": "gtceu:luv_sensor"
+    },
+    "F": {
+      "item": "gtceu:luv_field_generator"
+    }
+  },
+  "pattern": [
+    "CFC",
+    "FAF",
+    "CFC"
+  ],
+  "result": {
+    "item": "gtlmodular:accelerate_hatch_luv"
+  }
+}

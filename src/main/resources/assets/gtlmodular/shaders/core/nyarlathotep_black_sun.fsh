@@ -41,7 +41,6 @@ float fbm(vec2 p) {
     return value;
 }
 
-// 与锻炉星云层同一套 GTO palette 常数
 vec3 nebulaPalette(float t) {
     vec3 a = vec3(0.50, 0.50, 0.50);
     vec3 b = vec3(0.55, 0.48, 0.44);
@@ -63,8 +62,6 @@ void main() {
     float rr = max(r, 0.0001);
     float angle = atan(localUv.y, localUv.x);
 
-    // ★ 用笛卡尔坐标取样噪声，不要用 (rr, angle)：atan 在 -X 轴（左半边）从 +π 跳到 -π，
-    //   会沿着那条水平线留下一条明显的接缝。localUv 本身没有这个跳变。
     float n = fbm(localUv * 6.0 + vec2(Time * -0.35, Time * 0.12));
     float n2 = fbm(localUv * 13.0 + vec2(Time * 0.20, Time * -0.22));
     float coreR = CORE + (n - 0.5) * 0.025;
@@ -75,7 +72,6 @@ void main() {
     vec3 col1 = nebulaPalette(phase + hue);
     vec3 col2 = nebulaPalette(phase2 + hue * 1.25 + 0.22);
     vec3 nebula = mix(col1, col2, 0.35 + 0.5 * n2);
-    // phase 在 -X 轴会跳 1；必须用周期为 1 的整数倍频率，否则又是一条接缝。
     float vein = clamp(sin(phase * TAU * 6.0 + n * 9.0) * 0.5 + 0.5, 0.0, 1.0);
     nebula = saturateColor(nebula, 1.45);
     nebula *= 0.55 + 0.65 * vein;

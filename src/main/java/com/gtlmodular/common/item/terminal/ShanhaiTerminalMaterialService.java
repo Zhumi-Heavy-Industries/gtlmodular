@@ -1,25 +1,5 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
 
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.math.BigInteger;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.List;
-import java.util.UUID;
-
-import appeng.api.config.Actionable;
-import appeng.api.stacks.AEFluidKey;
-import appeng.api.stacks.AEItemKey;
-import appeng.api.stacks.AEKey;
-import com.gtlmodular.GTLModular;
-import com.gtlmodular.common.item.terminal.ShanhaiTerminalAeBinding.Context;
-
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
@@ -36,18 +16,38 @@ import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.items.ItemHandlerHelper;
 import net.minecraftforge.items.ItemStackHandler;
 
+import appeng.api.config.Actionable;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
+import com.gtlmodular.GTLModular;
+import com.gtlmodular.common.item.terminal.ShanhaiTerminalAeBinding.Context;
+
+import java.math.BigInteger;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 public final class ShanhaiTerminalMaterialService {
 
     public record Preflight(boolean success, Map<String, Long> missing, String reason) {}
+
     public record RequestTarget(AEKey key, long amount, String displayName) {}
 
     public final class BuildBatch {
+
         private final Map<AEItemKey, ReservedMaterial> reserved;
         private final Map<AEFluidKey, ReservedFluid> reservedFluids;
         private boolean closed;
 
-        private BuildBatch(Map<AEItemKey, ReservedMaterial> reserved,
-                           Map<AEFluidKey, ReservedFluid> reservedFluids) {
+        private BuildBatch(
+            Map<AEItemKey, ReservedMaterial> reserved,
+            Map<AEFluidKey, ReservedFluid> reservedFluids
+        ) {
             this.reserved = reserved;
             this.reservedFluids = reservedFluids;
         }
@@ -113,6 +113,7 @@ public final class ShanhaiTerminalMaterialService {
     }
 
     private static final class ReservedMaterial {
+
         private final ItemStack representative;
         private long remaining;
 
@@ -123,6 +124,7 @@ public final class ShanhaiTerminalMaterialService {
     }
 
     private static final class ReservedFluid {
+
         private final Fluid fluid;
         private long remaining;
 
@@ -139,9 +141,8 @@ public final class ShanhaiTerminalMaterialService {
         for (Map.Entry<AEKey, Long> entry : shortages(plan, player, ae).entrySet()) {
             missing.put(entry.getKey().getDisplayName().getString(), entry.getValue());
         }
-        return missing.isEmpty()
-                ? new Preflight(true, Map.of(), "")
-                : new Preflight(false, Collections.unmodifiableMap(missing), "材料不足");
+        return missing.isEmpty() ? new Preflight(true, Map.of(), "") :
+            new Preflight(false, Collections.unmodifiableMap(missing), "材料不足");
     }
 
     public Map<AEKey, Long> shortages(ShanhaiStructurePlan plan, ServerPlayer player, Context ae) {
@@ -156,25 +157,34 @@ public final class ShanhaiTerminalMaterialService {
                 representatives.putIfAbsent(itemKey, entry.desired());
             } else if (entry.requiresFluid()) {
                 AEFluidKey fluidKey = AEFluidKey.of(entry.desiredFluid());
-                requiredFluids.merge(fluidKey, (long) FluidType.BUCKET_VOLUME,
-                        ShanhaiTerminalMaterialService::saturatedAdd);
+                requiredFluids.merge(
+                    fluidKey,
+                    (long) FluidType.BUCKET_VOLUME,
+                    ShanhaiTerminalMaterialService::saturatedAdd
+                );
             }
         }
         Map<AEKey, Long> result = new LinkedHashMap<>();
         for (Map.Entry<AEItemKey, Long> entry : required.entrySet()) {
             ItemStack representative = representatives.get(entry.getKey());
             long available = saturatedAdd(countPlayer(player, representative), countAe(ae, representative));
-            if (available < entry.getValue()) result.put(entry.getKey(), entry.getValue() - available);
+            if (available < entry.getValue())
+                result.put(entry.getKey(), entry.getValue() - available);
         }
         for (Map.Entry<AEFluidKey, Long> entry : requiredFluids.entrySet()) {
-            long available = saturatedAdd(countPlayerFluid(player, entry.getKey().getFluid()),
-                    countAeFluid(ae, entry.getKey().getFluid()));
-            if (available < entry.getValue()) result.put(entry.getKey(), entry.getValue() - available);
+            long available = saturatedAdd(
+                countPlayerFluid(player, entry.getKey().getFluid()),
+                countAeFluid(ae, entry.getKey().getFluid())
+            );
+            if (available < entry.getValue())
+                result.put(entry.getKey(), entry.getValue() - available);
         }
         return Collections.unmodifiableMap(result);
     }
 
-    public List<RequestTarget> requestableShortages(ShanhaiStructurePlan plan, ServerPlayer player, Context ae) {
+    public List<RequestTarget> requestableShortages(
+        ShanhaiStructurePlan plan, ServerPlayer player, Context ae
+    ) {
         return requestableShortages(shortages(plan, player, ae), ae);
     }
 
@@ -192,11 +202,23 @@ public final class ShanhaiTerminalMaterialService {
             }
             RequestTarget previous = result.get(requestKey);
             if (previous == null) {
-                result.put(requestKey, new RequestTarget(
-                        requestKey, shortage.getValue(), shortage.getKey().getDisplayName().getString()));
+                result.put(
+                    requestKey,
+                    new RequestTarget(
+                        requestKey,
+                        shortage.getValue(),
+                        shortage.getKey().getDisplayName().getString()
+                    )
+                );
             } else {
-                result.put(requestKey, new RequestTarget(
-                        requestKey, saturatedAdd(previous.amount(), shortage.getValue()), previous.displayName()));
+                result.put(
+                    requestKey,
+                    new RequestTarget(
+                        requestKey,
+                        saturatedAdd(previous.amount(), shortage.getValue()),
+                        previous.displayName()
+                    )
+                );
             }
         }
         return List.copyOf(result.values());
@@ -225,7 +247,9 @@ public final class ShanhaiTerminalMaterialService {
         };
     }
 
-    public BuildBatch prepareBuildBatch(ServerPlayer player, Context ae, ShanhaiStructurePlan plan) {
+    public BuildBatch prepareBuildBatch(
+        ServerPlayer player, Context ae, ShanhaiStructurePlan plan
+    ) {
         Map<AEItemKey, Long> required = new LinkedHashMap<>();
         Map<AEItemKey, ItemStack> representatives = new LinkedHashMap<>();
         Map<AEFluidKey, Long> requiredFluids = new LinkedHashMap<>();
@@ -236,8 +260,11 @@ public final class ShanhaiTerminalMaterialService {
                 required.merge(key, 1L, ShanhaiTerminalMaterialService::saturatedAdd);
                 representatives.putIfAbsent(key, entry.desired());
             } else if (entry.requiresFluid()) {
-                requiredFluids.merge(AEFluidKey.of(entry.desiredFluid()),
-                        (long) FluidType.BUCKET_VOLUME, ShanhaiTerminalMaterialService::saturatedAdd);
+                requiredFluids.merge(
+                    AEFluidKey.of(entry.desiredFluid()),
+                    (long) FluidType.BUCKET_VOLUME,
+                    ShanhaiTerminalMaterialService::saturatedAdd
+                );
             }
         }
         Map<AEItemKey, ReservedMaterial> reserved = new LinkedHashMap<>();
@@ -292,8 +319,10 @@ public final class ShanhaiTerminalMaterialService {
         if (key == null) return 0;
         long available = ae.storage().extract(key, amount, Actionable.SIMULATE, ae.source());
         if (available <= 0) return 0;
-        long extracted = ae.storage().extract(key, Math.min(available, amount),
-                Actionable.MODULATE, ae.source());
+        long extracted = ae.storage()
+            .extract(
+                key, Math.min(available, amount), Actionable.MODULATE, ae.source()
+            );
         return Math.min(extracted, amount);
     }
 
@@ -302,8 +331,10 @@ public final class ShanhaiTerminalMaterialService {
         AEFluidKey key = AEFluidKey.of(fluid);
         long available = ae.storage().extract(key, amount, Actionable.SIMULATE, ae.source());
         if (available <= 0) return 0;
-        long extracted = ae.storage().extract(key, Math.min(available, amount),
-                Actionable.MODULATE, ae.source());
+        long extracted = ae.storage()
+            .extract(
+                key, Math.min(available, amount), Actionable.MODULATE, ae.source()
+            );
         return Math.min(extracted, amount);
     }
 
@@ -313,18 +344,21 @@ public final class ShanhaiTerminalMaterialService {
         if (key == null || ae.storage().extract(key, 1, Actionable.SIMULATE, ae.source()) < 1) {
             return ItemStack.EMPTY;
         }
-        return ae.storage().extract(key, 1, Actionable.MODULATE, ae.source()) == 1
-                ? wanted.copyWithCount(1) : ItemStack.EMPTY;
+        return ae.storage().extract(key, 1, Actionable.MODULATE, ae.source()) == 1 ? wanted.copyWithCount(1) :
+            ItemStack.EMPTY;
     }
 
     private long extractFluidFromPlayer(ServerPlayer player, Fluid fluid, long amount) {
         if (fluid == null || fluid == Fluids.EMPTY || amount <= 0) return 0;
         IItemHandler root = player.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
-        return extractFluidRecursive(root, fluid, amount, Collections.newSetFromMap(new IdentityHashMap<>()));
+        return extractFluidRecursive(
+            root, fluid, amount, Collections.newSetFromMap(new IdentityHashMap<>())
+        );
     }
 
-    private long extractFluidRecursive(IItemHandler handler, Fluid fluid, long amount,
-                                       Set<IItemHandler> visited) {
+    private long extractFluidRecursive(
+        IItemHandler handler, Fluid fluid, long amount, Set<IItemHandler> visited
+    ) {
         if (handler == null || amount <= 0 || !visited.add(handler)) return 0;
         long extracted = 0;
         for (int slot = 0; slot < handler.getSlots() && extracted < amount; slot++) {
@@ -336,8 +370,10 @@ public final class ShanhaiTerminalMaterialService {
                 continue;
             }
             IItemHandler nested = stack.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
-            extracted = saturatedAdd(extracted,
-                    extractFluidRecursive(nested, fluid, amount - extracted, visited));
+            extracted = saturatedAdd(
+                extracted,
+                extractFluidRecursive(nested, fluid, amount - extracted, visited)
+            );
         }
         return Math.min(extracted, amount);
     }
@@ -354,8 +390,10 @@ public final class ShanhaiTerminalMaterialService {
         if (simulated.isEmpty() || simulated.getAmount() <= 0) {
             return new FluidContainerMutation(0, ItemStack.EMPTY);
         }
-        FluidStack drained = handler.drain(new FluidStack(fluid, simulated.getAmount()),
-                IFluidHandler.FluidAction.EXECUTE);
+        FluidStack drained = handler.drain(
+            new FluidStack(fluid, simulated.getAmount()),
+            IFluidHandler.FluidAction.EXECUTE
+        );
         return new FluidContainerMutation(drained.getAmount(), handler.getContainer());
     }
 
@@ -368,18 +406,23 @@ public final class ShanhaiTerminalMaterialService {
     public boolean canReturn(ServerPlayer player, Context ae, ItemStack stack) {
         if (stack.isEmpty()) return true;
         IItemHandler root = player.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
-        ItemStack playerRemainder = root == null
-                ? stack.copy() : ItemHandlerHelper.insertItemStacked(root, stack.copy(), true);
+        ItemStack playerRemainder = root == null ? stack.copy() :
+            ItemHandlerHelper.insertItemStacked(root, stack.copy(), true);
         if (playerRemainder.isEmpty()) return true;
         AEItemKey key = AEItemKey.of(playerRemainder);
-        return ae != null && key != null
-                && ae.storage().insert(key, playerRemainder.getCount(), Actionable.SIMULATE, ae.source())
-                >= playerRemainder.getCount();
+        return ae != null && key != null && ae.storage()
+            .insert(
+                key,
+                playerRemainder.getCount(),
+                Actionable.SIMULATE,
+                ae.source()
+            ) >= playerRemainder.getCount();
     }
 
     public boolean canReturnAll(ServerPlayer player, Context ae, List<ItemStack> stacks) {
         IItemHandler root = player.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
         ItemStackHandler shadow = new ItemStackHandler(root == null ? 0 : root.getSlots()) {
+
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
                 return root != null && root.isItemValid(slot, stack);
@@ -402,13 +445,22 @@ public final class ShanhaiTerminalMaterialService {
             if (remainder.isEmpty()) continue;
             AEItemKey key = AEItemKey.of(remainder);
             if (key == null) return false;
-            aeRemainders.merge(key, (long) remainder.getCount(), ShanhaiTerminalMaterialService::saturatedAdd);
+            aeRemainders.merge(
+                key, (long) remainder.getCount(), ShanhaiTerminalMaterialService::saturatedAdd
+            );
         }
         if (aeRemainders.isEmpty()) return true;
         if (ae == null) return false;
         for (Map.Entry<AEItemKey, Long> entry : aeRemainders.entrySet()) {
-            if (ae.storage().insert(entry.getKey(), entry.getValue(), Actionable.SIMULATE, ae.source())
-                    < entry.getValue()) return false;
+            if (
+                ae.storage()
+                    .insert(
+                        entry.getKey(),
+                        entry.getValue(),
+                        Actionable.SIMULATE,
+                        ae.source()
+                    ) < entry.getValue()
+            ) return false;
         }
         return true;
     }
@@ -429,9 +481,9 @@ public final class ShanhaiTerminalMaterialService {
         return returnWithoutAe(player, stacks);
     }
 
-    /** 山海：流體源以 1000 mB 回收，沒有可用 AE 網路時與物品一同存入 SDA。 */
-    public boolean canStoreDismantled(ServerPlayer player, Context ae, List<ItemStack> stacks,
-                                      Map<AEFluidKey, Long> fluids) {
+    public boolean canStoreDismantled(
+        ServerPlayer player, Context ae, List<ItemStack> stacks, Map<AEFluidKey, Long> fluids
+    ) {
         if (fluids.isEmpty()) return canStoreDismantled(player, ae, stacks);
         Map<AEKey, Long> amounts = aggregateDismantledAmounts(stacks, fluids);
         if (amounts == null) return false;
@@ -439,8 +491,9 @@ public final class ShanhaiTerminalMaterialService {
         return ae != null && canInsertAllToAe(ae, amounts);
     }
 
-    public boolean storeDismantled(ServerPlayer player, Context ae, List<ItemStack> stacks,
-                                   Map<AEFluidKey, Long> fluids) {
+    public boolean storeDismantled(
+        ServerPlayer player, Context ae, List<ItemStack> stacks, Map<AEFluidKey, Long> fluids
+    ) {
         if (fluids.isEmpty()) return storeDismantled(player, ae, stacks);
         Map<AEKey, Long> amounts = aggregateDismantledAmounts(stacks, fluids);
         if (amounts == null || ae == null) return false;
@@ -448,31 +501,42 @@ public final class ShanhaiTerminalMaterialService {
         Map<AEKey, BigInteger> remainders = new LinkedHashMap<>();
         for (Map.Entry<AEKey, Long> entry : amounts.entrySet()) {
             long amount = entry.getValue();
-            long inserted = ae == null ? 0 : ae.storage().insert(
-                    entry.getKey(), amount, Actionable.MODULATE, ae.source());
+            long inserted = ae == null ? 0 : ae.storage()
+                .insert(
+                    entry.getKey(),
+                    amount,
+                    Actionable.MODULATE,
+                    ae.source()
+                );
             inserted = Math.max(0, Math.min(amount, inserted));
-            if (inserted < amount) remainders.put(entry.getKey(), BigInteger.valueOf(amount - inserted));
+            if (inserted < amount)
+                remainders.put(entry.getKey(), BigInteger.valueOf(amount - inserted));
         }
-        // AE 在預檢後容量若改變：剩下的直接還給玩家（背包滿則掉在腳下），不吞物品。
         for (Map.Entry<AEKey, BigInteger> entry : remainders.entrySet()) {
             giveOrDrop(player, entry.getKey(), entry.getValue());
         }
         return true;
     }
 
-    private Map<AEKey, Long> aggregateDismantledAmounts(List<ItemStack> stacks, Map<AEFluidKey, Long> fluids) {
+    private Map<AEKey, Long> aggregateDismantledAmounts(
+        List<ItemStack> stacks, Map<AEFluidKey, Long> fluids
+    ) {
         Map<AEItemKey, Long> items = aggregateItemAmounts(stacks);
         if (items == null) return null;
         Map<AEKey, Long> amounts = new LinkedHashMap<>(items);
         for (Map.Entry<AEFluidKey, Long> entry : fluids.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() < 0) return null;
-            if (entry.getValue() > 0) amounts.merge(entry.getKey(), entry.getValue(),
-                    ShanhaiTerminalMaterialService::saturatedAdd);
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() < 0)
+                return null;
+            if (entry.getValue() > 0)
+                amounts.merge(
+                    entry.getKey(),
+                    entry.getValue(),
+                    ShanhaiTerminalMaterialService::saturatedAdd
+                );
         }
         return amounts;
     }
 
-    /** 替换/回收旧方块：AE 优先，AE 满了才回背包。 */
     public boolean refundDismantled(ServerPlayer player, Context ae, ItemStack stack) {
         if (stack == null || stack.isEmpty()) return true;
         ItemStack remainder = stack.copy();
@@ -487,11 +551,15 @@ public final class ShanhaiTerminalMaterialService {
         return remainder.isEmpty();
     }
 
-    public boolean refundFluidForStructure(ServerPlayer player, Context ae, Fluid fluid, long amount) {
+    public boolean refundFluidForStructure(
+        ServerPlayer player, Context ae, Fluid fluid, long amount
+    ) {
         return refundFluidAmount(player, ae, fluid, amount);
     }
 
-    public boolean canRefundFluidForStructure(ServerPlayer player, Context ae, Fluid fluid, long amount) {
+    public boolean canRefundFluidForStructure(
+        ServerPlayer player, Context ae, Fluid fluid, long amount
+    ) {
         return canRefundFluidAmount(player, ae, fluid, amount);
     }
 
@@ -507,14 +575,21 @@ public final class ShanhaiTerminalMaterialService {
         if (key == null) return stack;
         long accepted = ae.storage().insert(key, stack.getCount(), Actionable.SIMULATE, ae.source());
         if (accepted <= 0) return stack;
-        long inserted = ae.storage().insert(key, Math.min(accepted, stack.getCount()),
-                Actionable.MODULATE, ae.source());
+        long inserted = ae.storage()
+            .insert(
+                key,
+                Math.min(accepted, stack.getCount()),
+                Actionable.MODULATE,
+                ae.source()
+            );
         ItemStack remainder = stack.copy();
         remainder.shrink((int) Math.min(inserted, remainder.getCount()));
         return remainder;
     }
 
-    private boolean refundAmount(ServerPlayer player, Context ae, ItemStack representative, long amount) {
+    private boolean refundAmount(
+        ServerPlayer player, Context ae, ItemStack representative, long amount
+    ) {
         long remaining = amount;
         int maxStackSize = Math.max(1, representative.getMaxStackSize());
         while (remaining > 0) {
@@ -540,20 +615,30 @@ public final class ShanhaiTerminalMaterialService {
         return true;
     }
 
-    private boolean canRefundFluidAmount(ServerPlayer player, Context ae, Fluid fluid, long amount) {
+    private boolean canRefundFluidAmount(
+        ServerPlayer player, Context ae, Fluid fluid, long amount
+    ) {
         if (fluid == null || fluid == Fluids.EMPTY || amount <= 0) return true;
-        long accepted = ae == null ? 0 : ae.storage().insert(
-                AEFluidKey.of(fluid), amount, Actionable.SIMULATE, ae.source());
+        long accepted = ae == null ? 0 : ae.storage()
+            .insert(
+                AEFluidKey.of(fluid),
+                amount,
+                Actionable.SIMULATE,
+                ae.source()
+            );
         long remaining = amount - Math.max(0, Math.min(amount, accepted));
         if (remaining == 0) return true;
 
-        // 在物品副本上累計填充，讓同一容器的容量只計算一次，且不改動真實背包。
         IItemHandler root = player.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
         ItemStackHandler shadow = shadowInventory(root);
         while (remaining > 0) {
             int chunk = (int) Math.min(remaining, FluidType.BUCKET_VOLUME);
-            int filled = fillFluidRecursive(shadow, fluid, chunk,
-                    Collections.newSetFromMap(new IdentityHashMap<>()));
+            int filled = fillFluidRecursive(
+                shadow,
+                fluid,
+                chunk,
+                Collections.newSetFromMap(new IdentityHashMap<>())
+            );
             if (filled <= 0) return false;
             remaining -= filled;
         }
@@ -565,15 +650,20 @@ public final class ShanhaiTerminalMaterialService {
         AEFluidKey key = AEFluidKey.of(fluid);
         long accepted = ae.storage().insert(key, amount, Actionable.SIMULATE, ae.source());
         if (accepted <= 0) return 0;
-        return ae.storage().insert(key, Math.min(accepted, amount), Actionable.MODULATE, ae.source());
+        return ae.storage()
+            .insert(key, Math.min(accepted, amount), Actionable.MODULATE, ae.source());
     }
 
     private int returnFluidToPlayer(ServerPlayer player, Fluid fluid, int amount) {
         IItemHandler root = player.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
-        return fillFluidRecursive(root, fluid, amount, Collections.newSetFromMap(new IdentityHashMap<>()));
+        return fillFluidRecursive(
+            root, fluid, amount, Collections.newSetFromMap(new IdentityHashMap<>())
+        );
     }
 
-    private int fillFluidRecursive(IItemHandler handler, Fluid fluid, int amount, Set<IItemHandler> visited) {
+    private int fillFluidRecursive(
+        IItemHandler handler, Fluid fluid, int amount, Set<IItemHandler> visited
+    ) {
         if (handler == null || amount <= 0 || !visited.add(handler)) return 0;
         int filled = 0;
         for (int slot = 0; slot < handler.getSlots() && filled < amount; slot++) {
@@ -607,8 +697,15 @@ public final class ShanhaiTerminalMaterialService {
     private boolean canInsertAllToAe(Context ae, Map<? extends AEKey, Long> amounts) {
         if (ae == null) return false;
         for (Map.Entry<? extends AEKey, Long> entry : amounts.entrySet()) {
-            if (ae.storage().insert(entry.getKey(), entry.getValue(), Actionable.SIMULATE, ae.source())
-                    < entry.getValue()) return false;
+            if (
+                ae.storage()
+                    .insert(
+                        entry.getKey(),
+                        entry.getValue(),
+                        Actionable.SIMULATE,
+                        ae.source()
+                    ) < entry.getValue()
+            ) return false;
         }
         return true;
     }
@@ -616,13 +713,19 @@ public final class ShanhaiTerminalMaterialService {
     private boolean insertAllToAe(Context ae, Map<AEItemKey, Long> amounts) {
         if (!canInsertAllToAe(ae, amounts)) return false;
         for (Map.Entry<AEItemKey, Long> entry : amounts.entrySet()) {
-            if (ae.storage().insert(entry.getKey(), entry.getValue(), Actionable.MODULATE, ae.source())
-                    < entry.getValue()) return false;
+            if (
+                ae.storage()
+                    .insert(
+                        entry.getKey(),
+                        entry.getValue(),
+                        Actionable.MODULATE,
+                        ae.source()
+                    ) < entry.getValue()
+            ) return false;
         }
         return true;
     }
 
-    /** 沒有 AE 時：只有背包能完整吃下才允許拆解（不吞物品、也不往地上撒）。 */
     private boolean canReturnWithoutAe(ServerPlayer player, List<ItemStack> stacks) {
         Map<AEKey, BigInteger> remainders = simulatePlayerRemainders(player, stacks);
         return remainders != null && remainders.isEmpty();
@@ -637,7 +740,9 @@ public final class ShanhaiTerminalMaterialService {
         return true;
     }
 
-    private Map<AEKey, BigInteger> simulatePlayerRemainders(ServerPlayer player, List<ItemStack> stacks) {
+    private Map<AEKey, BigInteger> simulatePlayerRemainders(
+        ServerPlayer player, List<ItemStack> stacks
+    ) {
         IItemHandler root = player.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
         ItemStackHandler shadow = shadowInventory(root);
         Map<AEKey, BigInteger> remainders = new LinkedHashMap<>();
@@ -654,6 +759,7 @@ public final class ShanhaiTerminalMaterialService {
 
     private ItemStackHandler shadowInventory(IItemHandler root) {
         ItemStackHandler shadow = new ItemStackHandler(root == null ? 0 : root.getSlots()) {
+
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
                 return root != null && root.isItemValid(slot, stack);
@@ -678,17 +784,17 @@ public final class ShanhaiTerminalMaterialService {
             if (stack == null || stack.isEmpty()) continue;
             AEItemKey key = AEItemKey.of(stack);
             if (key == null) return null;
-            result.merge(key, (long) stack.getCount(), ShanhaiTerminalMaterialService::saturatedAdd);
+            result.merge(
+                key, (long) stack.getCount(), ShanhaiTerminalMaterialService::saturatedAdd
+            );
         }
         return result;
     }
 
-    /** 把 AE 键对应的余量还给玩家；背包塞不下就掉在脚下（绝不吞物品）。 */
     private void giveOrDrop(ServerPlayer player, AEKey key, BigInteger amount) {
         if (player == null || key == null || amount == null || amount.signum() <= 0) return;
         if (!(key instanceof AEItemKey itemKey)) {
-            // 流体余量理论上不会出现（流体验收要求 AE 预检全量通过），真出现就记日志，不做静默丢失以外的处理
-            GTLModular.LOGGER.warn("[哦鲸鲸终端] AE 余量无法回收（非物品键）: {} x{}", key, amount);
+            GTLModular.warnOnce("[哦鲸鲸终端] AE 余量无法回收（非物品键）: {} x{}", key, amount);
             return;
         }
         long remaining = amount.min(BigInteger.valueOf(Long.MAX_VALUE)).longValue();
@@ -720,8 +826,8 @@ public final class ShanhaiTerminalMaterialService {
 
     private long countAeFluid(Context ae, Fluid fluid) {
         if (ae == null || fluid == null || fluid == Fluids.EMPTY) return 0;
-        return ae.storage().extract(AEFluidKey.of(fluid), Long.MAX_VALUE,
-                Actionable.SIMULATE, ae.source());
+        return ae.storage()
+            .extract(AEFluidKey.of(fluid), Long.MAX_VALUE, Actionable.SIMULATE, ae.source());
     }
 
     private AEKey resolveCraftingKey(Context ae, ItemStack wanted) {
@@ -730,8 +836,10 @@ public final class ShanhaiTerminalMaterialService {
         if (key == null) return null;
         var crafting = ae.grid().getCraftingService();
         if (crafting.isCraftable(key)) return key;
-        AEKey fuzzy = crafting.getFuzzyCraftable(key.dropSecondary(), candidate ->
-                candidate instanceof AEItemKey itemKey && itemKey.getItem() == key.getItem());
+        AEKey fuzzy = crafting.getFuzzyCraftable(
+            key.dropSecondary(),
+            candidate -> candidate instanceof AEItemKey itemKey && itemKey.getItem() == key.getItem()
+        );
         return fuzzy == null ? null : fuzzy;
     }
 
@@ -746,7 +854,8 @@ public final class ShanhaiTerminalMaterialService {
         long count = 0;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack stack = handler.getStackInSlot(slot);
-            if (ItemStack.isSameItemSameTags(stack, wanted)) count = saturatedAdd(count, stack.getCount());
+            if (ItemStack.isSameItemSameTags(stack, wanted))
+                count = saturatedAdd(count, stack.getCount());
             IItemHandler nested = stack.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
             count = saturatedAdd(count, countRecursive(nested, wanted, visited));
         }
@@ -770,12 +879,16 @@ public final class ShanhaiTerminalMaterialService {
         LazyOptional<IFluidHandlerItem> optional = stack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM);
         IFluidHandlerItem handler = optional.resolve().orElse(null);
         if (handler == null) return 0;
-        FluidStack drained = handler.drain(new FluidStack(fluid, Integer.MAX_VALUE),
-                IFluidHandler.FluidAction.SIMULATE);
+        FluidStack drained = handler.drain(
+            new FluidStack(fluid, Integer.MAX_VALUE),
+            IFluidHandler.FluidAction.SIMULATE
+        );
         return drained.isEmpty() ? 0 : drained.getAmount();
     }
 
-    private ItemStack extractRecursive(IItemHandler handler, ItemStack wanted, Set<IItemHandler> visited) {
+    private ItemStack extractRecursive(
+        IItemHandler handler, ItemStack wanted, Set<IItemHandler> visited
+    ) {
         if (handler == null || !visited.add(handler)) return ItemStack.EMPTY;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack stack = handler.getStackInSlot(slot);

@@ -4,15 +4,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
-/**
- * {@link ProductTable} 的存档编解码。
- *
- * <p>带版本号是硬要求：这张表一旦写进存档就变成“数据”，版本对不上必须整体丢弃，
- * 不能让旧格式静默反序列化（参考本仓库 {@code PatternAssemblyRecipeCacheInvalidator} 的教训）。</p>
- *
- * <p>单条记录坏了（负数量）整张表作废；单个 key 认不出只跳过该条，不让一张表拖垮整台机器。</p>
- */
 public final class ProductTablePersistence {
+
     public static final int VERSION = 1;
 
     static final String TAG_VERSION = "v";
@@ -21,8 +14,8 @@ public final class ProductTablePersistence {
     static final String TAG_AMOUNT = "n";
     static final String TAG_OVERFLOW = "o";
 
-    /** key 的存档编解码；读不出来时返回 null（调用方会跳过该条）。 */
     public interface KeyCodec<K> {
+
         CompoundTag write(K key);
 
         K read(CompoundTag tag);
@@ -48,9 +41,6 @@ public final class ProductTablePersistence {
         return root;
     }
 
-    /**
-     * 恢复；返回 false 表示版本不匹配或数据损坏，此时表已被清空。
-     */
     public static <K> boolean load(ProductTable<K> table, CompoundTag root, KeyCodec<K> codec) {
         table.clear();
         int version = root.contains(TAG_VERSION) ? root.getInt(TAG_VERSION) : -1;

@@ -1,21 +1,22 @@
 package com.gtlmodular.common.machine.output;
 
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
+
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.storage.MEStorage;
-import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
-import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
-import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.config.GTLModularConfig;
 import com.lowdragmc.lowdraglib.side.fluid.FluidStack;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
 import org.gtlcore.gtlcore.api.recipe.ingredient.LongIngredient;
 import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEExtendedOutputPartMachine;
 import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.NotifiableMERecipeHandlerTrait;
@@ -23,16 +24,8 @@ import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.NotifiableMERecipeH
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * ME 数据预处理输出总成：产物先按 key 合并，再一次性写进 ME。
- *
- * <p>模式 A：只有真正写进 ME 的产物才从余量里消失，写不进去的原样退回；
- * 因此“批次完成”永远等价于“产物已在 ME”，不存在完成但只在内存里的窗口。</p>
- *
- * <p>合并只在单次交付内做（局部表），不跨 tick 持有 pending，所以不需要额外存档，
- * 也没有“已刷未存”的重复窗口。</p>
- */
 public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
+
     private long voidedItems;
     private long voidedFluids;
     private boolean voidedLogged;
@@ -68,6 +61,7 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
     @Override
     protected NotifiableMERecipeHandlerTrait<Ingredient, ItemStack> createItemOutputHandler() {
         return new MEItemOutputHandler(this) {
+
             @Override
             public boolean outputHasFilter() {
                 return filterHandler.isHasItemFilter();
@@ -87,7 +81,9 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
             }
 
             @Override
-            public List<Ingredient> meHandleRecipeOutputInner(List<Ingredient> left, boolean simulate) {
+            public List<Ingredient> meHandleRecipeOutputInner(
+                List<Ingredient> left, boolean simulate
+            ) {
                 if (simulate) {
                     return simulateItems(left);
                 }
@@ -100,13 +96,16 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
     @Override
     protected NotifiableMERecipeHandlerTrait<FluidIngredient, FluidStack> createFluidOutputHandler() {
         return new MEFluidOutputHandler(this) {
+
             @Override
             public boolean outputHasFilter() {
                 return filterHandler.isHasFluidFilter();
             }
 
             @Override
-            public List<FluidIngredient> meHandleRecipeOutput(List<?> leftContents, boolean simulate) {
+            public List<FluidIngredient> meHandleRecipeOutput(
+                List<?> leftContents, boolean simulate
+            ) {
                 if (leftContents.isEmpty()) {
                     return List.of();
                 }
@@ -118,7 +117,9 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
             }
 
             @Override
-            public List<FluidIngredient> meHandleRecipeOutputInner(List<FluidIngredient> left, boolean simulate) {
+            public List<FluidIngredient> meHandleRecipeOutputInner(
+                List<FluidIngredient> left, boolean simulate
+            ) {
                 if (simulate) {
                     return simulateFluids(left);
                 }
@@ -128,7 +129,6 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
         };
     }
 
-    /** 过滤命中先处理，其余按 key 合并后一次插入；没插进去的按原顺序重建余量。 */
     private void deliverItems(List<Ingredient> left) {
         MEStorage storage = storageOrNull();
         if (storage == null) {
@@ -158,7 +158,6 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
             AEKey key = AEItemKey.of(stack);
             long current = totals.getLong(key);
             if (current + amount < 0) {
-                // 单次交付内同 key 超过 long：整条退回，不做错误合并。
                 deferred.add(ingredient);
                 continue;
             }
@@ -264,7 +263,9 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
         logVoidedOnce();
     }
 
-    private void rebuildItemRemainder(ObjectArrayList<Ingredient> group, long missing, List<Ingredient> out) {
+    private void rebuildItemRemainder(
+        ObjectArrayList<Ingredient> group, long missing, List<Ingredient> out
+    ) {
         for (Ingredient ingredient : group) {
             if (missing <= 0) {
                 break;
@@ -277,7 +278,9 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
         }
     }
 
-    private void rebuildFluidRemainder(ObjectArrayList<FluidIngredient> group, long missing, List<FluidIngredient> out) {
+    private void rebuildFluidRemainder(
+        ObjectArrayList<FluidIngredient> group, long missing, List<FluidIngredient> out
+    ) {
         for (FluidIngredient ingredient : group) {
             if (missing <= 0) {
                 break;
@@ -309,8 +312,12 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
             if (amount <= 0) {
                 continue;
             }
-            long accepted = storage == null ? 0
-                    : storage.insert(AEItemKey.of(stack), amount, Actionable.SIMULATE, actionSource());
+            long accepted = storage == null ? 0 : storage.insert(
+                AEItemKey.of(stack),
+                amount,
+                Actionable.SIMULATE,
+                actionSource()
+            );
             if (accepted < amount) {
                 remainder.add(remaining(ingredient, stack, amount - accepted));
             }
@@ -337,9 +344,12 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
             if (amount <= 0) {
                 continue;
             }
-            long accepted = storage == null ? 0
-                    : storage.insert(AEFluidKey.of(stack.getFluid(), stack.getTag()), amount,
-                    Actionable.SIMULATE, actionSource());
+            long accepted = storage == null ? 0 : storage.insert(
+                AEFluidKey.of(stack.getFluid(), stack.getTag()),
+                amount,
+                Actionable.SIMULATE,
+                actionSource()
+            );
             if (accepted < amount) {
                 FluidIngredient rest = ingredient.copy();
                 rest.setAmount(amount - accepted);
@@ -355,14 +365,12 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
             return;
         }
         voidedLogged = true;
-        GTLModular.LOGGER.info("[gtlmodular] ME 数据预处理输出总成已作废被过滤的产物: 物品={} 流体={} @{}",
-                voidedItems, voidedFluids, getPos());
     }
 
-    /** 网络不在时返回 null：simulate 要如实回答“ME 现在收不了”。 */
     private MEStorage storageOrNull() {
         final MEStorage[] holder = new MEStorage[1];
-        getMainNode().ifPresent((grid, node) -> holder[0] = grid.getStorageService().getInventory());
+        getMainNode()
+            .ifPresent((grid, node) -> holder[0] = grid.getStorageService().getInventory());
         return holder[0];
     }
 
@@ -374,8 +382,8 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
         if (stack == null || stack.isEmpty()) {
             return 0;
         }
-        return ingredient instanceof LongIngredient longIngredient
-                ? longIngredient.getActualAmount() : stack.getCount();
+        return ingredient instanceof LongIngredient longIngredient ? longIngredient.getActualAmount() :
+            stack.getCount();
     }
 
     private static ItemStack firstStack(Ingredient ingredient) {
@@ -395,7 +403,6 @@ public class BufferedMEOutputPartMachine extends MEExtendedOutputPartMachine {
         return LongIngredient.create(Ingredient.of(stack), amount);
     }
 
-    /** 性能计数：批次、实际写入量、合并后的 key 数、插入调用数、插入耗时。 */
     public long statBatches() {
         return statBatches;
     }

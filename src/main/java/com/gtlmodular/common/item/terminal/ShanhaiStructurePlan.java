@@ -1,22 +1,21 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public final class ShanhaiStructurePlan {
 
@@ -31,6 +30,18 @@ public final class ShanhaiStructurePlan {
     }
 
     public record Entry(
+        BlockPos pos,
+        Kind kind,
+        ItemStack desired,
+        BlockState desiredState,
+        ItemStack current,
+        BlockState currentState,
+        List<ItemStack> candidates,
+        boolean chamberCapable,
+        boolean currentMatchesStructure
+    ) {
+
+        public Entry(
             BlockPos pos,
             Kind kind,
             ItemStack desired,
@@ -38,20 +49,39 @@ public final class ShanhaiStructurePlan {
             ItemStack current,
             BlockState currentState,
             List<ItemStack> candidates,
-            boolean chamberCapable,
-            boolean currentMatchesStructure) {
-
-        public Entry(BlockPos pos, Kind kind, ItemStack desired, BlockState desiredState,
-                     ItemStack current, BlockState currentState, List<ItemStack> candidates,
-                     boolean chamberCapable) {
-            this(pos, kind, desired, desiredState, current, currentState, candidates, chamberCapable,
-                    matchesStructure(kind, current, candidates));
+            boolean chamberCapable
+        ) {
+            this(
+                pos,
+                kind,
+                desired,
+                desiredState,
+                current,
+                currentState,
+                candidates,
+                chamberCapable,
+                matchesStructure(kind, current, candidates)
+            );
         }
 
-        public Entry(BlockPos pos, Kind kind, ItemStack desired, ItemStack current,
-                     List<ItemStack> candidates, boolean chamberCapable) {
-            this(pos, kind, desired, stateFromItem(desired), current, stateFromItem(current),
-                    candidates, chamberCapable);
+        public Entry(
+            BlockPos pos,
+            Kind kind,
+            ItemStack desired,
+            ItemStack current,
+            List<ItemStack> candidates,
+            boolean chamberCapable
+        ) {
+            this(
+                pos,
+                kind,
+                desired,
+                stateFromItem(desired),
+                current,
+                stateFromItem(current),
+                candidates,
+                chamberCapable
+            );
         }
 
         public Entry {
@@ -65,7 +95,8 @@ public final class ShanhaiStructurePlan {
             } else {
                 List<ItemStack> copies = new ArrayList<>(candidates.size());
                 for (ItemStack candidate : candidates) {
-                    if (candidate != null && !candidate.isEmpty()) copies.add(candidate.copyWithCount(1));
+                    if (candidate != null && !candidate.isEmpty())
+                        copies.add(candidate.copyWithCount(1));
                 }
                 candidates = copies.isEmpty() ? List.of() : Collections.unmodifiableList(copies);
             }
@@ -80,46 +111,53 @@ public final class ShanhaiStructurePlan {
         }
 
         public boolean requiresBuild() {
-            return (kind == Kind.PLACE || kind == Kind.REPLACE || kind == Kind.FORCE_REPLACE)
-                    && (!desired.isEmpty() || desiredFluid() != Fluids.EMPTY);
+            return (kind == Kind.PLACE || kind == Kind.REPLACE || kind == Kind.FORCE_REPLACE) &&
+                (!desired.isEmpty() || desiredFluid() != Fluids.EMPTY);
         }
 
-        /** 山海：位置在結構範圍內不代表原有方塊屬於結構，尤其是未施工的強制替換位置。 */
         public boolean canDismantle() {
             if (!currentMatchesStructure || kind == Kind.MANUAL) return false;
             if (currentFluid() != Fluids.EMPTY) return currentState.getFluidState().isSource();
             return !current.isEmpty();
         }
 
-        private static boolean matchesStructure(Kind kind, ItemStack current, List<ItemStack> candidates) {
+        private static boolean matchesStructure(
+            Kind kind, ItemStack current, List<ItemStack> candidates
+        ) {
             if (kind == Kind.SATISFIED || kind == Kind.REPLACE) return true;
             if (current == null || current.isEmpty()) return false;
-            return candidates != null && candidates.stream().anyMatch(candidate -> candidate != null
-                    && !candidate.isEmpty() && ItemStack.isSameItem(current, candidate));
+            return candidates != null && candidates.stream()
+                .anyMatch(
+                    candidate -> candidate != null && !candidate.isEmpty() && ItemStack.isSameItem(current, candidate)
+                );
         }
 
         public Fluid desiredFluid() {
-            if (desiredState == null || !(desiredState.getBlock() instanceof LiquidBlock)
-                    || desiredState.getFluidState().isEmpty()) return Fluids.EMPTY;
+            if (
+                desiredState == null || !(desiredState.getBlock() instanceof LiquidBlock) ||
+                    desiredState.getFluidState().isEmpty()
+            ) return Fluids.EMPTY;
             Fluid fluid = desiredState.getFluidState().getType();
             return fluid instanceof FlowingFluid flowing ? flowing.getSource() : fluid;
         }
 
         public Fluid currentFluid() {
-            if (currentState == null || !(currentState.getBlock() instanceof LiquidBlock)
-                    || currentState.getFluidState().isEmpty()) return Fluids.EMPTY;
+            if (
+                currentState == null || !(currentState.getBlock() instanceof LiquidBlock) ||
+                    currentState.getFluidState().isEmpty()
+            ) return Fluids.EMPTY;
             Fluid fluid = currentState.getFluidState().getType();
             return fluid instanceof FlowingFluid flowing ? flowing.getSource() : fluid;
         }
 
         public long currentFluidAmount() {
-            return currentFluid() != Fluids.EMPTY && currentState.getFluidState().isSource()
-                    ? FluidType.BUCKET_VOLUME : 0;
+            return currentFluid() != Fluids.EMPTY && currentState.getFluidState().isSource() ? FluidType.BUCKET_VOLUME :
+                0;
         }
 
         private static BlockState stateFromItem(ItemStack stack) {
             if (stack == null || stack.isEmpty()) return Blocks.AIR.defaultBlockState();
-            var block = net.minecraft.world.level.block.Block.byItem(stack.getItem());
+            var block = Block.byItem(stack.getItem());
             return block == Blocks.AIR ? Blocks.AIR.defaultBlockState() : block.defaultBlockState();
         }
     }
@@ -129,17 +167,27 @@ public final class ShanhaiStructurePlan {
     private final boolean mirrored;
     private final int repeatCount;
     private final List<Entry> entries;
-    /** 每种舱室类型的最低需求量（下标＝ShanhaiChamberClassifier.Type.ordinal()）；用于终端显示真实必需项。 */
     private final int[] requiredChambers;
     private final String fingerprint;
 
-    public ShanhaiStructurePlan(GlobalPos target, String machineId, boolean mirrored,
-                                int repeatCount, List<Entry> entries) {
+    public ShanhaiStructurePlan(
+        GlobalPos target,
+        String machineId,
+        boolean mirrored,
+        int repeatCount,
+        List<Entry> entries
+    ) {
         this(target, machineId, mirrored, repeatCount, entries, new int[0]);
     }
 
-    public ShanhaiStructurePlan(GlobalPos target, String machineId, boolean mirrored,
-                                int repeatCount, List<Entry> entries, int[] requiredChambers) {
+    public ShanhaiStructurePlan(
+        GlobalPos target,
+        String machineId,
+        boolean mirrored,
+        int repeatCount,
+        List<Entry> entries,
+        int[] requiredChambers
+    ) {
         this.target = target;
         this.machineId = machineId == null ? "" : machineId;
         this.mirrored = mirrored;
@@ -169,7 +217,6 @@ public final class ShanhaiStructurePlan {
         return entries;
     }
 
-    /** 返回副本，调用方改动不会影响 plan。 */
     public int[] requiredChambers() {
         return requiredChambers.clone();
     }
@@ -194,8 +241,15 @@ public final class ShanhaiStructurePlan {
 
     private String createFingerprint() {
         StringBuilder value = new StringBuilder();
-        value.append(target.dimension().location()).append('|').append(target.pos().asLong())
-                .append('|').append(machineId).append('|').append(mirrored).append('|').append(repeatCount);
+        value.append(target.dimension().location())
+            .append('|')
+            .append(target.pos().asLong())
+            .append('|')
+            .append(machineId)
+            .append('|')
+            .append(mirrored)
+            .append('|')
+            .append(repeatCount);
         for (Entry entry : entries) {
             value.append(';').append(entry.pos().asLong()).append(':').append(entry.kind());
             value.append(':').append(entry.chamberCapable());

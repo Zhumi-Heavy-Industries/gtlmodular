@@ -1,17 +1,4 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 
 import com.gregtechceu.gtceu.api.block.MetaMachineBlock;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
@@ -25,9 +12,21 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
 public final class ShanhaiChamberClassifier {
 
     public enum Type {
+
         INPUT("gui.gtlmodular.whale_terminal.chamber.input", 0xFF3B30),
         OUTPUT("gui.gtlmodular.whale_terminal.chamber.output", 0x2F80ED),
         ENERGY("gui.gtlmodular.whale_terminal.chamber.energy", 0xFFD43B),
@@ -78,16 +77,13 @@ public final class ShanhaiChamberClassifier {
         return Optional.empty();
     }
 
-    /**
-     * 同一位置所有仓室候选按类型分组（保持候选原有顺序、同物品去重），
-     * 供报告完整列出“输入仓室 ⇒ ME 输入总成、MAX 输入仓…”这类条目，不再只取第一个候选。
-     */
     public static Map<Type, List<ItemStack>> classifyAll(List<ItemStack> candidates) {
         Map<Type, List<ItemStack>> result = new EnumMap<>(Type.class);
         if (candidates == null) return result;
         Set<Item> seen = new HashSet<>();
         for (ItemStack candidate : candidates) {
-            if (candidate == null || candidate.isEmpty() || !seen.add(candidate.getItem())) continue;
+            if (candidate == null || candidate.isEmpty() || !seen.add(candidate.getItem()))
+                continue;
             Block block = Block.byItem(candidate.getItem());
             if (!isChamberBlock(block)) continue;
             var id = ForgeRegistries.BLOCKS.getKey(block);
@@ -97,12 +93,12 @@ public final class ShanhaiChamberClassifier {
         return result;
     }
 
-    /** 供结构规划器按方块 id 归类舱室类型，统计每种类型的结构最低需求量。 */
     public static Type classifyPath(String path) {
         String value = path == null ? "" : path.toLowerCase(Locale.ROOT);
         if (value.contains("parallel")) return Type.PARALLEL;
         if (value.contains("maintenance")) return Type.MAINTENANCE;
-        if (containsAny(value, "energy", "power", "dynamo", "substation", "laser")) return Type.ENERGY;
+        if (containsAny(value, "energy", "power", "dynamo", "substation", "laser"))
+            return Type.ENERGY;
         if (value.contains("muffler")) return Type.MUFFLER;
         if (containsAny(value, "data", "optical", "computation", "object_holder")) return Type.DATA;
         if (containsAny(value, "output", "export")) return Type.OUTPUT;
@@ -125,15 +121,21 @@ public final class ShanhaiChamberClassifier {
         Set<Block> cached = chamberBlocks;
         if (cached != null) return cached;
         Set<Block> result = new LinkedHashSet<>();
-        GTRegistries.MACHINES.forEach(definition -> {
-            if (definition.getRecipeTypes() != null || definition instanceof MultiblockMachineDefinition) return;
-            Block block = definition.getBlock();
-            var blockEntity = definition.getBlockEntityType().create(BlockPos.ZERO, block.defaultBlockState());
-            if (blockEntity instanceof IMachineBlockEntity machineBlockEntity
-                    && definition.createMetaMachine(machineBlockEntity) instanceof MultiblockPartMachine) {
-                result.add(block);
+        GTRegistries.MACHINES.forEach(
+            definition -> {
+                if (definition.getRecipeTypes() != null || definition instanceof MultiblockMachineDefinition) return;
+                Block block = definition.getBlock();
+                var blockEntity = definition
+                    .getBlockEntityType()
+                    .create(BlockPos.ZERO, block.defaultBlockState());
+                if (
+                    blockEntity instanceof IMachineBlockEntity machineBlockEntity &&
+                        definition.createMetaMachine(machineBlockEntity) instanceof MultiblockPartMachine
+                ) {
+                    result.add(block);
+                }
             }
-        });
+        );
         chamberBlocks = Collections.unmodifiableSet(result);
         return chamberBlocks;
     }

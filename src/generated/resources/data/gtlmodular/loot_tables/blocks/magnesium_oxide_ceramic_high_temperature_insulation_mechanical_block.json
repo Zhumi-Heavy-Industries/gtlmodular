@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "gtlmodular:magnesium_oxide_ceramic_high_temperature_insulation_mechanical_block"
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}

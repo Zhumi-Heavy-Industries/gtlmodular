@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "gtlmodular:block/casings/nanochip_computational_matrix_casing"
+  }
+}

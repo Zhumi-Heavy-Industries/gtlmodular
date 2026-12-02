@@ -1,0 +1,44 @@
+# id type conditions result category pattern keys ingredients
+ev_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:ev_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/ev;C=expatternprovider:ex_pattern_provider
+gain_hatch/accelerate_hatch_ev	crafting_shaped		gtlmodular:accelerate_hatch_ev		CFC/FAF/CFC	C=gtceu:ev_sensor;F=gtceu:ev_field_generator;A=gtceu:ev_machine_hull
+gain_hatch/accelerate_hatch_hv	crafting_shaped		gtlmodular:accelerate_hatch_hv		CFC/FAF/CFC	C=gtceu:hv_sensor;F=gtceu:hv_field_generator;A=gtceu:hv_machine_hull
+gain_hatch/accelerate_hatch_iv	crafting_shaped		gtlmodular:accelerate_hatch_iv		CFC/FAF/CFC	C=gtceu:iv_sensor;F=gtceu:iv_field_generator;A=gtceu:iv_machine_hull
+gain_hatch/accelerate_hatch_luv	crafting_shaped		gtlmodular:accelerate_hatch_luv		CFC/FAF/CFC	C=gtceu:luv_sensor;F=gtceu:luv_field_generator;A=gtceu:luv_machine_hull
+gain_hatch/accelerate_hatch_lv	crafting_shaped		gtlmodular:accelerate_hatch_lv		CFC/FAF/CFC	C=gtceu:lv_sensor;F=gtceu:lv_field_generator;A=gtceu:lv_machine_hull
+gain_hatch/accelerate_hatch_max	crafting_shaped		gtlmodular:accelerate_hatch_max		CFC/FAF/CFC	C=gtlcore:max_sensor;F=gtlcore:max_field_generator;A=gtceu:max_machine_hull
+gain_hatch/accelerate_hatch_mv	crafting_shaped		gtlmodular:accelerate_hatch_mv		CFC/FAF/CFC	C=gtceu:mv_sensor;F=gtceu:mv_field_generator;A=gtceu:mv_machine_hull
+gain_hatch/accelerate_hatch_opv	crafting_shaped		gtlmodular:accelerate_hatch_opv		CFC/FAF/CFC	C=gtceu:opv_sensor;F=gtceu:opv_field_generator;A=gtceu:opv_machine_hull
+gain_hatch/accelerate_hatch_uev	crafting_shaped		gtlmodular:accelerate_hatch_uev		CFC/FAF/CFC	C=gtceu:uev_sensor;F=gtceu:uev_field_generator;A=gtceu:uev_machine_hull
+gain_hatch/accelerate_hatch_uhv	crafting_shaped		gtlmodular:accelerate_hatch_uhv		CFC/FAF/CFC	C=gtceu:uhv_sensor;F=gtceu:uhv_field_generator;A=gtceu:uhv_machine_hull
+gain_hatch/accelerate_hatch_uiv	crafting_shaped		gtlmodular:accelerate_hatch_uiv		CFC/FAF/CFC	C=gtceu:uiv_sensor;F=gtceu:uiv_field_generator;A=gtceu:uiv_machine_hull
+gain_hatch/accelerate_hatch_uv	crafting_shaped		gtlmodular:accelerate_hatch_uv		CFC/FAF/CFC	C=gtceu:uv_sensor;F=gtceu:uv_field_generator;A=gtceu:uv_machine_hull
+gain_hatch/accelerate_hatch_uxv	crafting_shaped		gtlmodular:accelerate_hatch_uxv		CFC/FAF/CFC	C=gtceu:uxv_sensor;F=gtceu:uxv_field_generator;A=gtceu:uxv_machine_hull
+gain_hatch/accelerate_hatch_zpm	crafting_shaped		gtlmodular:accelerate_hatch_zpm		CFC/FAF/CFC	C=gtceu:zpm_sensor;F=gtceu:zpm_field_generator;A=gtceu:zpm_machine_hull
+gain_hatch/overclock_hatch_max	crafting_shaped		gtlmodular:overclock_hatch_max		CFC/FAF/CFC	C=gtlcore:max_sensor;F=gtlcore:max_emitter;A=gtceu:max_machine_hull
+gain_hatch/overclock_hatch_opv	crafting_shaped		gtlmodular:overclock_hatch_opv		CFC/FAF/CFC	C=gtceu:opv_sensor;F=gtceu:opv_emitter;A=gtceu:opv_machine_hull
+gain_hatch/overclock_hatch_uev	crafting_shaped		gtlmodular:overclock_hatch_uev		CFC/FAF/CFC	C=gtceu:uev_sensor;F=gtceu:uev_emitter;A=gtceu:uev_machine_hull
+gain_hatch/overclock_hatch_uhv	crafting_shaped		gtlmodular:overclock_hatch_uhv		CFC/FAF/CFC	C=gtceu:uhv_sensor;F=gtceu:uhv_emitter;A=gtceu:uhv_machine_hull
+gain_hatch/overclock_hatch_uiv	crafting_shaped		gtlmodular:overclock_hatch_uiv		CFC/FAF/CFC	C=gtceu:uiv_sensor;F=gtceu:uiv_emitter;A=gtceu:uiv_machine_hull
+gain_hatch/overclock_hatch_uv	crafting_shaped		gtlmodular:overclock_hatch_uv		CFC/FAF/CFC	C=gtceu:uv_sensor;F=gtceu:uv_emitter;A=gtceu:uv_machine_hull
+gain_hatch/overclock_hatch_uxv	crafting_shaped		gtlmodular:overclock_hatch_uxv		CFC/FAF/CFC	C=gtceu:uxv_sensor;F=gtceu:uxv_emitter;A=gtceu:uxv_machine_hull
+hv_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:hv_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/hv;C=expatternprovider:ex_pattern_provider
+iv_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:iv_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/iv;C=expatternprovider:ex_pattern_provider
+luv_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:luv_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/luv;C=expatternprovider:ex_pattern_provider
+lv_disposable_tool_printer	crafting_shaped		gtlmodular:lv_disposable_tool_printer*1		PMP/GHG/PPP	P=gtceu:steel_plate;M=gtceu:lv_electric_motor;G=minecraft:glass;H=gtceu:lv_machine_hull
+me_requester	crafting_shaped		gtlmodular:me_requester*1		PCP/IHI/PSP	P=gtceu:stainless_steel_plate;C=gtceu:advanced_smd_capacitor;I=ae2:cable_interface;H=gtceu:ev_machine_hull;S=gtceu:ev_sensor
+mv_disposable_tool_printer	crafting_shaped		gtlmodular:mv_disposable_tool_printer*1		PMP/GHG/PPP	P=gtceu:aluminium_plate;M=gtceu:mv_electric_motor;G=gtceu:tempered_glass;H=gtceu:mv_machine_hull
+mv_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:mv_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/mv;C=expatternprovider:ex_pattern_provider
+super_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:super_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/uhv;C=gtlmodular:uiv_me_pattern_assembly
+thread_hatch_max	crafting_shaped		gtlmodular:thread_hatch_max*1		ABA/CDC/EFE	A=#gtceu:circuits/max;B=gtlcore:max_robot_arm;C=gtlcore:max_conveyor_module;D=gtceu:max_parallel_hatch;E=gtceu:hypogen_hex_wire;F=gtlmodular:integrated_control_core_max
+thread_hatch_opv	crafting_shaped		gtlmodular:thread_hatch_opv*1		ABA/CDC/EFE	A=#gtceu:circuits/max;B=gtceu:opv_robot_arm;C=gtceu:opv_conveyor_module;D=gtceu:opv_parallel_hatch;E=gtceu:draconiumawakened_hex_wire;F=gtlmodular:integrated_control_core_opv
+thread_hatch_uev	crafting_shaped		gtlmodular:thread_hatch_uev*1		ABA/CDC/EFE	A=#gtceu:circuits/uiv;B=gtceu:uev_robot_arm;C=gtceu:uev_conveyor_module;D=gtceu:uev_parallel_hatch;E=gtceu:enderite_hex_wire;F=gtlmodular:integrated_control_core_uev
+thread_hatch_uhv	crafting_shaped		gtlmodular:thread_hatch_uhv*1		ABA/CDC/EFE	A=#gtceu:circuits/uev;B=gtceu:uhv_robot_arm;C=gtceu:uhv_conveyor_module;D=gtceu:uhv_parallel_hatch;E=gtceu:ruthenium_trinium_americium_neutronate_hex_wire;F=gtlmodular:integrated_control_core_uhv
+thread_hatch_uiv	crafting_shaped		gtlmodular:thread_hatch_uiv*1		ABA/CDC/EFE	A=#gtceu:circuits/uxv;B=gtceu:uiv_robot_arm;C=gtceu:uiv_conveyor_module;D=gtceu:uiv_parallel_hatch;E=gtceu:echoite_hex_wire;F=gtlmodular:integrated_control_core_uiv
+thread_hatch_uv	crafting_shaped		gtlmodular:thread_hatch_uv*1		ABA/CDC/EFE	A=#gtceu:circuits/uhv;B=gtceu:uv_robot_arm;C=gtceu:uv_conveyor_module;D=gtceu:uv_parallel_hatch;E=gtceu:enriched_naquadah_trinium_europium_duranide_hex_wire;F=gtlmodular:integrated_control_core_uv
+thread_hatch_uxv	crafting_shaped		gtlmodular:thread_hatch_uxv*1		ABA/CDC/EFE	A=#gtceu:circuits/opv;B=gtceu:uxv_robot_arm;C=gtceu:uxv_conveyor_module;D=gtceu:uxv_parallel_hatch;E=gtceu:legendarium_hex_wire;F=gtlmodular:integrated_control_core_uxv
+uev_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:uev_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/uhv;C=expatternprovider:ex_pattern_provider
+uhv_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:uhv_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/uhv;C=expatternprovider:ex_pattern_provider
+uiv_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:uiv_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/uhv;C=expatternprovider:ex_pattern_provider
+uv_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:uv_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/uv;C=expatternprovider:ex_pattern_provider
+whale_terminal	crafting_shapeless		gtlmodular:whale_terminal*1	misc			gtlcore:ultimate_terminal;gtceu:bronze_ingot;gtceu:bronze_ingot;gtceu:steel_ingot
+zpm_me_pattern_assembly	crafting_shaped	expatternprovider	gtlmodular:zpm_me_pattern_assembly		HHH/HCH/HHH	H=#gtceu:circuits/zpm;C=expatternprovider:ex_pattern_provider

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "expatternprovider"
+    }
+  ],
+  "key": {
+    "C": {
+      "item": "expatternprovider:ex_pattern_provider"
+    },
+    "H": {
+      "tag": "gtceu:circuits/uv"
+    }
+  },
+  "pattern": [
+    "HHH",
+    "HCH",
+    "HHH"
+  ],
+  "result": {
+    "item": "gtlmodular:uv_me_pattern_assembly"
+  }
+}

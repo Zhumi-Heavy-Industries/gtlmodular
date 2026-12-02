@@ -1,13 +1,4 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.common.item.terminal;
-
-import appeng.api.networking.IGrid;
-import appeng.api.networking.IGridNode;
-import appeng.api.networking.security.IActionHost;
-import appeng.api.networking.security.IActionSource;
-import appeng.api.storage.MEStorage;
-import com.gtlmodular.common.item.ShanhaiUltimateTerminalConfig;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -15,6 +6,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+
+import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNode;
+import appeng.api.networking.security.IActionHost;
+import appeng.api.networking.security.IActionSource;
+import appeng.api.storage.MEStorage;
+import com.gtlmodular.common.item.ShanhaiUltimateTerminalConfig;
 
 public final class ShanhaiTerminalAeBinding {
 
@@ -28,7 +26,8 @@ public final class ShanhaiTerminalAeBinding {
         IGridNode node = host.getActionableNode();
         if (node == null || !node.isOnline() || node.getGrid() == null) return false;
         ShanhaiUltimateTerminalConfig.setBoundAe(
-                terminal, GlobalPos.of(player.level().dimension(), pos.immutable()));
+            terminal, GlobalPos.of(player.level().dimension(), pos.immutable())
+        );
         return true;
     }
 

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": {
+      "item": "gtceu:tempered_glass"
+    },
+    "H": {
+      "item": "gtceu:mv_machine_hull"
+    },
+    "M": {
+      "item": "gtceu:mv_electric_motor"
+    },
+    "P": {
+      "item": "gtceu:aluminium_plate"
+    }
+  },
+  "pattern": [
+    "PMP",
+    "GHG",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "item": "gtlmodular:mv_disposable_tool_printer"
+  }
+}

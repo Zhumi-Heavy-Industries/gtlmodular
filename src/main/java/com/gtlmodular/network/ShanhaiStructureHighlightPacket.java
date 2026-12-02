@@ -1,23 +1,22 @@
-// Ported from GT-Shanhai (https://github.com/dishanhai/gtl_shanhai-dishanhai),
-// (c) 山海恒长在 (dishanhai), LGPL-3.0. Ported with the author's permission.
 package com.gtlmodular.network;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.function.Supplier;
-
-import com.gtlmodular.client.ShanhaiStructureHighlightClient;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.PacketDistributor;
+
+import com.gtlmodular.client.ShanhaiStructureHighlightClient;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Supplier;
 
 public final class ShanhaiStructureHighlightPacket {
 
@@ -35,12 +34,16 @@ public final class ShanhaiStructureHighlightPacket {
     private final long expiresAt;
     private final List<Marker> markers;
 
-    public ShanhaiStructureHighlightPacket(ResourceKey<Level> dimension, long expiresAt,
-                                            List<Marker> markers) {
+    public ShanhaiStructureHighlightPacket(
+        ResourceKey<Level> dimension,
+        long expiresAt,
+        List<Marker> markers
+    ) {
         this.dimension = dimension;
         this.expiresAt = expiresAt;
-        this.markers = Collections.unmodifiableList(new ArrayList<>(
-                markers.subList(0, Math.min(markers.size(), MAX_MARKERS))));
+        this.markers = Collections.unmodifiableList(
+            new ArrayList<>(markers.subList(0, Math.min(markers.size(), MAX_MARKERS)))
+        );
     }
 
     public ShanhaiStructureHighlightPacket(FriendlyByteBuf buf) {
@@ -67,8 +70,10 @@ public final class ShanhaiStructureHighlightPacket {
         }
     }
 
-    public static void handle(ShanhaiStructureHighlightPacket packet,
-                              Supplier<NetworkEvent.Context> contextSupplier) {
+    public static void handle(
+        ShanhaiStructureHighlightPacket packet,
+        Supplier<NetworkEvent.Context> contextSupplier
+    ) {
         NetworkEvent.Context context = contextSupplier.get();
         if (context.getDirection().getReceptionSide().isClient()) {
             context.enqueueWork(() -> applyClient(packet));
@@ -81,11 +86,17 @@ public final class ShanhaiStructureHighlightPacket {
         ShanhaiStructureHighlightClient.highlight(packet);
     }
 
-    public static void sendTo(net.minecraft.server.level.ServerPlayer player,
-                              ResourceKey<Level> dimension, long expiresAt, List<Marker> markers) {
+    public static void sendTo(
+        ServerPlayer player,
+        ResourceKey<Level> dimension,
+        long expiresAt,
+        List<Marker> markers
+    ) {
         if (markers.isEmpty()) return;
-        GTLModularNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
-                new ShanhaiStructureHighlightPacket(dimension, expiresAt, markers));
+        GTLModularNetwork.CHANNEL.send(
+            PacketDistributor.PLAYER.with(() -> player),
+            new ShanhaiStructureHighlightPacket(dimension, expiresAt, markers)
+        );
     }
 
     public ResourceKey<Level> dimension() {
