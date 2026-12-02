@@ -5,6 +5,7 @@
 /run-test/
 /run-test-nac/
 /idea/
+/.idea/
 /eclipse/
 *.iml
 *.ipr
