@@ -1,0 +1,172 @@
+{
+  "version": 3,
+  "name": "gtlmodular 历史缺陷回归规则库",
+  "description": "规则来自 AGENTS.md、错误史文档、fix 提交与线程引擎事故复盘。每条规则都必须有可回溯证据。",
+  "rules": [
+    {
+      "id": "H01",
+      "title": "mixin 包只能放混入类",
+      "severity": "blocker",
+      "scope": {"globs": ["src/main/java/com/gtlmodular/mixin/**/*.java", "src/main/resources/gtlmodular.mixins.json"]},
+      "check": {"type": "custom", "name": "mixin_purity"},
+      "evidence": "0.3.392 崩服：OrderBridge 放进 com.gtlmodular.mixin.order，运行期 IllegalClassLoadError；build.gradle:133-233 已有同名检查。",
+      "fix": "普通工具类移到 com.gtlmodular.common.*；@Mixin 类补登记到 gtlmodular.mixins.json。"
+    },
+    {
+      "id": "H02",
+      "title": "同一配方不得有 Java 与 JSON 双来源",
+      "severity": "blocker",
+      "scope": {"globs": ["src/main/java/**/*.java", "src/main/resources/data/gtlmodular/recipes/**/*.json"]},
+      "check": {"type": "custom", "name": "recipe_dual_source"},
+      "evidence": "AGENTS.md §4.1；stellar 28 条配方曾双注册导致 JEI 双页、lookup.addRecipe 只成功 11 条。",
+      "fix": "同一 recipe id 二选一：代码 addRecipes 或数据包 JSON，不要并存。"
+    },
+    {
+      "id": "H03",
+      "title": "RecipeManager.byType 反射字段必须双名回退",
+      "severity": "blocker",
+      "scope": {"globs": ["src/main/java/**/*.java"]},
+      "check": {"type": "custom", "name": "srg_field_fallback"},
+      "evidence": "错误史 S17 / §五 O2：生产 SRG 名 f_44007_ 与开发 official 名 recipes 必须都尝试。",
+      "fix": "改成 for (String name : new String[]{\"f_44007_\", \"recipes\"}) 并逐个尝试。"
+    },
+    {
+      "id": "H04",
+      "title": "合并配方必须写回 first.id，消除双前缀",
+      "severity": "blocker",
+      "scope": {"files": ["src/main/java/com/gtlmodular/common/machine/engine/RecipeMerger.java"]},
+      "check": {
+        "type": "required",
+        "when": "buildRawRecipe\\(\\)",
+        "patterns": ["merged\\.id\\s*=\\s*first\\.id"]
+      },
+      "evidence": "0.3.538：buildRawRecipe() 无条件拼 type.registryName，日志出现双前缀、28 次尝试 0 成功。",
+      "fix": "buildRawRecipe() 后立即 merged.id = first.id。"
+    },
+    {
+      "id": "H05",
+      "title": "tickOutputs 清空后必须回填，Jade 必须读取 tickOutputs",
+      "severity": "blocker",
+      "scope": {"files": ["src/main/java/com/gtlmodular/common/machine/engine/RecipeMerger.java", "src/main/java/com/gtlmodular/common/machine/nanochip/NanochipRecipeOutputs.java"]},
+      "check": {"type": "custom", "name": "tick_outputs_merge"},
+      "evidence": "0.3.541：merged.tickOutputs.clear() 后未 mergeContents；Jade 只读 outputs 导致多产物只显示第 1 个。",
+      "fix": "clear() 后 mergeContents(merged.tickOutputs, recipe.tickOutputs)；产物收集器同时读 outputs 与 tickOutputs。"
+    },
+    {
+      "id": "H06",
+      "title": "合并路径不得丢失 accurateParallel",
+      "severity": "blocker",
+      "scope": {"files": ["src/main/java/com/gtlmodular/common/machine/engine/BatchFinder.java"]},
+      "check": {
+        "type": "count_at_least",
+        "when": "lookupMerged\\s*\\(",
+        "pattern": "GTRecipeModifiers\\.accurateParallel\\s*\\(",
+        "min": 2
+      },
+      "evidence": "0.3.541：独立路径 findForType 有 accurateParallel，合并路径 lookupMerged 没有，产能减半。",
+      "fix": "两条开批路径都要经过 accurateParallel 或明确使用 IParallelLogic.getParallel 替代。"
+    },
+    {
+      "id": "H07",
+      "title": "账本冷启动 null 必须放行，不得判 0 份跳过",
+      "severity": "blocker",
+      "scope": {"files": ["src/main/java/com/gtlmodular/common/machine/engine/BatchLedger.java"]},
+      "check": {"type": "custom", "name": "ledger_cold_start"},
+      "evidence": "0.3.581：canSkip 把 getActiveRecipeHandle==null 当成 0 份已产出，整台机器不出活。",
+      "fix": "canSkip 中遇到 null 句柄立即 return false。"
+    },
+    {
+      "id": "H08",
+      "title": "停滞看门狗不得用全机进度和计时",
+      "severity": "blocker",
+      "scope": {"files": ["src/main/java/com/gtlmodular/common/machine/engine/BatchWatchdog.java"]},
+      "check": {
+        "type": "forbidden",
+        "patterns": ["lastProgressSum", "progressSum\\s*\\("]
+      },
+      "evidence": "0.3.542：批次完成/换新批后 progressSum 回 0，看门狗误报停滞；应改为 thread.id + progress。",
+      "fix": "按线程维度保存 lastProgress，不要按全机总和。"
+    },
+    {
+      "id": "H09",
+      "title": "Jade 产物编码不得用无限制 split(\":\") 切 id",
+      "severity": "blocker",
+      "scope": {"globs": ["src/main/java/com/gtlmodular/client/jade/**/*.java", "src/main/java/com/gtlmodular/common/machine/nanochip/**/*.java"]},
+      "check": {"type": "custom", "name": "jade_output_parse"},
+      "evidence": "0.3.541 前后：item:<namespace:path>:<count> 被 split(\":\") 拆坏，三个模块显示无产物。",
+      "fix": "用 split(\":\", 2) 或按最后一个冒号从右侧切分。"
+    },
+    {
+      "id": "W01",
+      "title": "空闲轮换只看活跃统合样板仓",
+      "severity": "warn",
+      "scope": {"files": ["src/main/java/com/gtlmodular/common/machine/engine/IdleTableFollow.java"]},
+      "check": {
+        "type": "required",
+        "when": "isEligible\\s*\\(",
+        "patterns": ["MERecipePatternBufferPartMachine", "hasActiveMeSlot"]
+      },
+      "evidence": "0.3.587：把任何 IMEPatternPartMachine 都当轮换条件，高维等离子聚变核心模式来回跳。",
+      "fix": "只认 MERecipePatternBufferPartMachine（含代理）且槽内有活跃样板+料。"
+    },
+    {
+      "id": "W02",
+      "title": "modifyRecipe 返回 null 必须有回退子集",
+      "severity": "warn",
+      "scope": {"files": ["src/main/java/com/gtlmodular/common/machine/engine/BatchFinder.java"]},
+      "check": {
+        "type": "required",
+        "when": "owner\\.modifyRecipe\\s*\\(\\s*merged\\s*\\)",
+        "patterns": ["==\\s*null", "WARN|warn|回退|fallback"]
+      },
+      "evidence": "0.3.538：修饰器把配方变 dummy ⇒ modifyRecipe 返回 null ⇒ 合并模式整批失败。",
+      "fix": "返回 null 时退掉冲突配方取最大可行子集，并打 WARN。"
+    },
+    {
+      "id": "W03",
+      "title": "开批前必须检查输出空间或明确短路",
+      "severity": "warn",
+      "scope": {"files": ["src/main/java/com/gtlmodular/common/machine/engine/BatchFinder.java"]},
+      "check": {
+        "type": "required",
+        "when": "findForType\\s*\\(",
+        "patterns": ["matchRecipeOutput|outputBus|输出仓"]
+      },
+      "evidence": "0.3.572：内核缺陷 #1，不检查输出空间导致吞料。",
+      "fix": "开批前调用 matchRecipeOutput；无输出仓机器需显式注明只看输入的口径。"
+    },
+    {
+      "id": "W04",
+      "title": "changeEnergy 返回值不得静默丢弃",
+      "severity": "warn",
+      "scope": {"globs": ["src/main/java/com/gtlmodular/common/machine/engine/**/*.java"]},
+      "check": {
+        "type": "forbidden",
+        "patterns": ["(?m)^[ \\t]*[A-Za-z_$][\\w$]*\\.changeEnergy\\s*\\([^;]*\\);[ \\t]*$"]
+      },
+      "evidence": "0.3.572：仓满丢电，changeEnergy 实际接受量未回扣。",
+      "fix": "接收 return 值并按实际值扣账。"
+    },
+    {
+      "id": "W05",
+      "title": "不得向共享 recipe.data 写时长或判重键",
+      "severity": "warn",
+      "scope": {"globs": ["src/main/java/com/gtlmodular/mixin/**/*.java", "src/main/java/com/gtlmodular/common/machine/engine/**/*.java"]},
+      "check": {
+        "type": "forbidden",
+        "patterns": ["recipe\\.data\\s*\\.\\s*(?:put|remove|clear)"]
+      },
+      "evidence": "0.3.491：加速/超频仓写 recipe.data 污染无仓机器，时长变成 11/72000000 s。",
+      "fix": "状态写在机器/部件侧，不改共享 GTRecipe.data。"
+    },
+    {
+      "id": "W06",
+      "title": "Long.MIN_VALUE 时间差必须防溢出",
+      "severity": "warn",
+      "scope": {"globs": ["src/main/java/com/gtlmodular/common/machine/engine/**/*.java"]},
+      "check": {"type": "custom", "name": "unguarded_min_value"},
+      "evidence": "0.3.550：lastXxxAt=Long.MIN_VALUE 直接相减导致首打必丢。",
+      "fix": "先判 lastXxxAt > 0 或非哨兵，再计算 now - lastXxxAt。"
+    }
+  ]
+}
