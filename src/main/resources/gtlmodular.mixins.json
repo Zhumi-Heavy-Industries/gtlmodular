@@ -23,6 +23,9 @@
         "gtladditions.MutableRecipesLogicGainHatchMixin",
         "gtladditions.ExoticChemicalTierCoilMixin",
         "AdaptiveNetTerminalMixin",
+        "AdaptiveTerminalAccessor",
+        "AdaptiveBoostStatusPanelMixin",
+        "ComponentPanelWidgetAccessor",
         "order.TerminalTempPatternMixin",
         "order.TerminalOrderCpuMixin",
         "order.TerminalOrderEcoCpuMixin"

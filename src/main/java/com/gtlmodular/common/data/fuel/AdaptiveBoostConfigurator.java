@@ -8,8 +8,7 @@ import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
 import com.lowdragmc.lowdraglib.gui.widget.SlotWidget;
 import com.lowdragmc.lowdraglib.gui.widget.Widget;
 import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
-import com.gregtechceu.gtceu.api.machine.trait.NotifiableItemStackHandler;
-import com.lowdragmc.lowdraglib.side.item.IItemTransfer;
+import com.lowdragmc.lowdraglib.misc.ItemStackTransfer;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -21,10 +20,10 @@ import net.minecraft.network.chat.Component;
  */
 public final class AdaptiveBoostConfigurator implements IFancyConfigurator {
 
-    private final NotifiableItemStackHandler accelerateSlot;
-    private final NotifiableItemStackHandler overclockSlot;
+    private final ItemStackTransfer accelerateSlot;
+    private final ItemStackTransfer overclockSlot;
 
-    public AdaptiveBoostConfigurator(NotifiableItemStackHandler accelerateSlot, NotifiableItemStackHandler overclockSlot) {
+    public AdaptiveBoostConfigurator(ItemStackTransfer accelerateSlot, ItemStackTransfer overclockSlot) {
         this.accelerateSlot = accelerateSlot;
         this.overclockSlot = overclockSlot;
     }
@@ -43,9 +42,9 @@ public final class AdaptiveBoostConfigurator implements IFancyConfigurator {
     public Widget createConfigurator() {
         WidgetGroup group = new WidgetGroup(0, 0, 82, 50);
         group.addWidget(new LabelWidget(9, 8, "gtlmodular.adaptive_hatch.gui.accelerate"));
-        group.addWidget(new SlotWidget((IItemTransfer) accelerateSlot, 0, 8, 24, true, true));
+        group.addWidget(new SlotWidget(accelerateSlot, 0, 8, 24, true, true));
         group.addWidget(new LabelWidget(47, 8, "gtlmodular.adaptive_hatch.gui.overclock"));
-        group.addWidget(new SlotWidget((IItemTransfer) overclockSlot, 0, 46, 24, true, true));
+        group.addWidget(new SlotWidget(overclockSlot, 0, 46, 24, true, true));
         return group;
     }
 }
