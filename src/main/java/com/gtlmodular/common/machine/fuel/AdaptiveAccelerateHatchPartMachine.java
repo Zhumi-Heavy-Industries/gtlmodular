@@ -14,7 +14,6 @@ import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
 import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
-import com.xingmot.gtmadvancedhatch.api.adaptivenet.ActiveAdaptiveNetStatistics;
 import com.xingmot.gtmadvancedhatch.api.adaptivenet.AdaptiveSlave;
 import com.xingmot.gtmadvancedhatch.api.adaptivenet.INetEndpoint;
 import com.xingmot.gtmadvancedhatch.common.data.AHItems;
@@ -170,7 +169,7 @@ public class AdaptiveAccelerateHatchPartMachine extends AccelerateHatchPartMachi
         if (isRemote()) {
             return;
         }
-        ActiveAdaptiveNetStatistics.decrement("energy", frequency, netUuid, SPECIAL, getBlockPos());
+        AdaptiveNetStats.decrement("energy", frequency, netUuid, SPECIAL, this);
         if (isBoundStick(stack)) {
             netUuid = Objects.requireNonNull(stack.getTag()).getUUID("adaptive_net_uuid");
             name = stack.getTag().getString("adaptive_net_name");
@@ -218,7 +217,7 @@ public class AdaptiveAccelerateHatchPartMachine extends AccelerateHatchPartMachi
             updNet = null;
         }
         super.onUnload();
-        ActiveAdaptiveNetStatistics.decrement("energy", frequency, netUuid, SPECIAL, getBlockPos());
+        AdaptiveNetStats.decrement("energy", frequency, netUuid, SPECIAL, this);
     }
 
     private void updateSubscription() {
@@ -241,14 +240,14 @@ public class AdaptiveAccelerateHatchPartMachine extends AccelerateHatchPartMachi
     }
 
     public void setNetUuid(UUID uuid) {
-        ActiveAdaptiveNetStatistics.decrement("energy", frequency, netUuid, SPECIAL, getBlockPos());
+        AdaptiveNetStats.decrement("energy", frequency, netUuid, SPECIAL, this);
         netUuid = uuid;
         markDirty();
         setConnect(adaptiveSlave.setUUIDAndFrequency(netUuid, frequency));
     }
 
     public void setFrequency(long frequency) {
-        ActiveAdaptiveNetStatistics.decrement("energy", this.frequency, netUuid, SPECIAL, getBlockPos());
+        AdaptiveNetStats.decrement("energy", this.frequency, netUuid, SPECIAL, this);
         this.frequency = frequency;
         markDirty();
         setConnect(adaptiveSlave.setUUIDAndFrequency(netUuid, frequency));
@@ -261,9 +260,9 @@ public class AdaptiveAccelerateHatchPartMachine extends AccelerateHatchPartMachi
         boolean was = isConnect;
         isConnect = connect && adaptiveSlave.isConnected();
         if (isConnect) {
-            ActiveAdaptiveNetStatistics.increment("energy", frequency, netUuid, SPECIAL, getBlockPos());
+            AdaptiveNetStats.increment("energy", frequency, netUuid, SPECIAL, this);
         } else {
-            ActiveAdaptiveNetStatistics.decrement("energy", frequency, netUuid, SPECIAL, getBlockPos());
+            AdaptiveNetStats.decrement("energy", frequency, netUuid, SPECIAL, this);
             netTier = 0;
             netPercent = 0;
         }
@@ -316,7 +315,7 @@ public class AdaptiveAccelerateHatchPartMachine extends AccelerateHatchPartMachi
         if (!key.isEmpty()
                 && (frequency != key.getLong("adaptive_net_frequency")
                 || !Objects.equals(netUuid, key.getUUID("adaptive_net_uuid")))) {
-            ActiveAdaptiveNetStatistics.decrement("energy", frequency, netUuid, SPECIAL, getBlockPos());
+            AdaptiveNetStats.decrement("energy", frequency, netUuid, SPECIAL, this);
             frequency = key.getLong("adaptive_net_frequency");
             netUuid = key.getUUID("adaptive_net_uuid");
         }
@@ -329,7 +328,7 @@ public class AdaptiveAccelerateHatchPartMachine extends AccelerateHatchPartMachi
             refreshController();
         }
         if (isConnect) {
-            ActiveAdaptiveNetStatistics.increment("energy", frequency, netUuid, SPECIAL, getBlockPos());
+            AdaptiveNetStats.increment("energy", frequency, netUuid, SPECIAL, this);
         }
         return !key.isEmpty();
     }
