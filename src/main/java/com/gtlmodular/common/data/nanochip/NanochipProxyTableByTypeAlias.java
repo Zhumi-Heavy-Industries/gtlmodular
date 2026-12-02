@@ -80,7 +80,7 @@ public final class NanochipProxyTableByTypeAlias {
         } catch (Throwable t) {
             if (!failureLogged) {
                 failureLogged = true;
-                GTLModular.warnOnce(
+                GTLModular.LOGGER.warn(
                     "[gtlmodular] 主机表 byType 别名：安装过程异常（已忽略，不影响启动）：{}", t.toString()
                 );
             }

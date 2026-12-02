@@ -29,7 +29,7 @@ public final class EnhcoreIvBufferRegistration {
         } catch (ClassNotFoundException e) {
 
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] IV 样板仓登记失败（已忽略，不影响启动）: {}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] IV 样板仓登记失败（已忽略，不影响启动）: {}", t.toString());
         }
     }
 }

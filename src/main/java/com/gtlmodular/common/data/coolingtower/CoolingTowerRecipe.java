@@ -84,7 +84,7 @@ public final class CoolingTowerRecipe {
             int ok = inject(GTRecipeTypes.ASSEMBLY_LINE_RECIPES, buildRecipe());
 
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 超级大冰箱：获取配方注入失败（已忽略，不影响启动）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 超级大冰箱：获取配方注入失败（已忽略，不影响启动）：{}", t.toString());
         }
     }
 
@@ -173,7 +173,7 @@ public final class CoolingTowerRecipe {
 
             return added;
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 超级大冰箱：补研究站配方失败（研究门可能无法解开）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 超级大冰箱：补研究站配方失败（研究门可能无法解开）：{}", t.toString());
             return 0;
         }
     }

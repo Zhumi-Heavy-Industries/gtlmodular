@@ -160,7 +160,7 @@ public final class BlackSunRenderer {
         } catch (Throwable failure) {
             if (!failureLogged) {
                 failureLogged = true;
-                GTLModular.errorOnce("[gtlmodular] 奈亚中央黑日：绘制失败，本次会话不再绘制" + "（机器本身不受影响）", failure);
+                GTLModular.LOGGER.error("[gtlmodular] 奈亚中央黑日：绘制失败，本次会话不再绘制" + "（机器本身不受影响）", failure);
             }
         }
     }

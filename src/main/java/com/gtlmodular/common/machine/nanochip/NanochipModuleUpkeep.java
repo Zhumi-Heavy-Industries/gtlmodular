@@ -394,7 +394,7 @@ public final class NanochipModuleUpkeep {
         try {
             return (IRecipeCapabilityHolder) (Object) machine;
         } catch (ClassCastException e) {
-            GTLModular.errorOnce("[gtlmodular] NAC 模块未实现 IRecipeCapabilityHolder", e);
+            GTLModular.LOGGER.error("[gtlmodular] NAC 模块未实现 IRecipeCapabilityHolder", e);
             return null;
         }
     }

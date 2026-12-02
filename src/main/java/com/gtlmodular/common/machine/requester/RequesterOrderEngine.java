@@ -234,7 +234,7 @@ public final class RequesterOrderEngine {
             machine.setSlotStatus(slot, RequesterMachine.STATUS_ORDERING);
             slotReason[slot] = "";
         } catch (Throwable t) {
-            GTLModular.warnOnce("[ME库存补充仓] 启动合成计算失败：{}", describe(key), t);
+            GTLModular.LOGGER.warn("[ME库存补充仓] 启动合成计算失败：{}", describe(key), t);
             fail(slot, gameTime, "计算启动失败");
             cancelPending();
         }

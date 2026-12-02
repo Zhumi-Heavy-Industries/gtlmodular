@@ -132,7 +132,7 @@ public class ThreadedRecipeLogic extends RecipeLogic
             } catch (Throwable t) {
                 original = null;
                 originalCreateFailed = true;
-                GTLModular.warnOnce(
+                GTLModular.LOGGER.warn(
                     "[gtlmodular] {} 的原逻辑无法创建（跨版本 mixin 强转），本机保持引擎模式：{}",
                     machine.self().getPos(),
                     t.toString()

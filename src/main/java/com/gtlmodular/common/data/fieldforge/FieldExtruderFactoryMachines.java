@@ -36,7 +36,7 @@ public final class FieldExtruderFactoryMachines {
         List<GTRecipeType> types = new ArrayList<>();
         GTRecipeType partsType = FieldExtruderPartsRecipeTypes.RECIPES();
         if (partsType == null) {
-            GTLModular.warnOnce("[gtlmodular] 跳过力场压模零件工厂：零部件加工配方表未注册");
+            GTLModular.LOGGER.warn("[gtlmodular] 跳过力场压模零件工厂：零部件加工配方表未注册");
             return;
         }
         types.add(partsType);

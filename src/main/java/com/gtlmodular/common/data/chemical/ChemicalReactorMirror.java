@@ -49,7 +49,7 @@ public final class ChemicalReactorMirror {
         try {
             install(event.getServer());
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 大型化学反应釜兼容镜像执行失败（已忽略，不影响启动）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 大型化学反应釜兼容镜像执行失败（已忽略，不影响启动）：{}", t.toString());
         }
     }
 

@@ -315,7 +315,7 @@ public final class GTLModularConfig {
             SPEC.save();
             return true;
         } catch (Throwable saveFailure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 奈亚中央黑日：总开关已切成 {}，但写回 config/gtlmodular-common.toml 失败" + "（本次会话仍生效，重进游戏会恢复成文件里的旧值）：{}",
                 value,
                 saveFailure.toString()

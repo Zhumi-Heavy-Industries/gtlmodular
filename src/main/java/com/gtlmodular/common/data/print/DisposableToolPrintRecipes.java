@@ -81,7 +81,7 @@ public final class DisposableToolPrintRecipes {
         try {
             buildIfNeeded();
             if (toolRecipes == null || toolRecipes.isEmpty()) {
-                GTLModular.warnOnce("[gtlmodular] 一次性工具 3D 打印：没有生成任何配方" + "（材料表为空或脆弱工具物品未注册？）");
+                GTLModular.LOGGER.warn("[gtlmodular] 一次性工具 3D 打印：没有生成任何配方" + "（材料表为空或脆弱工具物品未注册？）");
                 return;
             }
             byTypeMap = byType(server.getRecipeManager());
@@ -92,7 +92,7 @@ public final class DisposableToolPrintRecipes {
             installed = true;
 
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 一次性工具 3D 打印配方注入失败（已忽略，不影响启动）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 一次性工具 3D 打印配方注入失败（已忽略，不影响启动）：{}", t.toString());
         }
     }
 

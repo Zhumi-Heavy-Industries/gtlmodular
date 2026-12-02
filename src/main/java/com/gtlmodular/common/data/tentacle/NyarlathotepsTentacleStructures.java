@@ -2562,7 +2562,7 @@ public final class NyarlathotepsTentacleStructures {
     private static TraceabilityPredicate blocksOf(String namespace, String path) {
         Block block = blockById(new ResourceLocation(namespace, path));
         if (block == null) {
-            GTLModular.errorOnce(
+            GTLModular.LOGGER.error(
                 "[gtlmodular] 奈亚拉托提普之触结构：方块 {}/{} 取不到，退回惰性谓词（预览里该符号不显示具体方块）", namespace, path
             );
             return lazy(namespace, path);
@@ -2578,7 +2578,7 @@ public final class NyarlathotepsTentacleStructures {
 
     private static TraceabilityPredicate ability(PartAbility ability) {
         if (ability.getAllBlocks().isEmpty()) {
-            GTLModular.errorOnce(
+            GTLModular.LOGGER.error(
                 "[gtlmodular] 奈亚拉托提普之触结构：PartAbility[{}] 下没有任何方块（该能力退化为永不匹配）",
                 ability.getName()
             );
@@ -2660,7 +2660,7 @@ public final class NyarlathotepsTentacleStructures {
             () -> {
                 Block block = ForgeRegistries.BLOCKS.getValue(id);
                 if (block == null || block == Blocks.AIR) {
-                    GTLModular.errorOnce("[gtlmodular] 奈亚拉托提普之触结构：方块 {} 不存在（该符号退化为不判定）", id);
+                    GTLModular.LOGGER.error("[gtlmodular] 奈亚拉托提普之触结构：方块 {} 不存在（该符号退化为不判定）", id);
                     return new BlockInfo[0];
                 }
                 return new BlockInfo[] { BlockInfo.fromBlockState(block.defaultBlockState()) };

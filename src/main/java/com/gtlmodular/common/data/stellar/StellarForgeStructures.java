@@ -1095,7 +1095,7 @@ public final class StellarForgeStructures {
             () -> {
                 Block block = ForgeRegistries.BLOCKS.getValue(id);
                 if (block == null || block == Blocks.AIR) {
-                    GTLModular.errorOnce("[gtlmodular] 恒星炎炀锻炉结构：方块 {} 不存在（该符号退化为不判定）", id);
+                    GTLModular.LOGGER.error("[gtlmodular] 恒星炎炀锻炉结构：方块 {} 不存在（该符号退化为不判定）", id);
                     return new BlockInfo[0];
                 }
                 return new BlockInfo[] { BlockInfo.fromBlockState(block.defaultBlockState()) };

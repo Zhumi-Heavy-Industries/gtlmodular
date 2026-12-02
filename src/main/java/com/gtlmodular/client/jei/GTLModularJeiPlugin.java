@@ -100,7 +100,7 @@ public final class GTLModularJeiPlugin implements IModPlugin {
             );
 
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] JEI：登记主机分类配方失败（忽略）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] JEI：登记主机分类配方失败（忽略）：{}", t.toString());
         }
     }
 
@@ -218,7 +218,7 @@ public final class GTLModularJeiPlugin implements IModPlugin {
                 }
             }
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 读取 JEI 隐藏清单失败（跳过隐藏）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 读取 JEI 隐藏清单失败（跳过隐藏）：{}", t.toString());
             return new ArrayList<>();
         }
         return new ArrayList<>(out);

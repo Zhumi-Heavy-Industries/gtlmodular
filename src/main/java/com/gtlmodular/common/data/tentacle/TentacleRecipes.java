@@ -159,7 +159,7 @@ public final class TentacleRecipes {
             );
 
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 奈亚之触运行期配方注入失败（已忽略，不影响启动）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 奈亚之触运行期配方注入失败（已忽略，不影响启动）：{}", t.toString());
         }
     }
 
@@ -1029,7 +1029,7 @@ public final class TentacleRecipes {
 
             return added;
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] {}：补研究站配方失败（研究门可能无法解开）：{}", label, t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] {}：补研究站配方失败（研究门可能无法解开）：{}", label, t.toString());
             return 0;
         }
     }
@@ -1058,7 +1058,7 @@ public final class TentacleRecipes {
         try {
             return inject(type, factory.get());
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 奈亚之触：构建 {} 配方失败（已忽略，不影响启动）：{}", label, t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 奈亚之触：构建 {} 配方失败（已忽略，不影响启动）：{}", label, t.toString());
             return 0;
         }
     }

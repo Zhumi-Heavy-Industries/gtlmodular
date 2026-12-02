@@ -80,7 +80,7 @@ public final class SpaceOreRecipeMirror {
                 handled = true;
             } catch (Throwable t) {
                 handleFailed = true;
-                GTLModular.warnOnce("[gtlmodular] 天基矿石处理厂配方镜像执行失败（已忽略，不影响游戏）：{}", t.toString());
+                GTLModular.LOGGER.warn("[gtlmodular] 天基矿石处理厂配方镜像执行失败（已忽略，不影响游戏）：{}", t.toString());
             }
         }
     }
@@ -143,7 +143,7 @@ public final class SpaceOreRecipeMirror {
             }
         }
         if (copies.isEmpty()) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 天基矿石处理厂配方镜像结果：源 {} {} 条 → 目标 {} 0 条，失败 {} 条。",
                 source.registryName,
                 sources.size(),

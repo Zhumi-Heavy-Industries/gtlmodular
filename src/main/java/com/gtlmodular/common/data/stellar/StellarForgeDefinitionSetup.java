@@ -41,7 +41,7 @@ public final class StellarForgeDefinitionSetup {
         }
         MachineDefinition definition = GTRegistries.MACHINES.get(GTCEu.id("stellar_forge"));
         if (!(definition instanceof MultiblockMachineDefinition stellarForge)) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 找不到 gtceu:stellar_forge（gtlcore 未加载？）⇒ 恒星炎炀锻炉换机/换描述跳过"
             );
             return;

@@ -368,7 +368,7 @@ public final class GTLModularMachines {
         ModuleKind kind = ModuleKind.BLAST;
         GTRecipeType recipeType = GTRegistries.RECIPE_TYPES.get(kind.recipeTypeId());
         if (recipeType == null) {
-            GTLModular.warnOnce("[gtlmodular] 模块A 配方表 {} 未注册，退回电力高炉", kind.recipeTypeId());
+            GTLModular.LOGGER.warn("[gtlmodular] 模块A 配方表 {} 未注册，退回电力高炉", kind.recipeTypeId());
             recipeType = GTRecipeTypes.BLAST_RECIPES;
         }
         MOLTEN_BLAST_MODULE = REGISTRATE
@@ -393,7 +393,7 @@ public final class GTLModularMachines {
         ModuleKind kind = ModuleKind.STAR_CORE_STRIPPER;
         GTRecipeType recipeType = GTRegistries.RECIPE_TYPES.get(kind.recipeTypeId());
         if (recipeType == null) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 跳过模块B {}：配方表 {} 未注册", kind.machineId(), kind.recipeTypeId()
             );
             return;
@@ -424,7 +424,7 @@ public final class GTLModularMachines {
         ModuleKind kind = ModuleKind.SPACE_ORE_PROCESSOR;
         GTRecipeType recipeType = GTRegistries.RECIPE_TYPES.get(kind.recipeTypeId());
         if (recipeType == null) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 跳过模块C {}：配方表 {} 未注册", kind.machineId(), kind.recipeTypeId()
             );
             return;

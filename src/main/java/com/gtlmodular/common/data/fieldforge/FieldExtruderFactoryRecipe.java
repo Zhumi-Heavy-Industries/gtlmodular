@@ -83,7 +83,7 @@ public final class FieldExtruderFactoryRecipe {
             int ok = inject(GTRecipeTypes.ASSEMBLY_LINE_RECIPES, buildRecipe());
 
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 力场压模零件工厂：获取配方注入失败（已忽略，不影响启动）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 力场压模零件工厂：获取配方注入失败（已忽略，不影响启动）：{}", t.toString());
         }
     }
 
@@ -175,7 +175,7 @@ public final class FieldExtruderFactoryRecipe {
 
             return added;
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 力场压模零件工厂：补研究站配方失败（研究门可能无法解开）：{}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 力场压模零件工厂：补研究站配方失败（研究门可能无法解开）：{}", t.toString());
             return 0;
         }
     }

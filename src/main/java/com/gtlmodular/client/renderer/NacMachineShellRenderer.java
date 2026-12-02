@@ -582,7 +582,7 @@ public final class NacMachineShellRenderer {
     private static boolean failGeometry(String reason) {
         geometryFailure = reason;
         if (GEOMETRY_WARN.getAndDecrement() > 0) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] NAC 机器外壳罩：几何解析失败 —— {}（本帧起不画罩子，" + "外观 = 现状；下一次资源重载会重试。请把这条日志回传。）",
                 reason
             );

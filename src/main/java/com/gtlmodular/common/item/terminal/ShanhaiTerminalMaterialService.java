@@ -794,7 +794,7 @@ public final class ShanhaiTerminalMaterialService {
     private void giveOrDrop(ServerPlayer player, AEKey key, BigInteger amount) {
         if (player == null || key == null || amount == null || amount.signum() <= 0) return;
         if (!(key instanceof AEItemKey itemKey)) {
-            GTLModular.warnOnce("[哦鲸鲸终端] AE 余量无法回收（非物品键）: {} x{}", key, amount);
+            GTLModular.LOGGER.warn("[哦鲸鲸终端] AE 余量无法回收（非物品键）: {} x{}", key, amount);
             return;
         }
         long remaining = amount.min(BigInteger.valueOf(Long.MAX_VALUE)).longValue();

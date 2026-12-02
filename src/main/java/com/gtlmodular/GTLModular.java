@@ -42,23 +42,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Method;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Mod(GTLModular.MOD_ID)
 public final class GTLModular {
 
     public static final String MOD_ID = "gtlmodular";
-    private static final Logger LOGGER = LoggerFactory.getLogger("GTL-Modular");
-    private static final Set<String> REPORTED_FAILURES = ConcurrentHashMap.newKeySet();
-
-    public static void warnOnce(String message, Object... args) {
-        if (REPORTED_FAILURES.add(message)) LOGGER.warn(message, args);
-    }
-
-    public static void errorOnce(String message, Object... args) {
-        if (REPORTED_FAILURES.add(message)) LOGGER.error(message, args);
-    }
+    public static final Logger LOGGER = LoggerFactory.getLogger("GTL-Modular");
 
     public GTLModular() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
@@ -136,7 +125,7 @@ public final class GTLModular {
             String c = System.getProperty("mixin.checks");
             boolean tolerant = "true".equalsIgnoreCase(m) || "false".equalsIgnoreCase(c);
             if (!tolerant) {
-                warnOnce(
+                LOGGER.warn(
                     "[gtlmodular] 检测到 gtl_enhancedcore，但 {} 未启用「忽略缺失 mixin 目标」开关" +
                         "（需要 -Dmixin.env.ignoreRequired=true 或 -Dmixin.checks=false）" +
                         " ⇒ 本次不注入 enhancedcore 兼容 mixin（闸门①/②的放行不会生效）。",
@@ -153,13 +142,13 @@ public final class GTLModular {
 
                 return;
             }
-            warnOnce(
+            LOGGER.warn(
                 "[gtlmodular] 未找到 MixinConfigs.register(String) ⇒ {} 未加载。",
                 ENHANCEDCORE_MIXIN_CONFIG
             );
         } catch (Throwable t) {
             // 兼容补丁失败绝不影响本体加载
-            warnOnce("[gtlmodular] enhancedcore 兼容 mixin 注册失败（已忽略）：{}", t.toString());
+            LOGGER.warn("[gtlmodular] enhancedcore 兼容 mixin 注册失败（已忽略）：{}", t.toString());
         }
     }
 }

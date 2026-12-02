@@ -437,7 +437,7 @@ public class NanochipAssemblyComplexMachine extends GTLAddWorkableElectricMultip
             return;
         }
         this.lastGridUserLogTick = now;
-        GTLModular.warnOnce(
+        GTLModular.LOGGER.warn(
             "[gtlmodular] NAC @{} \u7535\u7f51\u53d6\u7535\u4e0d\u53ef\u7528\uff08{}\uff09\uff1a\u672c\u673a\u6ca1\u6709\u8bb0\u5f55\u5230\u653e\u7f6e\u8005 UUID\uff08\u65e7\u5b58\u6863\u8bfb\u6863 / \u975e\u73a9\u5bb6\u653e\u7f6e\uff09\u3002\u2605 \u672c\u673a\u5df2\u81ea\u52a8\u9000\u56de\u3010\u5fc5\u987b\u6709\u80fd\u6e90\u4ed3\u3011\u7684\u8001\u884c\u4e3a\uff0c\u4e0d\u4f1a\u9759\u9ed8\u4e0d\u53d6\u7535\u3002\u6062\u590d\u529e\u6cd5\uff1a\u62c6\u653e\u4e00\u6b21\u63a7\u5236\u5668\u628a\u653e\u7f6e\u8005\u91cd\u65b0\u767b\u8bb0\uff0c\u5e76\u786e\u8ba4 config \u91cc nanochipComplex.gridPower.enabled = true\u3002\uff08\u6ca1\u6709\u80fd\u6e90\u4ed3\u7684\u673a\u5668\u5728\u6062\u590d\u524d\u4f1a\u539f\u5730\u7b49\u7535\uff0c\u4e0d\u9000\u8fdb\u5ea6\u3001\u4e0d\u6389\u6599\uff09",
             (Object) this.getPos(),
             (Object) site
@@ -1391,7 +1391,7 @@ public class NanochipAssemblyComplexMachine extends GTLAddWorkableElectricMultip
             iModularMachineModule.removeFromHost(this);
         }
         if (this.modules.size() != recomputed.size() || !this.modules.containsAll(recomputed)) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] NAC @{} \u6a21\u5757\u96c6\u5408\u6536\u655b\u5f02\u5e38\uff1a\u96c6\u5408 {} \u4e2a / \u672c\u6b21\u91cd\u7b97 {} \u4e2a\uff08\u9884\u671f\u76f8\u7b49\uff09",
                 new Object[] { this.getPos(), this.modules.size(), recomputed.size() }
             );

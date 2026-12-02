@@ -117,7 +117,7 @@ public final class StellarForgeFxClient {
             IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
             modBus.addListener(StellarForgeFxClient::onRegisterShaders);
         } catch (Throwable throwable) {
-            GTLModular.warnOnce("[gtlmodular] 恒星炎炀锻炉漩涡特效：shader 注册接线失败，将退化为几何兜底", throwable);
+            GTLModular.LOGGER.warn("[gtlmodular] 恒星炎炀锻炉漩涡特效：shader 注册接线失败，将退化为几何兜底", throwable);
         }
         try {
             IEventBus gameBus = MinecraftForge.EVENT_BUS;
@@ -127,7 +127,7 @@ public final class StellarForgeFxClient {
             gameBus.addListener(StellarForgeFxClient::onRenderLevelStageFallback);
 
         } catch (Throwable throwable) {
-            GTLModular.errorOnce("[gtlmodular] 恒星炎炀锻炉漩涡特效：客户端事件接线失败，特效将不显示", throwable);
+            GTLModular.LOGGER.error("[gtlmodular] 恒星炎炀锻炉漩涡特效：客户端事件接线失败，特效将不显示", throwable);
         }
     }
 
@@ -135,7 +135,7 @@ public final class StellarForgeFxClient {
         try {
             MachineDefinition definition = GTRegistries.MACHINES.get(STELLAR_FORGE);
             if (definition == null) {
-                GTLModular.warnOnce(
+                GTLModular.LOGGER.warn(
                     "[gtlmodular] 找不到机器定义 {} ⇒ 恒星炎炀锻炉外观渲染器未挂载" + "（gtlcore 未加载？）",
                     STELLAR_FORGE
                 );
@@ -147,7 +147,7 @@ public final class StellarForgeFxClient {
             rendererAttached = true;
 
         } catch (Throwable throwable) {
-            GTLModular.errorOnce("[gtlmodular] 挂载恒星炎炀锻炉外观渲染器失败（只影响外观）", throwable);
+            GTLModular.LOGGER.error("[gtlmodular] 挂载恒星炎炀锻炉外观渲染器失败（只影响外观）", throwable);
         }
     }
 
@@ -175,7 +175,7 @@ public final class StellarForgeFxClient {
             );
 
         } catch (Throwable throwable) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 编译 shader {} 失败 ⇒ 漩涡特效退化为几何兜底", VORTEX_SHADER, throwable
             );
         }
@@ -477,7 +477,7 @@ public final class StellarForgeFxClient {
             }
             if (!loggedNebulaFailure) {
                 loggedNebulaFailure = true;
-                GTLModular.errorOnce("[gtlmodular] 恒星炎炀锻炉特效：星云层绘制失败", failure);
+                GTLModular.LOGGER.error("[gtlmodular] 恒星炎炀锻炉特效：星云层绘制失败", failure);
             }
         }
     }

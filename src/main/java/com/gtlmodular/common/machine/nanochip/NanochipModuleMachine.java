@@ -481,7 +481,7 @@ public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
                 writable.add(handler);
             }
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] NAC 模块 @{} 注册主机供电处理器失败：{}", getPos(), t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] NAC 模块 @{} 注册主机供电处理器失败：{}", getPos(), t.toString());
         }
     }
 

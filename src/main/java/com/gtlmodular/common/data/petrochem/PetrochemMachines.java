@@ -45,7 +45,7 @@ public final class PetrochemMachines {
     private static void registerPetrochemicalPlant() {
         GTRecipeType recipeType = GTRegistries.RECIPE_TYPES.get(new ResourceLocation("gtceu", "petrochemical_plant"));
         if (recipeType == null) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 跳过集成石油化工处理工厂：配方表 gtceu:petrochemical_plant " + "未注册（gtlcore 缺失？）"
             );
             return;
@@ -80,7 +80,7 @@ public final class PetrochemMachines {
     private static void registerFuelRefiningComplex() {
         GTRecipeType recipeType = GTRegistries.RECIPE_TYPES.get(new ResourceLocation("gtceu", "fuel_refining"));
         if (recipeType == null) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 跳过燃料精炼复合体：配方表 gtceu:fuel_refining " + "未注册（gtlcore 缺失？）"
             );
             return;

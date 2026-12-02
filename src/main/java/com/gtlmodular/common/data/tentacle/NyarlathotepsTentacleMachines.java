@@ -43,7 +43,7 @@ public final class NyarlathotepsTentacleMachines {
         for (ResourceLocation id : RECIPE_TYPE_IDS) {
             GTRecipeType type = GTRegistries.RECIPE_TYPES.get(id);
             if (type == null) {
-                GTLModular.warnOnce("[gtlmodular] 奈亚拉托提普之触：配方表 {} 未注册，跳过", id);
+                GTLModular.LOGGER.warn("[gtlmodular] 奈亚拉托提普之触：配方表 {} 未注册，跳过", id);
             } else {
                 types.add(type);
             }

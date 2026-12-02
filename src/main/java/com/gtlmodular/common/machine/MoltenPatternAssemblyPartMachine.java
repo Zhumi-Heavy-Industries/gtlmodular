@@ -387,7 +387,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             }
 
         } catch (Throwable t) {
-            GTLModular.warnOnce("[gtlmodular] 样板仓容量回填失败（已忽略，不影响读档）: {}", t.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 样板仓容量回填失败（已忽略，不影响读档）: {}", t.toString());
         }
     }
 
@@ -2196,7 +2196,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         try {
             autoSwitchTickInner();
         } catch (Throwable failure) {
-            GTLModular.warnOnce("[gtlmodular] 样板总成自动切换失败", failure);
+            GTLModular.LOGGER.warn("[gtlmodular] 样板总成自动切换失败", failure);
         }
     }
 
@@ -3067,7 +3067,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         } catch (Throwable failure) {
             if (!foaBridgeWarned) {
                 foaBridgeWarned = true;
-                GTLModular.warnOnce(
+                GTLModular.LOGGER.warn(
                     "[gtlmodular] 神锻模式: 调用 gtladditions 的 FOA 改写失败，" + "改用内置「仅输出×N」兜底（{}）",
                     failure.toString()
                 );
@@ -3513,7 +3513,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 wrote = true;
             }
         } catch (Throwable failure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 猪咪样板总成归档：第 {} 槽催化剂写入失败（该槽催化剂保持原样）pos={} 原因={}",
                 slot + 1,
                 getPos(),
@@ -3620,7 +3620,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
                 } catch (Throwable ignored) {}
             }
         } catch (Throwable failure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 猪咪样板总成归档：清空样板失败（已尽力而为）pos={} 原因={}",
                 getPos(),
                 failure.toString()
@@ -4034,7 +4034,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         } catch (Throwable failure) {
             this.boundModeType = null;
             this.boundModePendingResolve = false;
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 猪咪样板总成：绑定模式读档失败（已忽略，按未绑定处理）pos={} 原因={}",
                 getPos(),
                 failure.toString()
@@ -4118,7 +4118,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             rewriteCacheBuilt = false;
             markPatternTableStale("读档设置落盘(片E)");
         } catch (Throwable failure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 猪咪样板总成：视图改写设置读档失败（已忽略，按默认值）pos={} 原因={}",
                 getPos(),
                 failure.toString()
@@ -5351,7 +5351,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             long nowMs = System.currentTimeMillis();
             if (nowMs - lastCatalystWarnTick >= 30_000L) {
                 lastCatalystWarnTick = nowMs;
-                GTLModular.warnOnce(
+                GTLModular.LOGGER.warn(
                     "[gtlmodular] 库存催化剂巡检异常（已吞掉，不影响机器）：pos={} {}",
                     getPos(),
                     failure.toString()

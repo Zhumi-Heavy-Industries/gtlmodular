@@ -25,8 +25,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class DualFluidTax {
 
@@ -166,8 +164,7 @@ public final class DualFluidTax {
         return (long) Math.ceil(amount);
     }
 
-    // ---- 流体（命中即缓存；无效 id 的报错只打一次，避免每台机器每秒刷日志） ----
-    private static final Set<String> WARNED_FLUID_IDS = ConcurrentHashMap.newKeySet();
+    // ---- 流体（命中即缓存） ----
     private static String cachedLavaId;
     private static Fluid cachedLava;
     private static String cachedBlazeId;
@@ -178,8 +175,8 @@ public final class DualFluidTax {
             return null;
         }
         Fluid fluid = ForgeRegistries.FLUIDS.getValue(new ResourceLocation(id));
-        if (fluid == null && WARNED_FLUID_IDS.add(id)) {
-            GTLModular.errorOnce("[gtlmodular] 税流体配置无效或未加载: {}（同类报错已抑制）", id);
+        if (fluid == null) {
+            GTLModular.LOGGER.error("[gtlmodular] 税流体配置无效或未加载: {}", id);
         }
         return fluid;
     }
@@ -242,7 +239,7 @@ public final class DualFluidTax {
         try {
             return (IRecipeCapabilityHolder) (Object) machine;
         } catch (ClassCastException e) {
-            GTLModular.errorOnce("[gtlmodular] 机器未实现 IRecipeCapabilityHolder", e);
+            GTLModular.LOGGER.error("[gtlmodular] 机器未实现 IRecipeCapabilityHolder", e);
             return null;
         }
     }

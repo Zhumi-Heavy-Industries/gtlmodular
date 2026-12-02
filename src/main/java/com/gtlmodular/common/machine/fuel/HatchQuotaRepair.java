@@ -5,7 +5,9 @@ import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.pattern.predicates.PredicateBlocks;
 import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import com.gtlmodular.common.data.fuel.AccelerateHatches;
 import com.gtlmodular.common.data.fuel.OverclockHatches;
@@ -22,6 +24,10 @@ public final class HatchQuotaRepair {
     private static final int ACCELERATE = 0;
     private static final int OVERCLOCK = 1;
     private static final int THREAD = 2;
+
+    private static final ResourceLocation EXOTIC_CHEMICAL_COMPLEX = ResourceLocation.tryParse(
+        "gtladditions:exotic_chemical_complex"
+    );
 
     private HatchQuotaRepair() {}
 
@@ -127,6 +133,21 @@ public final class HatchQuotaRepair {
         }
     }
 
+    private static boolean isExoticChemicalController(TraceabilityPredicate cell) {
+        if (!cell.isController) {
+            return false;
+        }
+        for (SimplePredicate simple : cell.common) {
+            if (
+                simple instanceof PredicateBlocks blocks && blocks.blocks != null && blocks.blocks.length == 1 &&
+                    EXOTIC_CHEMICAL_COMPLEX.equals(ForgeRegistries.BLOCKS.getKey(blocks.blocks[0]))
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void normalizePattern(BlockPattern pattern, boolean addAccelerate) {
         if (ExtendHatchPredicate.inExtendBuild()) {
             return;
@@ -146,6 +167,10 @@ public final class HatchQuotaRepair {
                 for (TraceabilityPredicate cell : row) {
                     if (cell == null) {
                         continue;
+                    }
+                    // 异星化工复合体的升级层不允许使用带数量限制的仓位。
+                    if (addAccelerate && isExoticChemicalController(cell)) {
+                        addAccelerate = false;
                     }
                     for (SimplePredicate simple : cell.limited) {
                         if (!isGainHatch(simple) || !seen.add(simple)) {

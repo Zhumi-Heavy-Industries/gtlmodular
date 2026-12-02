@@ -92,7 +92,7 @@ public final class BlackSunClient {
             IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
             modBus.addListener(BlackSunClient::onRegisterShaders);
         } catch (Throwable throwable) {
-            GTLModular.errorOnce("[gtlmodular] 奈亚中央黑日：shader 注册接线失败，黑日将不显示", throwable);
+            GTLModular.LOGGER.error("[gtlmodular] 奈亚中央黑日：shader 注册接线失败，黑日将不显示", throwable);
         }
         try {
             IEventBus gameBus = MinecraftForge.EVENT_BUS;
@@ -102,7 +102,7 @@ public final class BlackSunClient {
             InstabilityToggleKeybind.init();
 
         } catch (Throwable throwable) {
-            GTLModular.errorOnce("[gtlmodular] 奈亚中央黑日：客户端事件接线失败，黑日将不显示", throwable);
+            GTLModular.LOGGER.error("[gtlmodular] 奈亚中央黑日：客户端事件接线失败，黑日将不显示", throwable);
         }
     }
 
@@ -118,7 +118,7 @@ public final class BlackSunClient {
             );
 
         } catch (Throwable throwable) {
-            GTLModular.errorOnce(
+            GTLModular.LOGGER.error(
                 "[gtlmodular] 奈亚中央黑日：编译 shader {} 失败 ⇒ 黑日不显示", BLACK_SUN_SHADER, throwable
             );
         }
@@ -345,7 +345,7 @@ public final class BlackSunClient {
         } catch (Throwable failure) {
             if (!loggedRenderFailure) {
                 loggedRenderFailure = true;
-                GTLModular.errorOnce("[gtlmodular] 奈亚中央黑日：绘制入口失败，本次会话不再报错", failure);
+                GTLModular.LOGGER.error("[gtlmodular] 奈亚中央黑日：绘制入口失败，本次会话不再报错", failure);
             }
         }
     }

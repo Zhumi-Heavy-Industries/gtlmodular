@@ -35,7 +35,7 @@ public final class ComponentAssemblerMachines {
     public static void register() {
         GTRecipeType recipeType = GTRegistries.RECIPE_TYPES.get(COMPONENT_ASSEMBLY_LINE_TYPE);
         if (recipeType == null) {
-            GTLModular.warnOnce("[gtlmodular] 跳过部件组装机：配方表 {} 未注册", COMPONENT_ASSEMBLY_LINE_TYPE);
+            GTLModular.LOGGER.warn("[gtlmodular] 跳过部件组装机：配方表 {} 未注册", COMPONENT_ASSEMBLY_LINE_TYPE);
             return;
         }
 

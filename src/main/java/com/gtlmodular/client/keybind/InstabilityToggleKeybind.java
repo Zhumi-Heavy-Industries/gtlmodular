@@ -58,7 +58,7 @@ public final class InstabilityToggleKeybind {
             toggleKey = null;
             if (!loggedFailure) {
                 loggedFailure = true;
-                GTLModular.warnOnce("[gtlmodular] 奈亚中央黑日：游戏内开关注册失败（改用配置文件控制）", throwable);
+                GTLModular.LOGGER.warn("[gtlmodular] 奈亚中央黑日：游戏内开关注册失败（改用配置文件控制）", throwable);
             }
         }
     }

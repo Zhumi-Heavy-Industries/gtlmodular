@@ -1343,7 +1343,7 @@ public final class NanochipComplexPattern {
                     }
                     int len = Math.min(content.length(), room);
                     if (len < content.length()) {
-                        GTLModular.errorOnce(
+                        GTLModular.LOGGER.error(
                             "[gtlmodular] decode: 内容过长（{} > {}），已截断：\"{}\"",
                             content.length(),
                             room,

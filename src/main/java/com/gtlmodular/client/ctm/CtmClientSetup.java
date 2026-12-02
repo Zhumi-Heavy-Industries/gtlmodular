@@ -141,7 +141,7 @@ public final class CtmClientSetup {
         // 否则会出现"自己换了 sprite、邻居不认它"的单侧连接（外观 = 连了一半的缝）。
         String hullMismatch = CtmHullGroup.hullViewMismatch();
         if (hullMismatch != null) {
-            GTLModular.errorOnce(
+            GTLModular.LOGGER.error(
                 "[gtlmodular] CTM: 机器外壳白名单的两个视图不一致：{} —— 这会造成" +
                     "「自己换了 sprite、邻居不认它」的单侧连接；请检查 CtmHullGroup.MACHINE_HULL_IDS 与注册处。",
                 hullMismatch
@@ -241,7 +241,7 @@ public final class CtmClientSetup {
 
     private static void assertTableSize(String name, int actual, int expected) {
         if (actual != expected) {
-            GTLModular.errorOnce(
+            GTLModular.LOGGER.error(
                 "[gtlmodular] CTM: 内部不一致 —— {} 表里有 {} 条，本轮只包装了 {} 条" + "（要么重载没清空（线性泄漏），要么有别的代码往表里加）；功能仍可用但请回传这条日志。",
                 name,
                 actual,

@@ -34,7 +34,7 @@ public final class SmallPcbFactoryMachines {
     public static void register() {
         GTRecipeType recipeType = GTRegistries.RECIPE_TYPES.get(PCB_FACTORY_RECIPES);
         if (recipeType == null) {
-            GTLModular.warnOnce("[gtlmodular] 跳过小型PCB工厂：配方表 {} 未注册", PCB_FACTORY_RECIPES);
+            GTLModular.LOGGER.warn("[gtlmodular] 跳过小型PCB工厂：配方表 {} 未注册", PCB_FACTORY_RECIPES);
             return;
         }
 

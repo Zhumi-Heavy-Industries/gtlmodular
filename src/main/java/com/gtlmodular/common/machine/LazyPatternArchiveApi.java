@@ -133,7 +133,7 @@ public final class LazyPatternArchiveApi {
                 new Object[] { payload.patternCount, consumed }
             );
         } catch (Throwable failure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 样板仓归档：复制失败（源机未改动）pos={} 原因={}", target.pos(), failure.toString()
             );
             return new StampResult(false, "gtlmodular.pattern_assembly.archive.result.error", null);
@@ -181,7 +181,7 @@ public final class LazyPatternArchiveApi {
                 new Object[] { payload.patternCount }
             );
         } catch (Throwable failure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 样板仓归档：剪切异常（已中止）pos={} 原因={}", target.pos(), failure.toString()
             );
             return new StampResult(false, "gtlmodular.pattern_assembly.archive.result.error", null);
@@ -232,7 +232,7 @@ public final class LazyPatternArchiveApi {
             target.afterBulkChange();
             return new StampResult(true, result.messageKey, result.messageArgs);
         } catch (Throwable failure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 样板仓归档：粘贴异常（已中止，目标机按操作前）pos={} 原因={}",
                 target.pos(),
                 failure.toString()

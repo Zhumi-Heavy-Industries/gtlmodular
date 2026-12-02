@@ -325,7 +325,7 @@ public final class CoolingTowerCondensationCenterStructures {
     private static TraceabilityPredicate blocksOf(String namespace, String path) {
         Block block = blockOr(namespace, path, null);
         if (block == null) {
-            GTLModular.errorOnce(
+            GTLModular.LOGGER.error(
                 "[gtlmodular] 冷却塔冷凝中枢结构：方块 {}/{} 取不到（该符号退化为永不匹配）", namespace, path
             );
             ResourceLocation id = new ResourceLocation(namespace, path);

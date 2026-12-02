@@ -347,7 +347,7 @@ public final class TerminalFonts {
             awtFailed = true;
             if (!colorWarned) {
                 colorWarned = true;
-                GTLModular.warnOnce("[TerminalFonts] AWT 文字失败，回退 MC 字体: {}", t.toString());
+                GTLModular.LOGGER.warn("[TerminalFonts] AWT 文字失败，回退 MC 字体: {}", t.toString());
             }
             return false;
         }

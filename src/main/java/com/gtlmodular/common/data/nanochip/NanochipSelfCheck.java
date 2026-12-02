@@ -59,7 +59,7 @@ public final class NanochipSelfCheck {
             configChecks(out);
         } catch (Throwable t) {
             out.add("✗ 自检过程本身出错: " + t);
-            GTLModular.warnOnce("[gtlmodular] NAC 自检失败", t);
+            GTLModular.LOGGER.warn("[gtlmodular] NAC 自检失败", t);
         }
         return out;
     }

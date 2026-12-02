@@ -418,7 +418,7 @@ public final class FieldExtruderFactoryStructures {
 
     private static TraceabilityPredicate ability(PartAbility ability) {
         if (ability.getAllBlocks().isEmpty()) {
-            GTLModular.errorOnce(
+            GTLModular.LOGGER.error(
                 "[gtlmodular] 力场压模零件工厂结构：PartAbility[{}] 下没有任何方块（该能力退化为永不匹配）",
                 ability.getName()
             );

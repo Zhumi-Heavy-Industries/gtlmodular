@@ -33,7 +33,7 @@ public final class WoodFactoryMachines {
     public static void register() {
         GTRecipeType recipeType = GTRegistries.RECIPE_TYPES.get(WoodFactoryRecipeTypes.WOOD_DISTILLATION_ID);
         if (recipeType == null) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 跳过集成木质生物质工厂：配方表 {} 未注册",
                 WoodFactoryRecipeTypes.WOOD_DISTILLATION_ID
             );

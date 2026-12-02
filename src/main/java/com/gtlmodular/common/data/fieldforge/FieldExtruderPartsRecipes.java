@@ -44,7 +44,7 @@ public final class FieldExtruderPartsRecipes {
     public static void addRecipes(Consumer<FinishedRecipe> provider) {
         GTRecipeType type = FieldExtruderPartsRecipeTypes.RECIPES();
         if (type == null) {
-            GTLModular.warnOnce("[gtlmodular] 零部件加工：配方表尚未注册，跳过配方生成");
+            GTLModular.LOGGER.warn("[gtlmodular] 零部件加工：配方表尚未注册，跳过配方生成");
             return;
         }
 
@@ -122,7 +122,7 @@ public final class FieldExtruderPartsRecipes {
                 builder.EUt(EUT).duration(DURATION).save(provider);
                 generated++;
             } catch (Throwable t) {
-                GTLModular.warnOnce(
+                GTLModular.LOGGER.warn(
                     "[gtlmodular] 零部件加工：生成 {} 的配方失败（已跳过）：{}", material.getName(), t.toString()
                 );
             }

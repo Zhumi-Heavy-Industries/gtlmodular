@@ -53,10 +53,10 @@ final class BatchIo {
             machine.afterWorking();
             recipe.postWorking(machine);
             if (!RecipeRunnerHelper.handleRecipeOutput(machine, recipe)) {
-                GTLModular.warnOnce("线程批次产物未完全输出 @{}", machine.self().getPos());
+                GTLModular.LOGGER.warn("线程批次产物未完全输出 @{}", machine.self().getPos());
             }
         } catch (Throwable failure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 线程批次收尾异常 @{}: {}", machine.self().getPos(), failure.toString()
             );
         }

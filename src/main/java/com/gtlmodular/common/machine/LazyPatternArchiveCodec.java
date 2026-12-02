@@ -229,7 +229,7 @@ public final class LazyPatternArchiveCodec {
             }
             return stamp;
         } catch (Throwable failure) {
-            GTLModular.warnOnce("[gtlmodular] 样板仓归档：档案序列化失败 原因={}", failure.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：档案序列化失败 原因={}", failure.toString());
             return null;
         }
     }
@@ -257,7 +257,7 @@ public final class LazyPatternArchiveCodec {
             }
             return read(root);
         } catch (Throwable failure) {
-            GTLModular.warnOnce("[gtlmodular] 样板仓归档：读档案失败（按空档处理）原因={}", failure.toString());
+            GTLModular.LOGGER.warn("[gtlmodular] 样板仓归档：读档案失败（按空档处理）原因={}", failure.toString());
             return null;
         }
     }
@@ -606,7 +606,7 @@ public final class LazyPatternArchiveCodec {
                 skipped
             );
         } catch (Throwable failure) {
-            GTLModular.warnOnce(
+            GTLModular.LOGGER.warn(
                 "[gtlmodular] 样板仓归档：粘贴异常（已中止）pos={} 原因={}",
                 machine == null ? "?" : machine.pos(),
                 failure.toString()
