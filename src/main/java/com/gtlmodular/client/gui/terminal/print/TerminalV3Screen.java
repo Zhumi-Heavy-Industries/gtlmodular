@@ -132,8 +132,9 @@ public final class TerminalV3Screen extends Screen {
         this.scale = Math.min((float) width / W, (float) height / H);
         this.originX = Math.round((width - W * scale) * 0.5f);
         this.originY = Math.round((height - H * scale) * 0.5f);
-        this.openedAt = System.nanoTime();
-        this.bootDone = false;
+        // 窗口 resize 会再次走 init()：启动序列只播一次，不能因为改窗口大小重播。
+        if (this.openedAt == 0L) this.openedAt = System.nanoTime();
+        this.bootDone = seconds >= T_TOTAL;
         loadState();
     }
 
@@ -432,8 +433,8 @@ public final class TerminalV3Screen extends Screen {
         float leverY = y + 20f;
         p.rect(leverX, leverY, 44f, 5f, 0x1F111214);
         p.rect(on ? leverX + 31f : leverX, leverY - 4f, 13f, 13f, on ? LIME : INK);
-        p.t(Fam.MONO, 10f, on ? "ON" : "OFF", x + w - 12f - 28f, y + 12f, 1f,
-                on ? INK : MUTE, on);
+        p.t(Fam.MONO, 10f, on ? "ON" : "OFF", x + w - 12f, y + 12f, 1f,
+                on ? INK : MUTE, true);
         p.hit(x, y, w, SW_H, () -> toggleFlag(i));
     }
 
@@ -554,8 +555,9 @@ public final class TerminalV3Screen extends Screen {
         p.rect(x + REPLACE_W - 14f - cw, y + 6f, cw, 18f, INK);
         p.outline(x + REPLACE_W - 14f - cw, y + 6f, cw, 18f, INVERSE);
         p.tm(Fam.SANS, 12f, close, x + REPLACE_W - 14f - cw + 10f, y + 9f, 0f, INVERSE);
-        p.hit(x + REPLACE_W - 14f - cw, y + 6f, cw, 18f, () -> replaceOpen = false);
+        // 命中表逆序匹配：先登记标题条拖拽，后登记「× 收起」，否则按钮点不到。
         p.hit(x, y, REPLACE_W, 30f, () -> beginDrag("replace"));
+        p.hit(x + REPLACE_W - 14f - cw, y + 6f, cw, 18f, () -> replaceOpen = false);
 
         float cy = y + 44f;
         for (int f = 0; f < FAM_KEYS.length; f++) {
@@ -680,17 +682,17 @@ public final class TerminalV3Screen extends Screen {
         if (coreAlpha > 0.01f) {
             p.a = coreAlpha;
             float cx = W * 0.5f;
-            p.t(Fam.MONO, 11f, "RHINE LAB // OBSIDIAN INVERSION", cx, H * 0.47f - 96f, 2.64f, LIME, true);
+            p.tc(Fam.MONO, 11f, "RHINE LAB // OBSIDIAN INVERSION", cx, H * 0.47f - 96f, 2.64f, LIME);
             p.tm(Fam.DISPLAY, 38f, "哦鲸鲸终端",
                     cx - p.w(Fam.DISPLAY, 38f, "哦鲸鲸终端", 0f) / 2f,
                     H * 0.47f - 70f, 0f, INVERSE, true);
-            p.t(Fam.MONO, 10f, "COLD BOOT SEQUENCE · SIGNATURE VERIFY · v0.3.532",
+            p.tc(Fam.MONO, 10f, "COLD BOOT SEQUENCE · SIGNATURE VERIFY · v0.3.532",
                     cx, H * 0.47f - 20f, 1.8f, MUTE);
             String phase = s < T_UNLOCK ? "SEALED // 0x00_VERIFY"
                     : s < T_ASSEMBLE ? "SWEEP // 0x01_LIME_INVERT"
                     : s < T_ASSEMBLE_END ? "UNFOLD // 0x02_ASSEMBLY_UI"
                     : "READY // 0x03_LINK_ESTABLISHED";
-            p.t(Fam.MONO, 12f, phase, cx, H * 0.47f + 20f, 2.4f, LIME);
+            p.tc(Fam.MONO, 12f, phase, cx, H * 0.47f + 20f, 2.4f, LIME);
             for (int i = 0; i < BAR_WIDTHS.length; i++) {
                 float by = H * 0.47f + 60f + i * 9f;
                 boolean lit = s >= 0.03f + i * 0.035f;
@@ -717,8 +719,10 @@ public final class TerminalV3Screen extends Screen {
         float x = (float) ((mx - originX) / scale);
         float y = (float) ((my - originY) / scale);
         if (!bootDone) {
+            // 暗幕还没擦完时点击 = 跳过；擦完后不再吞点击，直接透传给本次命中的元素。
+            boolean stillVeiled = seconds < T_WIPE_END;
             bootDone = true;
-            return true;
+            if (stillVeiled) return true;
         }
         // HTML document click：点面板外（且不是展开入口）自动收起；命中元素自己的处理器照常执行。
         boolean closeOutside = replaceOpen && !insideReplacePanel(x, y)
@@ -778,8 +782,9 @@ public final class TerminalV3Screen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!bootDone) {
+            boolean stillVeiled = seconds < T_WIPE_END;
             bootDone = true;
-            return true;
+            if (stillVeiled) return true;
         }
         if (keyCode == 256) {
             if (replaceOpen) {
@@ -875,6 +880,13 @@ public final class TerminalV3Screen extends Screen {
             if (a <= 0f || s == null || s.isEmpty()) return;
             float px = right ? x - TerminalFonts.trackedWidth(fam, size, s, tracking) : x;
             TerminalFonts.drawTracked(g, fam, size, s, px, y, tracking, col(c));
+        }
+
+        /** 以 cx 为水平中心绘制（启动幕 .boot-core text-align:center）。 */
+        void tc(Fam fam, float size, String s, float cx, float y, float tracking, int c) {
+            if (a <= 0f || s == null || s.isEmpty()) return;
+            float w = TerminalFonts.trackedWidth(fam, size, s, tracking);
+            TerminalFonts.drawTracked(g, fam, size, s, cx - w / 2f, y, tracking, col(c));
         }
 
         void tm(Fam fam, float size, String s, float x, float y, float tracking, int c) {
