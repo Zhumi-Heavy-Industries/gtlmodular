@@ -37,11 +37,13 @@ public final class TerminalPreviewHook {
         if (opened) return;
         if (++ticks < 60) return;
         opened = true;
-        String page = System.getProperty("gtlmodular.terminal.page", "specimen");
+        String page = System.getProperty("gtlmodular.terminal.page", "v3");
         if ("specimen".equals(page)) {
             mc.setScreen(new TerminalSpecimenScreen());
-        } else {
+        } else if ("old".equals(page)) {
             mc.setScreen(new TerminalScreen(null, true));
+        } else {
+            mc.setScreen(new TerminalV3Screen(null, true));
         }
     }
 }

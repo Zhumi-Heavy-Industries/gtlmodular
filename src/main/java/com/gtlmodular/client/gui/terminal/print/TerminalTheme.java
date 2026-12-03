@@ -62,7 +62,13 @@ public final class TerminalTheme {
         /** 拉丁衬线斜体（Georgia Italic）：玩家签名、水印 M/T */
         SERIF_IT,
         /** 等宽（Consolas）：全部标签/编号/数值/英文 */
-        MONO
+        MONO,
+        /** v3 全屏终端：中文无衬线（华文细黑 / 等线） */
+        SANS,
+        /** v3 全屏终端：展示体（Arial Black） */
+        DISPLAY,
+        /** v3 全屏终端：展示体细字重（时钟 300） */
+        DISPLAY_LIGHT
     }
 
     // ── 设计字号阶梯（E.2 实测：15 档）
@@ -113,5 +119,19 @@ public final class TerminalTheme {
     public static final String[] MONO_FONTS = {
             "C:/Windows/Fonts/consola.ttf",
             "C:/Windows/Fonts/cour.ttf",
+    };
+    /** v3 设计稿 --cjk: MiSans / Microsoft YaHei；STBTT 不认 TTC，用系统现成 TTF 无衬线。 */
+    public static final String[] SANS_FONTS = {
+            "C:/Windows/Fonts/STXIHEI.TTF",
+            "C:/Windows/Fonts/Deng.ttf",
+            "C:/Windows/Fonts/SimsunExtG.ttf",
+    };
+    /** v3 设计稿 --display: Montserrat / Arial Black。 */
+    public static final String[] DISPLAY_FONTS = {
+            "C:/Windows/Fonts/arialbd.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+    };
+    public static final String[] DISPLAY_LIGHT_FONTS = {
+            "C:/Windows/Fonts/arial.ttf",
     };
 }
