@@ -90,12 +90,6 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
     /** 找配方（跨表 / 分片 / 并行额度）。 */
     private final BatchFinder finder;
 
-    /**
-     * ★ 0.3.528：共享配方预取队列（Java 21 虚拟线程后台展开静态配方表）。
-     * 只在「独立线程开」时启用；关（合并模式）走 {@link BatchFinder#lookupMerged} 不用它。
-     */
-    private final RecipePrefetchQueue prefetch = new RecipePrefetchQueue();
-
     /** 诊断（拒绝原因 / 扫描明细 / 缺料探测）。 */
     private final BatchDiagnostics diag;
 
@@ -155,14 +149,21 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
      */
     private RecipeLogic original;
 
-    /** 当前是不是引擎接管：true = 引擎；false = 原逻辑在跑（仅 {@link #original} != null 时可能为 false）。 */
-    private boolean engineMode = true;
+    /** 运行模式：装了线程仓 ⇒ 引擎；没装且原逻辑可用 ⇒ 原逻辑；创建失败 ⇒ 间隔后重试。 */
+    private enum EngineState {
+        ENGINE, ORIGINAL, ORIGINAL_UNAVAILABLE
+    }
 
-    /** ★ 2026-11-09：原逻辑的「允许工作」开关是否已同步过（构造期不能读，改到第一次代跑时同步）。 */
+    private EngineState state = EngineState.ENGINE;
+
+    /** 原逻辑的「允许工作」开关是否已同步（进入 ORIGINAL 态时重置，第一次代跑时同步）。 */
     private boolean originalWorkingSynced;
 
-    /** ★ 2026-11-09：原逻辑创建失败（跨版本 mixin 强转类崩溃）⇒ 永不再试，留在引擎模式。 */
-    private boolean originalCreateFailed;
+    /** 原逻辑创建失败后的最早重试 tick（0 = 可立即重试）。 */
+    private long originalRetryAt;
+
+    /** 原逻辑创建失败后的重试间隔：10 秒。比每 tick 重试便宜，也不会永久卡在引擎模式。 */
+    private static final int ORIGINAL_RETRY_TICKS = 200;
 
     /**
      * @param machine 必须同时实现 {@link IRecipeLogicMachine} 与 {@link IThreadedRecipeMachine}
@@ -210,8 +211,8 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
         }
         boolean hatch = trait.getThread() > 0;
         if (hatch) {
-            if (!engineMode) {
-                engineMode = true;
+            if (state != EngineState.ENGINE) {
+                state = EngineState.ENGINE;
                 if (original != null) {
                     original.resetRecipeLogic();   // 交回引擎：原逻辑的进度/配方作废
                 }
@@ -219,7 +220,9 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
             return;
         }
         // 没装仓 ⇒ 需要原逻辑：第一次真的要用时才创建（构造期不能建，见构造函数注释）。
-        if (original == null && !originalCreateFailed) {
+        long now = machine.self().getOffsetTimer();
+        boolean canRetry = state != EngineState.ORIGINAL_UNAVAILABLE || now >= originalRetryAt;
+        if (original == null && canRetry) {
             try {
                 original = threaded.createEngineFallbackLogic();
                 if (original == null
@@ -227,33 +230,33 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
                     original = new OriginalRecipesLogic(parallelMachine);
                 }
                 if (original == null) {
-                    // 机器既没自带原逻辑、也不是 ParallelMachine ⇒ 没有可回退的东西：
-                    // 记下「已尝试」，别每 tick 再试一次。
-                    originalCreateFailed = true;
+                    // 没有可回退的东西：间隔重试，不再永久锁死在引擎模式。
+                    state = EngineState.ORIGINAL_UNAVAILABLE;
+                    originalRetryAt = now + ORIGINAL_RETRY_TICKS;
                 }
             } catch (Throwable t) {
                 original = null;
-                originalCreateFailed = true;
+                state = EngineState.ORIGINAL_UNAVAILABLE;
+                originalRetryAt = now + ORIGINAL_RETRY_TICKS;
                 GTLModular.LOGGER.warn(
                         "[gtlmodular] {} 的原逻辑无法创建（跨版本 mixin 强转），本机保持引擎模式：{}",
                         machine.self().getPos(), t.toString());
             }
         }
-        if (original != null && engineMode) {
-            engineMode = false;
+        if (original != null && state != EngineState.ORIGINAL) {
+            state = EngineState.ORIGINAL;
             originalWorkingSynced = false;
             // ★ 2026-11-10：交回原逻辑前把引擎缓存的电退回能源仓（原逻辑不走缓冲）
             if (energyBuffer != null) {
                 energyBuffer.flushBack();
             }
             engine.resetRecipeLogic();     // 交回原逻辑：批次清空（已扣料不退）
-            resetPrefetch();               // ★ 0.3.528：交回原逻辑时停虚拟线程预取
         }
     }
 
     /** 原逻辑是否正在代跑（只有「需要装仓才接管 + 当前没仓」时为 true）。 */
     private boolean originalActive() {
-        return original != null && !engineMode;
+        return state == EngineState.ORIGINAL;
     }
 
     /**
@@ -324,9 +327,6 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
             return;
         }
         scanForced = false;
-        // ★ 0.3.528：维护共享预取队列——独立线程开 + 引擎有空位时才让虚拟线程展开配方表。
-        //   队列只装静态配方表候选，主线程取用时仍走完整匹配/扣料链（见 BatchFinder.prefetchedCandidate）。
-        updatePrefetchQueue();
         // ★ 2026-11-10：能源缓冲——安装检查 + 到点批量补能（每 N tick 才穿一次能源仓）。
         if (energyBuffer != null) {
             energyBuffer.tick();
@@ -356,50 +356,6 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
         writeStatus();
         // ★ 2026-11-08（按需订阅）：本 tick 收尾时，空表 + 无料 + 没被强制 ⇒ 退订。
         maybeIdleUnsubscribe();
-    }
-
-    /**
-     * ★ 0.3.528：维护共享预取队列的虚拟线程生命周期与扫描范围。
-     *
-     * <p>只在「独立线程开 + 还有空位」时需要预取：虚拟线程后台展开<b>静态配方表</b>，
-     * 主线程 {@code BatchFinder} 从队列 poll 候选。关（合并模式）或线程开满时停线程省 CPU。
-     */
-    private void updatePrefetchQueue() {
-        boolean independent = trait.isIndependentThread();
-        boolean need = independent && engine.size() < Math.max(1, trait.slotCount());
-        if (!independent) {
-            prefetch.enable();   // 保持可用，切回来时能立刻启动
-        }
-        if (need) {
-            prefetch.setScanTypes(machine.getRecipeTypes());
-        }
-        prefetch.tick(need);
-    }
-
-    /** 供 {@link BatchFinder} 从共享队列取预取候选（null = 队列空，回退原扫描）。 */
-    @Override
-    @Nullable
-    public GTRecipe prefetchedCandidate() {
-        return prefetch.poll();
-    }
-
-    /** Jade/诊断用：预取队列状态。 */
-    public int prefetchQueued() {
-        return prefetch.queued();
-    }
-
-    public long prefetchCount() {
-        return prefetch.prefetched();
-    }
-
-    public long prefetchConsumed() {
-        return prefetch.consumed();
-    }
-
-    /** 切模式 / 拆机 / 结构失形：停线程并清空队列。 */
-    public void resetPrefetch() {
-        prefetch.reset();
-        prefetch.enable();
     }
 
     /** ④ 展示回写：第 0 条批次 → 基类同步字段；空表 → 清零并置 IDLE。 */
@@ -671,7 +627,6 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
             original.resetRecipeLogic();
         }
         finder.reset();
-        resetPrefetch();   // ★ 0.3.528：停虚拟线程预取、清队列（拆机/失形不留后台线程）
         diag.resetForReload();
     }
 
@@ -715,7 +670,6 @@ public class ThreadedRecipeLogic extends RecipeLogic implements IThreadBatchLogi
         }
         super.loadCustomPersistedData(tag);
         finder.reset();
-        resetPrefetch();   // ★ 0.3.528：读档时旧队列作废，虚拟线程下一 tick 按需重启
         diag.resetForReload();
         engine.load(tag);
         // ★ 2026-11-10：读回电网取电身份（缺键 ⇒ 保持 null，只有能源仓可用）

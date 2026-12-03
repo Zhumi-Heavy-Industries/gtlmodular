@@ -63,19 +63,6 @@ public final class BatchFinder {
     private int lastSuccessfulTypeIdx;
 
     /**
-     * ★ 0.3.528：从共享队列 poll 出来但不属于本表的候选，暂存到下次轮转（避免跨表时白丢）。
-     * 只在主线程单 tick 内读写，无并发问题；beginTick 时不清，跨 tick 保留。
-     */
-    private final List<GTRecipe> prefetchPending = new ArrayList<>();
-
-    /**
-     * ★ 0.3.531：预取候选的复用暂存。{@link #findForType} 每 tick 会被跨表轮转调用多次，
-     * 原先每次都 {@code new ArrayList<>()}；这里复用同一份，函数开头 clear、返回的只是 GTRecipe 引用，
-     * 不存在跨调用持有 list 的路径（不匹配的候选逐个转存 {@link #prefetchPending}）。
-     */
-    private final List<GTRecipe> prefetchScratch = new ArrayList<>();
-
-    /**
      * ★ 0.3.521：整表候选的<b>全局共享缓存</b>（0.3.517 的按机器 tick 缓存再进一步）。
      *
      * <p>0.3.517 的缓存是每台机器一份、每 tick 清空：机器多时同一 tick 仍有 N 次重复展开。
@@ -149,7 +136,6 @@ public final class BatchFinder {
     public void reset() {
         scanStates.clear();
         lastSuccessfulTypeIdx = 0;
-        prefetchPending.clear();
     }
 
     private static long idleCooldown(TableScanState state) {
@@ -438,37 +424,7 @@ public final class BatchFinder {
         boolean fromMeCache = !candidates.isEmpty();
         int start = 0;
         int limit;
-        // ★ 0.3.528：优先消费虚拟线程预取的候选（只含本表的）。它们来自全局静态配方表，
-        //   主线程拿到后仍走下面完整的「匹配→折算→预留→commit」链，安全边界不变。
-        //   不属本表的放进 prefetchPending，等轮到那张表时用，不白丢。
-        List<GTRecipe> prefetched = null;
-        if (!fromMeCache) {
-            prefetched = prefetchScratch;
-            prefetched.clear();
-            for (int i = prefetchPending.size() - 1; i >= 0; i--) {
-                GTRecipe held = prefetchPending.get(i);
-                if (held.getType() == type) {
-                    prefetched.add(held);
-                    prefetchPending.remove(i);
-                }
-            }
-            for (int p = 0; p < SCAN_BUDGET && prefetched.size() < SCAN_BUDGET; p++) {
-                GTRecipe pre = owner.prefetchedCandidate();
-                if (pre == null) {
-                    break;
-                }
-                if (pre.getType() == type) {
-                    prefetched.add(pre);
-                } else {
-                    prefetchPending.add(pre);
-                }
-            }
-        }
-        if (prefetched != null && !prefetched.isEmpty()) {
-            candidates = prefetched;
-            limit = candidates.size();
-            diag.setCandidates(limit);
-        } else if (fromMeCache) {
+        if (fromMeCache) {
             limit = candidates.size();
         } else {
             if (!owner.hasRealItemOrFluidInput() && !BatchSupport.hasWaitingMePattern(machine)) {
