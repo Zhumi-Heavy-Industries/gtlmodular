@@ -12,9 +12,11 @@ import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * ★ 2026-11-26：<b>跨配方找线程</b>（GTO {@code CrossRecipeTrait.lookupRecipe} 的搜索内核）。
@@ -61,6 +63,12 @@ public final class BatchFinder {
 
     private final Map<GTRecipeType, TableScanState> scanStates = new IdentityHashMap<>();
     private int lastSuccessfulTypeIdx;
+
+    /** 本 tick 自备折算（prepareBatch）的结果缓存：同一条候选被多表轮转重复扫到时不再重复折算。 */
+    private final Map<GTRecipe, GTRecipe> preparedCache = new IdentityHashMap<>();
+
+    /** 本 tick 已判定失败的候选：多表轮转/跨 tick 分片重复扫到时直接跳过，不再重复走昂贵判定链。 */
+    private final Set<GTRecipe> failedThisTick = Collections.newSetFromMap(new IdentityHashMap<GTRecipe, Boolean>());
 
     /**
      * ★ 0.3.521：整表候选的<b>全局共享缓存</b>（0.3.517 的按机器 tick 缓存再进一步）。
@@ -124,6 +132,8 @@ public final class BatchFinder {
     public void beginTick() {
         lastSuccessfulTypeIdx = 0;
         startsThisTick = 0;
+        preparedCache.clear();
+        failedThisTick.clear();
     }
 
     public void clearCooldowns() {
@@ -136,6 +146,8 @@ public final class BatchFinder {
     public void reset() {
         scanStates.clear();
         lastSuccessfulTypeIdx = 0;
+        preparedCache.clear();
+        failedThisTick.clear();
     }
 
     private static long idleCooldown(TableScanState state) {
@@ -447,14 +459,19 @@ public final class BatchFinder {
             int idx = fromMeCache ? i : (start + i) % candidates.size();
             GTRecipe raw = candidates.get(idx);
             diag.addCandidate();
+            if (failedThisTick.contains(raw)) {
+                continue;
+            }
             // ★ 0.3.561 配方锁定：锁定开启且已记住配方时，只放行那一条（跨表轮转时其它表全被过滤）。
             if (com.gtlmodular.common.config.GTLModularConfig.isThreadingRecipeLock()
                     && !LockRecipeSupport.isAllowed(owner.asRecipeLogic(), raw)) {
+                failedThisTick.add(raw);
                 diag.noteScanReject(type, raw, "配方锁定：非锁定配方，跳过", null);
                 continue;
             }
             if (!repeated && raw != null && raw.getId() != null
                     && runningIds != null && runningIds.contains(raw.getId())) {
+                failedThisTick.add(raw);
                 diag.noteScanReject(type, raw, "并行重复配方关闭：该配方已在别的线程", null);
                 continue;
             }
@@ -464,32 +481,42 @@ public final class BatchFinder {
             //   matchRecipeInput，跳过不改变开批结果，只减少整表空扫开销。判不准一律放行。
             if (com.gtlmodular.common.config.GTLModularConfig.isThreadingLedgerAlloc()
                     && BatchLedger.canSkip(machine, raw)) {
+                failedThisTick.add(raw);
                 diag.noteScanReject(type, raw, "料池账本预判：连1份都做不了，跳过空扫", null);
                 continue;
             }
             if (!RecipeRunnerHelper.matchRecipeInput(machine, raw)) {
+                failedThisTick.add(raw);
                 diag.noteScanReject(type, raw, "原料不足(含ME样板仓)", null);
                 continue;
             }
             if (!owner.acceptsCandidate(raw)) {
+                failedThisTick.add(raw);
                 diag.noteScanReject(type, raw, "机器准入门槛拒绝（层级/条件/温度）", null);
                 continue;
             }
             GTRecipe selected;
             if (!owner.usesStandardParallel()) {
-                try {
-                    selected = owner.prepareBatch(raw);
-                } catch (RuntimeException e) {
-                    diag.noteScanReject(type, raw, "自备折算异常：" + e, null);
-                    continue;
-                }
+                selected = preparedCache.get(raw);
                 if (selected == null) {
-                    diag.noteScanReject(type, raw, "自备折算返回 null", null);
-                    continue;
+                    try {
+                        selected = owner.prepareBatch(raw);
+                    } catch (RuntimeException e) {
+                        failedThisTick.add(raw);
+                        diag.noteScanReject(type, raw, "自备折算异常：" + e, null);
+                        continue;
+                    }
+                    if (selected == null) {
+                        failedThisTick.add(raw);
+                        diag.noteScanReject(type, raw, "自备折算返回 null", null);
+                        continue;
+                    }
+                    preparedCache.put(raw, selected);
                 }
             } else {
                 GTRecipe modified = owner.modifyRecipe(raw);
                 if (modified == null) {
+                    failedThisTick.add(raw);
                     diag.noteScanReject(type, raw, "配方修改器返回 null（去重/门槛拒绝）", null);
                     continue;
                 }
@@ -497,20 +524,24 @@ public final class BatchFinder {
                         machine.self(), modified, parallelBudget, false);
                 selected = par.getFirst();
                 if (selected == null) {
+                    failedThisTick.add(raw);
                     diag.noteScanReject(type, raw, "并行计算返回 null", null);
                     continue;
                 }
                 if (!RecipeRunnerHelper.matchRecipeInput(machine, selected)) {
+                    failedThisTick.add(raw);
                     diag.noteScanReject(type, selected, "物品/流体不匹配(含ME样板仓)", null);
                     continue;
                 }
                 GTRecipe.ActionResult tickResult = selected.matchTickRecipe(machine);
                 if (!tickResult.isSuccess()) {
+                    failedThisTick.add(raw);
                     diag.noteScanReject(type, selected, "每tick输入不足(EU等)", BatchSupport.reasonText(tickResult));
                     continue;
                 }
                 GTRecipe.ActionResult conditionResult = selected.checkConditions(owner.asRecipeLogic());
                 if (!conditionResult.isSuccess()) {
+                    failedThisTick.add(raw);
                     diag.noteScanReject(type, selected, "配方条件不满足", BatchSupport.reasonText(conditionResult));
                     continue;
                 }
@@ -521,6 +552,7 @@ public final class BatchFinder {
             //   gtlcore 的 matchRecipeOutput 对 ME 输出仓/覆写 isRecipeOutputAlwaysMatch 的机器短路放行，
             //   不会误判现有 ME 机器。
             if (!RecipeRunnerHelper.matchRecipeOutput(machine, selected)) {
+                failedThisTick.add(raw);
                 diag.noteScanReject(type, selected, "输出空间不足（产物放不下，拒绝开批以免吞料）", null);
                 continue;
             }
@@ -528,11 +560,13 @@ public final class BatchFinder {
             // ★ GTO RecipeCharge：只读判定全部通过后预留，提交失败立即回滚。
             if (charge != null) {
                 if (!charge.check(selected)) {
+                    failedThisTick.add(raw);
                     diag.noteScanReject(type, selected, "资源预留检查失败", null);
                     continue;
                 }
                 if (!charge.commit()) {
                     charge.rollback();
+                    failedThisTick.add(raw);
                     diag.noteScanReject(type, selected, "资源预留提交失败（已回滚）", null);
                     continue;
                 }
