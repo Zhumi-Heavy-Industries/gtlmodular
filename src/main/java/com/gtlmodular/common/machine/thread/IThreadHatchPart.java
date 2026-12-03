@@ -4,6 +4,10 @@ public interface IThreadHatchPart {
 
     int getThreads();
 
+    default boolean isThreadHatchActive() {
+        return true;
+    }
+
     default int getMaxThreads() {
         return getThreads();
     }

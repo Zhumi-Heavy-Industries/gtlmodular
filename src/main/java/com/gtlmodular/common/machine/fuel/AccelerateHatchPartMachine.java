@@ -4,7 +4,6 @@ import com.gregtechceu.gtceu.api.gui.widget.IntInputWidget;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.TieredPartMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
 
@@ -15,6 +14,7 @@ import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
 import com.lowdragmc.lowdraglib.gui.widget.Widget;
 import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
 import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * @author 小爱与大肥鱼
  */
-public class AccelerateHatchPartMachine extends TieredPartMachine implements IMultiPart {
+public class AccelerateHatchPartMachine extends GainHatchPartMachine implements IMultiPart {
 
     public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
         AccelerateHatchPartMachine.class, MultiblockPartMachine.MANAGED_FIELD_HOLDER
@@ -34,8 +34,7 @@ public class AccelerateHatchPartMachine extends TieredPartMachine implements IMu
         return MANAGED_FIELD_HOLDER;
     }
 
-    private static final String TAG_PERCENTAGE = "GTLModularAcceleratePercentage";
-
+    @Persisted
     @DescSynced
     private int percentage = -1;
 
@@ -104,6 +103,9 @@ public class AccelerateHatchPartMachine extends TieredPartMachine implements IMu
 
     @Override
     public void addMultiText(List<Component> textList) {
+        if (appendInactiveStatus(textList)) {
+            return;
+        }
         textList.add(
             Component.translatable("gtlmodular.accelerate_hatch.tooltip", getPercentage())
                 .withStyle(ChatFormatting.AQUA)

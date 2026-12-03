@@ -61,7 +61,7 @@ public final class OverclockHatchLogic {
             return null;
         }
         for (IMultiPart part : controller.getParts()) {
-            if (part instanceof OverclockHatchPartMachine hatch) {
+            if (part instanceof OverclockHatchPartMachine hatch && hatch.isGainActive()) {
                 return hatch;
             }
         }

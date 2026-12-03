@@ -29,11 +29,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.api.module.ModuleKind;
 import com.gtlmodular.client.render.BlendingPatternHullRenderer;
+import com.gtlmodular.common.compat.adaptive.AdaptiveGainHatches;
 import com.gtlmodular.common.data.component.ComponentAssemblerMachines;
 import com.gtlmodular.common.data.coolingtower.CoolingTowerCondensationCenterMachines;
 import com.gtlmodular.common.data.fieldforge.FieldExtruderFactoryBlocks;
@@ -176,6 +178,9 @@ public final class GTLModularMachines {
         ThreadHatchMachines.register();
         OverclockHatches.register();
         AccelerateHatches.register();
+        if (ModList.get().isLoaded("gtmadvancedhatch")) {
+            AdaptiveGainHatches.register();
+        }
         NanochipMachines.register();
         DisposableToolPrintMachines.register();
         ComponentAssemblerMachines.register();

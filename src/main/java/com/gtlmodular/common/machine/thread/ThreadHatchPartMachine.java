@@ -8,13 +8,13 @@ import com.gregtechceu.gtceu.api.gui.widget.IntInputWidget;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.TieredPartMachine;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 
 import com.gtladd.gtladditions.api.machine.feature.IThreadModifierPart;
+import com.gtlmodular.common.machine.fuel.GainHatchPartMachine;
 import com.lowdragmc.lowdraglib.gui.texture.GuiTextureGroup;
 import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public class ThreadHatchPartMachine extends TieredPartMachine
+public class ThreadHatchPartMachine extends GainHatchPartMachine
     implements IMultiPart, IThreadHatchPart, IThreadModifierPart {
 
     public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
@@ -61,9 +61,17 @@ public class ThreadHatchPartMachine extends TieredPartMachine
     }
 
     @Override
+    public boolean isThreadHatchActive() {
+        return isGainActive();
+    }
+
+    @Override
     public int getThreads() {
-        int max = getMaxThreads();
-        return Math.max(1, Math.min(max, threadCount));
+        return isGainActive() ? configuredThreads() : 0;
+    }
+
+    private int configuredThreads() {
+        return Math.max(1, Math.min(getMaxThreads(), threadCount));
     }
 
     @Override
@@ -78,12 +86,12 @@ public class ThreadHatchPartMachine extends TieredPartMachine
 
     @Override
     public boolean isRepeatedRecipes() {
-        return repeatedRecipes;
+        return !isGainActive() || repeatedRecipes;
     }
 
     @Override
     public boolean isIndependentThread() {
-        return independentThread;
+        return isGainActive() && independentThread;
     }
 
     public void setThreadCount(int value) {
@@ -120,7 +128,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine
     @Override
     public void saveCustomPersistedData(CompoundTag tag, boolean forDrop) {
         super.saveCustomPersistedData(tag, forDrop);
-        tag.putInt(TAG_THREADS, getThreads());
+        tag.putInt(TAG_THREADS, threadCount);
         tag.putBoolean(TAG_REPEATED, repeatedRecipes);
         tag.putBoolean(TAG_INDEPENDENT, independentThread);
     }
@@ -128,7 +136,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine
     @Override
     public void loadCustomPersistedData(CompoundTag tag) {
         super.loadCustomPersistedData(tag);
-        int max = getMaxThreads();
+        int max = threadsForTier(settingTier());
         this.threadCount = tag.contains(TAG_THREADS) ? Math.max(1, Math.min(max, tag.getInt(TAG_THREADS))) : max;
         this.repeatedRecipes = !tag.contains(TAG_REPEATED) || tag.getBoolean(TAG_REPEATED);
         this.independentThread = tag.contains(TAG_INDEPENDENT) && tag.getBoolean(TAG_INDEPENDENT);
@@ -136,6 +144,9 @@ public class ThreadHatchPartMachine extends TieredPartMachine
 
     @Override
     public void addMultiText(List<Component> textList) {
+        if (appendInactiveStatus(textList)) {
+            return;
+        }
         textList.add(
             Component.translatable("gtlmodular.thread_hatch.tooltip", getThreads())
                 .withStyle(ChatFormatting.GRAY)
@@ -166,7 +177,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine
             )
         );
         group.addWidget(
-            new IntInputWidget(6, 18, 118, 18, this::getThreads, this::setThreadCount)
+            new IntInputWidget(6, 18, 118, 18, this::configuredThreads, this::setThreadCount)
                 .setMin(1)
                 .setMax(getMaxThreads())
         );
@@ -180,7 +191,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine
             createToggle(
                 "gtlmodular.thread_hatch.repeated",
                 true,
-                this::isRepeatedRecipes,
+                () -> repeatedRecipes,
                 this::setRepeatedRecipes
             )
         );
@@ -188,7 +199,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine
             createToggle(
                 "gtlmodular.thread_hatch.independent",
                 false,
-                this::isIndependentThread,
+                () -> independentThread,
                 this::setIndependentThread
             )
         );

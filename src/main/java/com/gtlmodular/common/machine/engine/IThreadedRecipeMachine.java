@@ -65,13 +65,12 @@ public interface IThreadedRecipeMachine {
         if (!(this instanceof IMultiController controller)) {
             return true;
         }
-        boolean found = false;
         for (IMultiPart part : controller.getParts()) {
-            if (part instanceof IThreadHatchPart hatch) {
-                found = true;
-                if (!hatch.isIndependentThread()) {
-                    return false;
-                }
+            if (
+                part instanceof IThreadHatchPart hatch && hatch.isThreadHatchActive() &&
+                    !hatch.isIndependentThread()
+            ) {
+                return false;
             }
         }
         return true;

@@ -70,7 +70,7 @@ public final class OverclockProfiles {
         }
         IOverclockHatchPart found = null;
         for (IMultiPart part : controller.getParts()) {
-            if (part instanceof IOverclockHatchPart hatch) {
+            if (part instanceof IOverclockHatchPart hatch && hatch.isOverclockActive()) {
                 found = hatch;
             }
         }

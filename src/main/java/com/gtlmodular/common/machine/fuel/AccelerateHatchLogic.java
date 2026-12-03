@@ -22,7 +22,7 @@ public final class AccelerateHatchLogic {
             return null;
         }
         for (IMultiPart part : controller.getParts()) {
-            if (part instanceof AccelerateHatchPartMachine hatch) {
+            if (part instanceof AccelerateHatchPartMachine hatch && hatch.isGainActive()) {
                 return hatch;
             }
         }
