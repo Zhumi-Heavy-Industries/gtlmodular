@@ -28,6 +28,9 @@ public final class HatchQuotaRepair {
     private static final ResourceLocation EXOTIC_CHEMICAL_COMPLEX = ResourceLocation.tryParse(
         "gtladditions:exotic_chemical_complex"
     );
+    private static final ResourceLocation DIMENSION_FOCUS_ARRAY = ResourceLocation.tryParse(
+        "gtladditions:dimension_focus_infinity_crafting_array"
+    );
 
     private HatchQuotaRepair() {}
 
@@ -71,8 +74,9 @@ public final class HatchQuotaRepair {
         return true;
     }
 
-    private static boolean usableSlot(TraceabilityPredicate predicate) {
-        return predicate != null && !predicate.isAir() && !predicate.isAny();
+    private static boolean usableSlot(TraceabilityPredicate predicate, boolean requireCountedSlot) {
+        return predicate != null && !predicate.isAir() && !predicate.isAny() &&
+            (!requireCountedSlot || !predicate.isController && !predicate.limited.isEmpty());
     }
 
     private static boolean containsKind(TraceabilityPredicate predicate, int kind) {
@@ -133,19 +137,13 @@ public final class HatchQuotaRepair {
         }
     }
 
-    private static boolean isExoticChemicalController(TraceabilityPredicate cell) {
-        if (!cell.isController) {
-            return false;
-        }
+    private static ResourceLocation controllerId(TraceabilityPredicate cell) {
         for (SimplePredicate simple : cell.common) {
-            if (
-                simple instanceof PredicateBlocks blocks && blocks.blocks != null && blocks.blocks.length == 1 &&
-                    EXOTIC_CHEMICAL_COMPLEX.equals(ForgeRegistries.BLOCKS.getKey(blocks.blocks[0]))
-            ) {
-                return true;
+            if (simple instanceof PredicateBlocks blocks && blocks.blocks != null && blocks.blocks.length == 1) {
+                return ForgeRegistries.BLOCKS.getKey(blocks.blocks[0]);
             }
         }
-        return false;
+        return null;
     }
 
     public static void normalizePattern(BlockPattern pattern, boolean addAccelerate) {
@@ -161,6 +159,7 @@ public final class HatchQuotaRepair {
         List<SimplePredicate> accelerate = new ArrayList<>();
         List<SimplePredicate> overclock = new ArrayList<>();
         List<SimplePredicate> thread = new ArrayList<>();
+        boolean requireCountedSlot = false;
 
         for (TraceabilityPredicate[][] aisle : matches) {
             for (TraceabilityPredicate[] row : aisle) {
@@ -168,9 +167,12 @@ public final class HatchQuotaRepair {
                     if (cell == null) {
                         continue;
                     }
-                    // 异星化工复合体的升级层不允许使用带数量限制的仓位。
-                    if (addAccelerate && isExoticChemicalController(cell)) {
-                        addAccelerate = false;
+                    if (addAccelerate && cell.isController) {
+                        ResourceLocation id = controllerId(cell);
+                        // 异星化工复合体的升级层不允许使用带数量限制的仓位。
+                        addAccelerate = !EXOTIC_CHEMICAL_COMPLEX.equals(id);
+                        // GTLAdditions 校验可移除格时要求 limited 为空，阵列只能在原有计数仓位加仓。
+                        requireCountedSlot = DIMENSION_FOCUS_ARRAY.equals(id);
                     }
                     for (SimplePredicate simple : cell.limited) {
                         if (!isGainHatch(simple) || !seen.add(simple)) {
@@ -209,12 +211,12 @@ public final class HatchQuotaRepair {
         if (!addAccelerate) {
             return;
         }
-        TraceabilityPredicate slot = firstWithKind(matches, OVERCLOCK);
+        TraceabilityPredicate slot = firstWithKind(matches, OVERCLOCK, requireCountedSlot);
         if (slot == null) {
-            slot = firstWithKind(matches, ACCELERATE);
+            slot = firstWithKind(matches, ACCELERATE, requireCountedSlot);
         }
         if (slot == null) {
-            slot = firstUsableWithoutAnyGainHatch(matches);
+            slot = firstUsableWithoutAnyGainHatch(matches, requireCountedSlot);
         }
         if (slot == null) {
             return;
@@ -228,12 +230,12 @@ public final class HatchQuotaRepair {
     }
 
     private static TraceabilityPredicate firstWithKind(
-        TraceabilityPredicate[][][] matches, int kind
+        TraceabilityPredicate[][][] matches, int kind, boolean requireCountedSlot
     ) {
         for (TraceabilityPredicate[][] aisle : matches) {
             for (TraceabilityPredicate[] row : aisle) {
                 for (TraceabilityPredicate cell : row) {
-                    if (usableSlot(cell) && containsKind(cell, kind)) {
+                    if (usableSlot(cell, requireCountedSlot) && containsKind(cell, kind)) {
                         return cell;
                     }
                 }
@@ -244,12 +246,12 @@ public final class HatchQuotaRepair {
 
     /** 找第一个没有任何增益仓的可放格（避免和别的仓抢位置）。 */
     private static TraceabilityPredicate firstUsableWithoutAnyGainHatch(
-        TraceabilityPredicate[][][] matches
+        TraceabilityPredicate[][][] matches, boolean requireCountedSlot
     ) {
         for (TraceabilityPredicate[][] aisle : matches) {
             for (TraceabilityPredicate[] row : aisle) {
                 for (TraceabilityPredicate cell : row) {
-                    if (usableSlot(cell) && !containsGainHatch(cell)) {
+                    if (usableSlot(cell, requireCountedSlot) && !containsGainHatch(cell)) {
                         return cell;
                     }
                 }
