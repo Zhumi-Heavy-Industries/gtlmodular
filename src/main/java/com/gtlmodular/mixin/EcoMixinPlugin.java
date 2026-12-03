@@ -63,7 +63,6 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
             return ecoPresent;
         }
         if (mixinClassName != null && (mixinClassName.endsWith("AdaptiveNetTerminalMixin")
-                || mixinClassName.endsWith("AdaptiveTerminalAccessor")
                 || mixinClassName.endsWith("AdaptiveBoostStatusPanelMixin"))) {
             return gtmahPresent;
         }
