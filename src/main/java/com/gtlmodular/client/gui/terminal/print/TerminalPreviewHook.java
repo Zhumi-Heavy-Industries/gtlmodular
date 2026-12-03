@@ -40,8 +40,10 @@ public final class TerminalPreviewHook {
         String page = System.getProperty("gtlmodular.terminal.page", "specimen");
         if ("specimen".equals(page)) {
             mc.setScreen(new TerminalSpecimenScreen());
-        } else {
+        } else if ("old".equals(page)) {
             mc.setScreen(new TerminalScreen(null, true));
+        } else {
+            mc.setScreen(new TerminalV3Screen(null, true));
         }
     }
 }
