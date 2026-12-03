@@ -16,3 +16,17 @@ Forge 1.20.1 模组，基于 GTCEu Modern 和 GTLCore。项目包含多方块机
 - `src/main/resources` 存放运行时资源，`docs` 保存资产来源与许可。游戏设计和中间文档放在本地 `dev-docs/`。
 
 改代码前阅读 [编码规范](.agents/skills/gtlmodular-coding/SKILL.md)。改 Tooltip、语言文件或机器界面时，再阅读 [游戏文案](.agents/skills/gtlmodular-ui/SKILL.md)。
+
+## Agent skills
+
+### Issue tracker
+
+Issues 与规格以 Markdown 文件形式存放在本仓库的 `.scratch/<feature>/` 目录，无需外部 CLI。详见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+使用五个标准分诊角色标签：`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`；在本地 Markdown 工单中写作 `Status:` 行。详见 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+单上下文布局（single-context）：术语表 `GLOSSARY.md` 与决策记录 `docs/adr/` 位于仓库根目录，文件缺失时静默跳过。详见 `docs/agents/domain.md`。
