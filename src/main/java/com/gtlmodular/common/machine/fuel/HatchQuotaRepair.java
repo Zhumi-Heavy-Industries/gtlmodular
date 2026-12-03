@@ -1,9 +1,14 @@
 package com.gtlmodular.common.machine.fuel;
 
+import com.gregtechceu.gtceu.api.block.IMachineBlock;
+import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability;
+import com.gregtechceu.gtceu.api.machine.MachineDefinition;
+import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition;
 import com.gregtechceu.gtceu.api.pattern.BlockPattern;
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.pattern.predicates.PredicateBlocks;
 import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
+import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
@@ -33,6 +38,22 @@ public final class HatchQuotaRepair {
     );
 
     private HatchQuotaRepair() {}
+
+    public static boolean isGenerator(MachineDefinition definition) {
+        if (definition instanceof MultiblockMachineDefinition multiblock && multiblock.isGenerator()) {
+            return true;
+        }
+        GTRecipeType[] types = definition == null ? null : definition.getRecipeTypes();
+        if (types == null) {
+            return false;
+        }
+        for (GTRecipeType type : types) {
+            if (type != null && type.getMaxOutputs(EURecipeCapability.CAP) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static boolean matchesKind(SimplePredicate simple, int kind) {
         return switch (kind) {
@@ -137,10 +158,10 @@ public final class HatchQuotaRepair {
         }
     }
 
-    private static ResourceLocation controllerId(TraceabilityPredicate cell) {
+    private static Block controllerBlock(TraceabilityPredicate cell) {
         for (SimplePredicate simple : cell.common) {
             if (simple instanceof PredicateBlocks blocks && blocks.blocks != null && blocks.blocks.length == 1) {
-                return ForgeRegistries.BLOCKS.getKey(blocks.blocks[0]);
+                return blocks.blocks[0];
             }
         }
         return null;
@@ -168,9 +189,11 @@ public final class HatchQuotaRepair {
                         continue;
                     }
                     if (addAccelerate && cell.isController) {
-                        ResourceLocation id = controllerId(cell);
+                        Block block = controllerBlock(cell);
+                        ResourceLocation id = block == null ? null : ForgeRegistries.BLOCKS.getKey(block);
                         // 异星化工复合体的升级层不允许使用带数量限制的仓位。
-                        addAccelerate = !EXOTIC_CHEMICAL_COMPLEX.equals(id);
+                        addAccelerate = !EXOTIC_CHEMICAL_COMPLEX.equals(id) &&
+                            !(block instanceof IMachineBlock machineBlock && isGenerator(machineBlock.getDefinition()));
                         // GTLAdditions 校验可移除格时要求 limited 为空，阵列只能在原有计数仓位加仓。
                         requireCountedSlot = DIMENSION_FOCUS_ARRAY.equals(id);
                     }
