@@ -61,7 +61,7 @@ final class BatchSupport {
      * 也没有 {@code getContents()}。所以：
      * <ul>
      *   <li>{@link #hasMePatternPart}（ME 口径）= 真；</li>
-     *   <li>{@link com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic#hasRealItemOrFluidInput}
+     *   <li>{@link com.gtlmodular.common.machine.engine.ThreadedRecipeLogic#hasRealItemOrFluidInput}
      *       （通用 handler 口径）= <b>假</b>，哪怕料已经推进槽里。</li>
      * </ul>
      * <p>{@link BatchFinder} 用的是后者 ⇒ ME 缓存为空（冷槽）时直接跳过整表扫描
