@@ -10,7 +10,8 @@ import com.gregtechceu.gtceu.api.recipe.logic.OCParams;
 import com.gregtechceu.gtceu.api.recipe.logic.OCResult;
 import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
+import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
+import com.gtlmodular.common.machine.upstream_engine.MultiModeRecipeLogic;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
@@ -43,7 +44,7 @@ import com.gtlmodular.common.machine.thread.IThreadHatchPart;
  *       装了并行仓后 {@code 并行 = 并行仓数 × 2^((线圈温度-1800)/900)}，
  *       乘积钳到 int 上限 21 亿（{@link #MAX_PARALLEL}）。
  *       Jade 的「同时处理至多 N 个配方」与引擎的并行额度共用这一套口径。</li>
- *   <li><b>多条配方并发</b>：走本模组跨配方线程引擎 {@link ThreadedRecipeLogic}；
+ *   <li><b>多条配方并发</b>：走本模组跨配方线程引擎 {@link UpstreamThreadedRecipeLogic}；
  *       <b>2026-11-01（0.3.281）起线程数 = 结构里 GTO 线程仓的线程数之和</b>，
  *       没有线程仓时 = 1，见 {@link #baseThreads()}。</li>
  *   <li><b>线程仓交互（0.3.282，0.3.285 收敛界面行，0.3.286 去无线前置）</b>：与 GTO 一致 ——
@@ -72,7 +73,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
      * <p>★ 2026-11-27 修正（队长口径）：并行数随并行仓而变；<b>没装并行仓就是 1</b>，
      * 不再因为线圈温度高而显示 1,073,741,824（2^30 饱和值）。线圈只在真的装了并行仓时
      * 才进一步放大（见 {@link #parallelMultiplier()}）。
-     * 实际并行应用仍只在 {@link ThreadedRecipeLogic} 里乘一次，本方法只如实报同一口径
+     * 实际并行应用仍只在 {@link UpstreamThreadedRecipeLogic} 里乘一次，本方法只如实报同一口径
      * （与 gtlcore {@code WorkableElectricParallelHatchMultipleRecipesMachine} 同构）。
      */
     @Override
@@ -119,7 +120,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new ThreadedRecipeLogic(this);
+        return new UpstreamThreadedRecipeLogic(this);
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
@@ -127,7 +128,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
     public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
                                 net.minecraft.world.item.ItemStack stack) {
         if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof ThreadedRecipeLogic logic) {
+                && getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic) {
             logic.setGridUser(p.getUUID());
         }
     }
@@ -233,21 +234,21 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
     /**
      * 这条配方是否<b>已经被别的线程占着</b>（去重判定的唯一读口）。
      *
-     * <p>数据源是 {@link ThreadedRecipeLogic#snapshotBatches()}（引擎给 Jade/面板用的只读快照），
+     * <p>数据源是 {@link UpstreamThreadedRecipeLogic#snapshotBatches()}（引擎给 Jade/面板用的只读快照），
      * 所以这里<b>不需要</b>给共享引擎加任何新接口。
      */
     private boolean isRecipeOccupiedByThread(GTRecipe recipe) {
         if (recipe == null || recipe.getId() == null) {
             return false;
         }
-        if (!(getRecipeLogic() instanceof ThreadedRecipeLogic logic)) {
+        if (!(getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic)) {
             return false;
         }
         long now = getOffsetTimer();
         int size = logic.runningBatches();
         if (now != dedupeCacheTick || size != dedupeCacheSize) {
             Set<ResourceLocation> ids = new HashSet<>();
-            for (ThreadedRecipeLogic.BatchView view : logic.snapshotBatches()) {
+            for (MultiModeRecipeLogic.BatchView view : logic.snapshotBatches()) {
                 GTRecipe running = view.recipe();
                 if (running != null && running.getId() != null) {
                     ids.add(running.getId());
@@ -269,7 +270,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
      * 这里返回 {@code null} 就等于<b>把这个候选从本线程的匹配里排除</b>：
      * 引擎随即 {@code continue} 到下一个候选，取不到就留一条空线程。
      *
-     * <p>为什么挂在机器侧而不是改共享引擎：{@link ThreadedRecipeLogic} 还被
+     * <p>为什么挂在机器侧而不是改共享引擎：{@link UpstreamThreadedRecipeLogic} 还被
      * 部件组装机 / 小型 PCB 工厂 / 一次性工具 3D 打印机 / 恒星炎炀锻炉共用，
      * 机器侧挂钩——<b>别的机器一个字都不用改</b>，也不新增任何引擎接口。
      *

@@ -14,7 +14,7 @@ import com.gtladd.gtladditions.api.machine.feature.TierRequirement;
 import com.gtladd.gtladditions.common.machine.trait.StructureTierTrait;
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
+import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
 import com.gtlmodular.common.machine.upgrade.StructureUpgradeSupport;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
@@ -34,7 +34,7 @@ import java.util.function.Supplier;
  *   <li>2 级：本体 + ASSEMBLY 扩展 29×6×13，8 线程，{@code CATier ≤ UV}，允许激光仓。</li>
  * </ul>
  *
- * <p>线程仍走本模组的跨配方线程引擎 {@link ThreadedRecipeLogic}；并行倍率固定 1，
+ * <p>线程仍走本模组的跨配方线程引擎 {@link UpstreamThreadedRecipeLogic}；并行倍率固定 1，
  * 真正的并行数取结构里的标准并行仓。
  *
  * <p>等级闸放在 {@link #fullModifyRecipe}：返回 {@code null} ⇒ 引擎在收批前跳过这条候选。
@@ -125,7 +125,7 @@ public class ComponentAssemblerMachine extends WorkableElectricMultiblockMachine
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new ThreadedRecipeLogic(this);
+        return new UpstreamThreadedRecipeLogic(this);
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
@@ -133,7 +133,7 @@ public class ComponentAssemblerMachine extends WorkableElectricMultiblockMachine
     public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
                                 net.minecraft.world.item.ItemStack stack) {
         if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof ThreadedRecipeLogic logic) {
+                && getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic) {
             logic.setGridUser(p.getUUID());
         }
     }

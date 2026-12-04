@@ -6,7 +6,7 @@ import com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblo
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
+import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
 import com.gregtechceu.gtceu.api.gui.fancy.TabsWidget;
 import com.gregtechceu.gtceu.api.pattern.BlockPattern;
 import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
@@ -47,7 +47,7 @@ import java.util.function.Supplier;
  * </ul>
  *
  * <h2>线程引擎</h2>
- * <p>与木化工厂 / 力场压模零件工厂 / 奈亚拉托提普之触同一套：{@link ThreadedRecipeLogic} 接管，
+ * <p>与木化工厂 / 力场压模零件工厂 / 奈亚拉托提普之触同一套：{@link UpstreamThreadedRecipeLogic} 接管，
  * 线程数由结构里的线程仓现读（没装 ⇒ {@link #BASE_THREADS} = 1 条），
  * {@link #engineRequiresThreadHatch()} 恒 {@code false}（本机就是按引擎设计的）。
  *
@@ -144,7 +144,7 @@ public class PetrochemicalPlantMachine extends CoilWorkableElectricMultiblockMac
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new ThreadedRecipeLogic(this);
+        return new UpstreamThreadedRecipeLogic(this);
     }
 
     @Override

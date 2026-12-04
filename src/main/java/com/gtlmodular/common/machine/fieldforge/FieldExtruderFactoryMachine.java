@@ -5,7 +5,7 @@ import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMa
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
+import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
 
 /**
  * 力场压模零件工厂（{@code gtlmodular:field_extruder_factory}）—— GTO
@@ -34,7 +34,7 @@ import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
  * 机器仍然按 GTCEu 原生 {@code RecipeLogic} 单条推进。
  * 现在的做法与奈亚拉托提普之触（{@code NyarlathotepsTentacleMachine}）一致：
  * <ul>
- *   <li>{@link #createRecipeLogic} 换成 {@link ThreadedRecipeLogic}；</li>
+ *   <li>{@link #createRecipeLogic} 换成 {@link UpstreamThreadedRecipeLogic}；</li>
  *   <li>实现 {@link IThreadedRecipeMachine}：线程数由结构里线程仓现读
  *       （{@link IThreadedRecipeMachine#effectiveThreads()}），没装仓回落到
  *       {@link #BASE_THREADS}；</li>
@@ -62,7 +62,7 @@ public class FieldExtruderFactoryMachine extends WorkableElectricMultiblockMachi
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new ThreadedRecipeLogic(this);
+        return new UpstreamThreadedRecipeLogic(this);
     }
 
     /** 没装线程仓时的并发线程数；装了线程仓时由 {@link IThreadedRecipeMachine#effectiveThreads()} 覆盖。 */

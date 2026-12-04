@@ -14,7 +14,7 @@ import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gregtechceu.gtceu.utils.GTUtil;
 import com.gtladd.gtladditions.common.items.GTLAddItems;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
+import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
 import com.gtlmodular.common.machine.fuel.OverclockProfiles;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
@@ -50,7 +50,7 @@ import java.util.List;
  *
  * <h2>线程 / 并行</h2>
  * <ul>
- *   <li>装线程仓 ⇒ 本模组跨配方线程引擎 {@link ThreadedRecipeLogic}，线程数 = 线程仓当前设定值；</li>
+ *   <li>装线程仓 ⇒ 本模组跨配方线程引擎 {@link UpstreamThreadedRecipeLogic}，线程数 = 线程仓当前设定值；</li>
  *   <li>不装线程仓 ⇒ 原版 GTCEu {@link RecipeLogic}（不是 gtladditions 的多配方逻辑）；</li>
  *   <li>并行仓：单批次并行 = 并行仓当前并行；并行仓 = 0 时按无并行跑
  *       （0.3.374 修复：以前会返回 null 导致「没配方」）。</li>
@@ -101,7 +101,7 @@ public class CoolingTowerCondensationCenterMachine
     @Override
     @NotNull
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new ThreadedRecipeLogic(this);
+        return new UpstreamThreadedRecipeLogic(this);
     }
 
     /** 装线程仓才由跨配方线程引擎接管；没装 ⇒ 交回原版 RecipeLogic（见 {@link #createEngineFallbackLogic()}）。 */
@@ -223,7 +223,7 @@ public class CoolingTowerCondensationCenterMachine
         // 当前超频口径（装了超频仓就显示它的 S/E，否则显示默认）
         OverclockProfiles.addOverclockDisplayLine(this, textList);
         // 找配方失败时把真实原因（缺哪些物品/流体）写到界面
-        if (getRecipeLogic() instanceof ThreadedRecipeLogic logic) {
+        if (getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic) {
             String detail = logic.diagnosticDetail();
             if (detail != null && !detail.isEmpty() && !detail.contains("还没试")) {
                 textList.add(Component.literal("§7诊断：§f" + detail));
@@ -280,7 +280,7 @@ public class CoolingTowerCondensationCenterMachine
 
     /**
      * 没装线程仓时的「原版工作逻辑」外壳：GTCEu {@link RecipeLogic}。
-     * 唯一改动：{@code updateTickSubscription} 空实现 —— 由 {@link ThreadedRecipeLogic} 统一驱动。
+     * 唯一改动：{@code updateTickSubscription} 空实现 —— 由 {@link UpstreamThreadedRecipeLogic} 统一驱动。
      */
     private static final class VanillaFallbackLogic extends RecipeLogic {
 

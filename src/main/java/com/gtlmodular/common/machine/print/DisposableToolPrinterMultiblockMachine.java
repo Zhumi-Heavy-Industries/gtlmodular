@@ -4,7 +4,7 @@ import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
+import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
 
 /**
  * 多方块「3D 打印阵列」：8 条线程并发打印一次性工具。
@@ -14,7 +14,7 @@ import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
  * —— 8 条线程各自独立找配方、各自计时；每条线程同时可以按并行仓的并行数批量跑。
  *
  * <p><b>机制不依赖 gtlcore / gtladditions</b>：配方引擎换成
- * {@link ThreadedRecipeLogic}（{@code com.gtlmodular.common.machine.engine} 包内新写的独立实现），
+ * {@link UpstreamThreadedRecipeLogic}（{@code com.gtlmodular.common.machine.engine} 包内新写的独立实现），
  * 只使用 GTCEu 自己的 {@code RecipeLogic} / {@code GTRecipe} / {@code GTRecipeModifiers}。
  */
 public class DisposableToolPrinterMultiblockMachine extends WorkableElectricMultiblockMachine
@@ -38,7 +38,7 @@ public class DisposableToolPrinterMultiblockMachine extends WorkableElectricMult
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new ThreadedRecipeLogic(this);
+        return new UpstreamThreadedRecipeLogic(this);
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
@@ -46,7 +46,7 @@ public class DisposableToolPrinterMultiblockMachine extends WorkableElectricMult
     public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
                                 net.minecraft.world.item.ItemStack stack) {
         if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof ThreadedRecipeLogic logic) {
+                && getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic) {
             logic.setGridUser(p.getUUID());
         }
     }
