@@ -11,6 +11,8 @@
         "enhancedcore.AssemblyManagerTargetMixin",
         "eco.EcoCpuNameMixin",
         "gtlcore.MERecipePatternHelperMixin",
+        "kubejs.KjsRecipeOrderMixin",
+        "kubejs.KjsRecipeRewriteMixin",
         "gtceu.MixinRecipeOutputProvider",
         "gtceu.StellarForgePatternMixin",
         "gtceu.FactoryBlockPatternGainHatchQuotaMixin",
@@ -27,6 +29,7 @@
         "order.TerminalOrderEcoCpuMixin"
     ],
     "client": [
+        "enhancedcore.GalaxyEngineTooltipMixin",
         "gtceu.MixinWorkableProgressBar",
         "gtceu.MachineModeTooltipMixin",
         "ConfiguratorPanelTabMixin"

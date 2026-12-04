@@ -114,6 +114,8 @@ dependencies {
         if (module.toLowerCase(Locale.ROOT) in ['jei', 'jei-forge']) {
             // GTCEu 1.4.4 的 JEI 注入在开发环境重映射时会匹配到签名不同的方法。
             compileOnly dependency
+        } else if (module.toLowerCase(Locale.ROOT) in ['kubejs-forge', 'rhino-forge']) {
+            compileOnly dependency
         } else {
             implementation dependency
         }

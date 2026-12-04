@@ -299,7 +299,15 @@ public final class GTLModularConfig {
     private static final ForgeConfigSpec.BooleanValue EXTEND_HATCHES_ENABLED = BUILDER
         .comment("超频仓是否允许装到增强版核心的机器上（默认开）").define("extendHatches.enabled", true);
 
+    private static final ForgeConfigSpec.BooleanValue JAVA_CIRCUIT_SUBSTITUTION = BUILDER
+        .comment("Use GTL Modular's Java replacement for the pack circuit_substitution.js script.")
+        .define("recipes.javaCircuitSubstitution", false);
+
     public static final ForgeConfigSpec SPEC = BUILDER.build();
+
+    public static boolean useJavaCircuitSubstitution() {
+        return JAVA_CIRCUIT_SUBSTITUTION.get();
+    }
 
     public static boolean isNyarlathotepFxEnabled() {
         return readBoolean(NYARLATHOTEP_FX_ENABLE, false);
