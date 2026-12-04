@@ -46,6 +46,11 @@ public final class AdaptiveGainHatchLink extends MachineTrait
         super(machine);
         this.kind = kind;
         this.slave = new AdaptiveSlave(this, AdaptiveConstants.NET_TYPE_ENERGY);
+        // MachineTrait 只注册生命周期回调，持久化和同步字段走方块实体的存储。
+        var rootStorage = machine.getHolder().getRootStorage();
+        if (rootStorage != null) {
+            rootStorage.attach(getSyncStorage());
+        }
     }
 
     @Override
