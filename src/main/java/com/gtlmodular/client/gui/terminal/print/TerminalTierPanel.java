@@ -188,6 +188,11 @@ public final class TerminalTierPanel {
         return Math.max(0, Math.min(raw, n - 1));
     }
 
+    /** 给全屏 v3 终端用：点展示格时把展示序换算成写回配置的真实下标。 */
+    public static int rawIndexForDisplay(String key, int displayIndex) {
+        return rawIndex(key, displayIndex);
+    }
+
     /** 展示序 → 真实 BlockMap 下标（CAL 的网页顺序与 BlockMap 原始顺序不同）。 */
     private static int rawIndex(String key, int displayIndex) {
         if (!"cal".equals(key)) return displayIndex;

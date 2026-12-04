@@ -560,6 +560,9 @@ public final class TerminalFonts {
             case SERIF -> TerminalTheme.SERIF_FONTS;
             case SERIF_IT -> TerminalTheme.SERIF_IT_FONTS;
             case MONO -> TerminalTheme.MONO_FONTS;
+            case SANS -> TerminalTheme.SANS_FONTS;
+            case DISPLAY -> TerminalTheme.DISPLAY_FONTS;
+            case DISPLAY_LIGHT -> TerminalTheme.DISPLAY_LIGHT_FONTS;
         };
         for (String path : candidates) {
             if (!new File(path).isFile()) continue;
@@ -709,11 +712,18 @@ public final class TerminalFonts {
      */
     public static void drawMixed(GuiGraphics g, Fam fam, float size, String text,
                                  float x, float y, float tracking, int color) {
-        drawMixedRun(g, fam, size, text, x, y, tracking, color, false);
+        drawMixedRun(g, fam, size, text, x, y, tracking, color, false, Fam.CN);
+    }
+
+    /** v3 全屏终端用：混排时指定 CJK 回退族（设计稿是无衬线，不是旧版的宋体）。 */
+    public static void drawMixed(GuiGraphics g, Fam fam, float size, String text,
+                                 float x, float y, float tracking, int color, Fam cjkFam) {
+        drawMixedRun(g, fam, size, text, x, y, tracking, color, false, cjkFam);
     }
 
     private static void drawMixedRun(GuiGraphics g, Fam fam, float size, String text,
-                                     float x, float y, float tracking, int color, boolean bold) {
+                                     float x, float y, float tracking, int color, boolean bold,
+                                     Fam cjkFam) {
         if (fam == Fam.CN) {
             drawTrackedRun(g, Fam.CN, size, text, x, y, tracking, color, bold);
             return;
@@ -738,9 +748,9 @@ public final class TerminalFonts {
             Font f = latin;
             Fam runFam = fam;
             if (cjk) {
-                if (cn == null) cn = of(Fam.CN, size);
+                if (cn == null) cn = of(cjkFam, size);
                 if (cn != null) f = cn;
-                runFam = Fam.CN;
+                runFam = cjkFam;
             }
             String runText = run.toString();
             float aw = awtWidth(runFam, size, runText, bold);
@@ -761,6 +771,11 @@ public final class TerminalFonts {
     }
 
     public static float mixedWidth(Fam fam, float size, String text, float tracking) {
+        return mixedWidth(fam, size, text, tracking, Fam.CN);
+    }
+
+    /** v3 全屏终端用：混排宽度计算，CJK 回退族可指定。 */
+    public static float mixedWidth(Fam fam, float size, String text, float tracking, Fam cjkFam) {
         if (fam == Fam.CN) return trackedWidth(Fam.CN, size, text, tracking);
         Font latin = of(fam, size);
         if (latin == null) return 0f;
@@ -770,11 +785,11 @@ public final class TerminalFonts {
             int cp = text.codePointAt(i);
             Font f = latin;
             if (isCjk(cp)) {
-                Font cn = of(Fam.CN, size);
+                Font cn = of(cjkFam, size);
                 if (cn != null) f = cn;
             }
             String one = new String(Character.toChars(cp));
-            float aw = awtWidth(f == null ? fam : (isCjk(cp) ? Fam.CN : fam), size, one);
+            float aw = awtWidth(f == null ? fam : (isCjk(cp) ? cjkFam : fam), size, one);
             w += (aw >= 0 ? aw : advanceOf(f, cp)) + tracking;
             i += Character.charCount(cp);
         }
@@ -789,7 +804,13 @@ public final class TerminalFonts {
      */
     public static void drawMixedHeavy(GuiGraphics g, Fam fam, float size, String text,
                                       float x, float y, float tracking, int color) {
-        drawMixedRun(g, fam, size, text, x, y, tracking, color, true);
+        drawMixedRun(g, fam, size, text, x, y, tracking, color, true, Fam.CN);
+    }
+
+    /** v3 全屏终端用：加粗混排 + 指定 CJK 回退族。 */
+    public static void drawMixedHeavy(GuiGraphics g, Fam fam, float size, String text,
+                                      float x, float y, float tracking, int color, Fam cjkFam) {
+        drawMixedRun(g, fam, size, text, x, y, tracking, color, true, cjkFam);
     }
 
     /** 按宽度截断（超出加 …），单次 advance 扫描，避免长材料名截断的 O(n²) 路径。 */
