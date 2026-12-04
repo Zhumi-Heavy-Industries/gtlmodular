@@ -12,9 +12,11 @@ import java.util.Set;
 public final class EcoMixinPlugin implements IMixinConfigPlugin {
 
     private static boolean ecoPresent;
+    private static boolean adaptiveNetworkPresent;
 
     @Override
     public void onLoad(String mixinPackage) {
+        adaptiveNetworkPresent = LoadingModList.get().getModFileById("gtmadvancedhatch") != null;
         try {
             ecoPresent = LoadingModList.get().getModFileById("neoecoae") != null;
         } catch (Throwable ignored) {
@@ -41,6 +43,9 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName != null && mixinClassName.contains(".gtmadvancedhatch.")) {
+            return adaptiveNetworkPresent;
+        }
         if (mixinClassName != null && mixinClassName.endsWith("EcoCpuNameMixin")) {
             return ecoPresent;
         }

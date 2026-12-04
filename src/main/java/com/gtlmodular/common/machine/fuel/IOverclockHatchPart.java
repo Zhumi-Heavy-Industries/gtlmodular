@@ -6,4 +6,8 @@ package com.gtlmodular.common.machine.fuel;
 public interface IOverclockHatchPart {
 
     double getOverclockDurationFactor();
+
+    default boolean isOverclockActive() {
+        return true;
+    }
 }

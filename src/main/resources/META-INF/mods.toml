@@ -80,3 +80,9 @@ config="gtlmodular.mixins.json"
     ordering="AFTER"
     side="CLIENT"
 
+[[dependencies.${mod_id}]]
+    modId="gtmadvancedhatch"
+    mandatory=false
+    versionRange="[0.1.10,)"
+    ordering="AFTER"
+    side="BOTH"

@@ -7,6 +7,7 @@ import com.gregtechceu.gtceu.api.pattern.Predicates;
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.pattern.predicates.PredicateBlocks;
 import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
+import com.gregtechceu.gtceu.api.registry.GTRegistries;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -118,7 +119,8 @@ public final class ExtendHatchPredicate {
     public static final PartAbility ACCELERATE_ABILITY = AccelerateHatches.ACCELERATE_HATCH;
 
     public static boolean shouldAttachFor(ResourceLocation id) {
-        return isExtendMachine(id) && GTLModularConfig.isExtendHatchesEnabled();
+        return GTLModularConfig.isExtendHatchesEnabled() && isExtendMachine(id) &&
+            !HatchQuotaRepair.isGenerator(GTRegistries.MACHINES.get(id));
     }
 
     public static boolean containsOverclock(TraceabilityPredicate cell) {
