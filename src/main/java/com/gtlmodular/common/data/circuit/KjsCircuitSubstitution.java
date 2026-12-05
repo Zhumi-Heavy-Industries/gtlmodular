@@ -12,14 +12,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraftforge.fml.loading.FMLPaths;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.gtlmodular.GTLModular;
-import com.gtlmodular.common.config.GTLModularConfig;
 import dev.latvian.mods.kubejs.core.IngredientKJS;
 import dev.latvian.mods.kubejs.item.ingredient.IngredientJS;
 import dev.latvian.mods.kubejs.item.ingredient.TagContext;
@@ -27,7 +25,6 @@ import dev.latvian.mods.kubejs.recipe.JsonRecipeJS;
 import dev.latvian.mods.kubejs.recipe.RecipeJS;
 import dev.latvian.mods.kubejs.recipe.RecipesEventJS;
 
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -44,12 +41,6 @@ public final class KjsCircuitSubstitution {
     private KjsCircuitSubstitution() {}
 
     public static void apply(RecipesEventJS event) {
-        if (
-            !GTLModularConfig.useJavaCircuitSubstitution() ||
-                Files.exists(FMLPaths.GAMEDIR.get().resolve("kubejs/server_scripts/circuit_substitution.js"))
-        ) {
-            return;
-        }
         synchronized (COMPLETED) {
             if (!COMPLETED.contains(event)) {
                 rewrite(event);
