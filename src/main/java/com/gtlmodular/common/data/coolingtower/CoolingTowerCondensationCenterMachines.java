@@ -34,7 +34,7 @@ import net.minecraftforge.registries.ForgeRegistries;
  *   <li>「他的代码跟反伤（熵）冷凝中枢一样」→ 干冰消耗 / 相对论级热容 / 拆机返还 与
  *       gtladditions {@code AntientropyCondensationCenter} 同公式；</li>
  *   <li>「只是结构内允许使用我们的线程仓」+「把他的跨配方线程给删掉，不如我们的独立线程」
- *       → 机器类改走本模组 {@code ThreadedRecipeLogic} 跨配方线程引擎（线程数 = 线程仓当前设定值，
+ *       → 机器类改走本模组 {@code AddThreadedRecipeLogic} 跨配方线程引擎（线程数 = 线程仓当前设定值，
  *       没仓 1 条），不再有 gtladditions 的固定 128 条跨配方线程；</li>
  *   <li>「允许使用并行仓」→ 结构 'H' 位接受 {@code PARALLEL_HATCH}（限 1），
  *       引擎 {@code usesParallelHatch() = true}，单条批次并行 = 并行仓当前并行。</li>
@@ -59,7 +59,8 @@ public final class CoolingTowerCondensationCenterMachines {
 
     /** 注册（仅在 GTM 机器注册窗口内调用）。 */
     public static void register() {
-        GTRecipeType antientropy = GTLAddRecipesTypes.INSTANCE.getANTIENTROPY_CONDENSATION();
+        // 3.3-fix15 把该配方表暴露为静态字段（3.6 才改成实例 getter）。
+        GTRecipeType antientropy = GTLAddRecipesTypes.ANTIENTROPY_CONDENSATION;
 
         COOLING_TOWER_CONDENSATION_CENTER = GTLModularMachines.REGISTRATE
                 .multiblock("cooling_tower_condensation_center",

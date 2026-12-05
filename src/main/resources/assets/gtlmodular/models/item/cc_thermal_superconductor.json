@@ -1,7 +1,7 @@
 {
   "parent": "item/generated",
   "textures": {
-    "layer0": "gtladditions:item/thermal_superconductor",
+    "layer0": "gtlmodular:item/cc/cc_thermal_superconductor",
     "layer1": "gtlmodular:item/cc/circuit_component_overlay"
   }
 }

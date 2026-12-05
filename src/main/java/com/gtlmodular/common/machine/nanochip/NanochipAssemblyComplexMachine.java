@@ -109,10 +109,9 @@ import com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredient;
 import com.gregtechceu.gtceu.api.recipe.logic.OCParams;
 import com.gregtechceu.gtceu.api.recipe.logic.OCResult;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
-import com.gtladd.gtladditions.api.machine.feature.IThreadModifierPart;
-import com.gtladd.gtladditions.api.machine.multiblock.GTLAddWorkableElectricMultipleRecipesMachine;
-import com.gtladd.gtladditions.utils.CommonUtils;
+import com.gtladd.gtladditions.api.machine.MultipleRecipesMachine;
 import com.gtlmodular.GTLModular;
+import com.gtlmodular.common.compat.IAddThreadPart;
 import com.gtlmodular.common.config.GTLModularConfig;
 import com.gtlmodular.common.data.NanochipBlocks;
 import com.gtlmodular.common.data.nanochip.NanochipComplexPattern;
@@ -176,13 +175,18 @@ import org.gtlcore.gtlcore.utils.datastructure.ModuleRenderInfo;
 import org.jetbrains.annotations.Nullable;
 
 public class NanochipAssemblyComplexMachine
-extends GTLAddWorkableElectricMultipleRecipesMachine
+extends MultipleRecipesMachine
 implements IDisplayUIMachine, com.gtlmodular.common.machine.engine.IThreadedRecipeMachine,
 IModularMachineHost<NanochipAssemblyComplexMachine>,
 IMachineLife,
 NanochipStructureRefresh.Refreshable,
 MultiTypeLookupHost {
-    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(NanochipAssemblyComplexMachine.class, WorkableMultiblockMachine.MANAGED_FIELD_HOLDER);
+    /**
+     * 3.3-fix15 的 {@code MultipleRecipesMachine} 把父链字段表声明成 private，
+     * 不能再像 3.6 那样静态引用 {@code WorkableMultiblockMachine.MANAGED_FIELD_HOLDER}
+     * （protected 跨包不可访问）⇒ 改成首次取用时用 {@code super.getFieldHolder()} 链起来。
+     */
+    private ManagedFieldHolder fieldHolder;
     /**
      * ★★ 2026-10-19【主机侧「先蓄够一整条配方的电再开工」总开关】★★
      *
@@ -827,7 +831,7 @@ MultiTypeLookupHost {
      * <p><b>软依赖 / 安全</b>：只在真有那个仓挂上来（{@code IThreadModifierPart} 部件回调）时非 null；
      * 结构里没这个仓 ⇒ 恒为 null，{@code getAdditionalThread()} 贡献 0，行为与改动前一致。
      */
-    private IThreadModifierPart threadPartMachine;
+    private IAddThreadPart threadPartMachine;
     /**
      * ★【GTO 式总量】我们自己那一行「同时处理至多 …」的键（<b>3 个占位符</b>：
      * ① <b>在用</b>线程条数 K ② 每条线程的**真实**并行 P ③ 两层连乘的总量 = K × P）。
@@ -1182,7 +1186,10 @@ MultiTypeLookupHost {
     private static final String NBT_MODULE_SLOTS = "GTLModularNacModuleSlots";
 
     public ManagedFieldHolder getFieldHolder() {
-        return MANAGED_FIELD_HOLDER;
+        if (this.fieldHolder == null) {
+            this.fieldHolder = new ManagedFieldHolder(NanochipAssemblyComplexMachine.class, super.getFieldHolder());
+        }
+        return this.fieldHolder;
     }
 
     /**
@@ -1896,22 +1903,23 @@ MultiTypeLookupHost {
     }
 
     public NanochipAssemblyComplexMachine(IMachineBlockEntity holder, Object ... args) {
-        super(holder, args);
+        // 3.3-fix15 的 MultipleRecipesMachine 构造器只收 holder（3.6 的变体才有 varargs）。
+        super(holder);
     }
 
     /**
      * 统一使用跨配方线程引擎。
      *
      * <p>NAC 不再维护专用派活类（已删除）；所有机器共用
-     * {@link com.gtlmodular.common.machine.engine.ThreadedRecipeLogic} 与
-     * {@link com.gtlmodular.common.machine.engine.ConcurrentRecipeEngine}。
+     * {@link com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic} 与
+     * {@link com.gtlmodular.common.machine.engine.ADD 引擎}。
      * 自动样板总成、线程仓、候选来源等兼容只需改通用引擎一处。
      *
      * <p>本方法在父类构造函数里调用，此时本类字段尚未初始化 ⇒ 只传 {@code this}，
      * 不读任何本类字段。
      */
     public RecipeLogic createRecipeLogic(Object ... args) {
-        return new NACThreadedRecipeLogic(this);
+        return new com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic(this);
     }
 
     public GTRecipeType[] getRecipeTypes() {
@@ -2193,11 +2201,11 @@ MultiTypeLookupHost {
         return this.isFormed() && this.getMultipleThreads() > 1;
     }
 
-    public IThreadModifierPart getThreadPartMachine() {
+    public IAddThreadPart getThreadPartMachine() {
         return this.threadPartMachine;
     }
 
-    public void setThreadPartMachine(IThreadModifierPart part) {
+    public void setThreadPartMachine(IAddThreadPart part) {
         this.threadPartMachine = part;
     }
 
@@ -2240,7 +2248,8 @@ MultiTypeLookupHost {
         if (textList == null) {
             return;
         }
-        super.addParallelDisplay(textList);
+        // 3.3-fix15 的 MultipleRecipesMachine 没有 3.6 那个 protected addParallelDisplay
+        // （并行行是它自己在 addDisplayText 里拼的）⇒ 这里只保留本模组自己的那几行。
         NanochipStateSync.addParallelDisplay(this, textList);
     }
 
@@ -4120,7 +4129,7 @@ MultiTypeLookupHost {
      * <h4>它本来对我们有没有用（已核）</h4>
      * 消费 {@code limitedDuration} 的是 gtladditions 的 {@code GTLAddMultipleRecipesLogic}
      * （两处 {@code RecipeCalculationHelper.buildNormalRecipe/buildWirelessRecipe}），
-     * 而本机 {@link #createRecipeLogic} 返回的是我们自己的 {@link NACThreadedRecipeLogic}
+     * 而本机 {@link #createRecipeLogic} 返回的是我们自己的 {@link AddThreadedRecipeLogic}
      * ⇒ <b>这个值在我们的机器上没有任何代码读它</b>。它只是一个"能点、能改、但不影响任何事"的旋钮，
      * 留着只会误导玩家（队长原话方向：「它会影响我们的机制」——实际上它不改我们的机制，但会让人以为会改）。
      *

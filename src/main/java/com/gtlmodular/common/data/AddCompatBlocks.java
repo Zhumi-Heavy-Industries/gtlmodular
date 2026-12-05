@@ -3,20 +3,26 @@ package com.gtlmodular.common.data;
 import com.gregtechceu.gtceu.api.pattern.Predicates;
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.lowdragmc.lowdraglib.utils.BlockInfo;
+import com.tterrag.registrate.util.entry.BlockEntry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * 与新版 GTL Additions（3.6.2+）共用的结构方块桥接。
+ * 与 GTL Additions 共用的结构方块桥接。
  *
- * <p>新版 Add 自带 {@code gtladditions:nanochip_complex_glass}（异星化工复合体用），
- * 本模组不再注册同名玻璃，避免两个 mod 同时提供同一种材质。这里用<b>注册表按 id 取</b>
- * 而不是编译期依赖 Add 的类：既兼容普通版/亚空间版，也避免加载顺序导致的
- * “注册表还没填满 ⇒ 取到 null”问题（谓词在实际结构检查时才解析）。
+ * <p>3.6.2+ 的 Add 自带 {@code gtladditions:nanochip_complex_glass} / {@code extreme_density_casing} /
+ * {@code quantum_glass}，而 3.3-fix15 一个都没有。本模组对这三件都注册了<b>同名替身</b>
+ * （{@link NanochipBlocks#COMPLEX_GLASS}、{@link AddFallbackBlocks}），结构判定统一走这里的
+ * 「Add 的在就收 Add 的、不在就收替身」—— 两个版本都能成形，老存档里放的是哪一块都认。
+ *
+ * <p>一律用<b>注册表按 id 取</b>而不是编译期依赖 Add 的类：既兼容普通版/亚空间版，
+ * 也避免加载顺序导致的“注册表还没填满 ⇒ 取到 null”问题（谓词在实际结构检查时才解析）。
  */
 public final class AddCompatBlocks {
 
@@ -28,22 +34,59 @@ public final class AddCompatBlocks {
 
     @Nullable
     public static Block glassBlock() {
-        return ForgeRegistries.BLOCKS.getValue(NANOCHIP_COMPLEX_GLASS);
+        Block add = ForgeRegistries.BLOCKS.getValue(NANOCHIP_COMPLEX_GLASS);
+        // 3.3-fix15 没有 gtladditions:nanochip_complex_glass ⇒ 回落到本模组自有方块。
+        return add != null ? add : NanochipBlocks.COMPLEX_GLASS.get();
     }
 
     public static ItemStack glassStack() {
-        net.minecraft.world.item.Item item = ForgeRegistries.ITEMS.getValue(NANOCHIP_COMPLEX_GLASS);
-        return item == null ? ItemStack.EMPTY : new ItemStack(item);
+        Block block = glassBlock();
+        return block == null ? ItemStack.EMPTY : new ItemStack(block.asItem());
     }
 
     /** 结构判定用的延迟谓词：解析发生在结构检查时，而不是机器注册窗口。 */
     public static TraceabilityPredicate glassPredicate() {
+        return blockPredicate(NANOCHIP_COMPLEX_GLASS, NanochipBlocks.COMPLEX_GLASS);
+    }
+
+    /**
+     * 「Add 的方块 或 本模组替身」二选一的结构谓词。
+     *
+     * @param addId Add 里的方块 id（可能不存在于 3.3）
+     * @param own   本模组的替身条目
+     */
+    public static TraceabilityPredicate blockPredicate(ResourceLocation addId, BlockEntry<? extends Block> own) {
         return Predicates.custom(state -> {
-            Block block = glassBlock();
-            return block != null && state.getBlockState().getBlock() == block;
+            for (Block block : candidates(addId, own)) {
+                if (state.getBlockState().getBlock() == block) {
+                    return true;
+                }
+            }
+            return false;
         }, () -> {
-            Block block = glassBlock();
-            return block == null ? new BlockInfo[0] : new BlockInfo[]{new BlockInfo(block.defaultBlockState())};
+            List<BlockInfo> infos = new ArrayList<>();
+            for (Block block : candidates(addId, own)) {
+                infos.add(new BlockInfo(block.defaultBlockState()));
+            }
+            return infos.toArray(new BlockInfo[0]);
         });
+    }
+
+    /** 便捷重载：Add 侧固定在 {@code gtladditions} 命名空间。 */
+    public static TraceabilityPredicate blockPredicate(String addPath, BlockEntry<? extends Block> own) {
+        return blockPredicate(new ResourceLocation("gtladditions", addPath), own);
+    }
+
+    private static List<Block> candidates(ResourceLocation addId, BlockEntry<? extends Block> own) {
+        List<Block> blocks = new ArrayList<>(2);
+        Block add = ForgeRegistries.BLOCKS.getValue(addId);
+        if (add != null) {
+            blocks.add(add);
+        }
+        Block mine = own.get();
+        if (mine != null && !blocks.contains(mine)) {
+            blocks.add(mine);
+        }
+        return blocks;
     }
 }

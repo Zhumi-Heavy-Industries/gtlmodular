@@ -25,7 +25,7 @@ import com.gregtechceu.gtceu.api.item.component.IAddInformation;
 import com.gregtechceu.gtceu.api.item.component.IInteractionItem;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
-import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
+import com.gtlmodular.common.compat.structuretier.IStructureTierMachine;
 
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.BlockPos;

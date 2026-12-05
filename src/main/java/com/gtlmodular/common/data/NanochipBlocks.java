@@ -87,10 +87,38 @@ public final class NanochipBlocks {
                     .register();
 
     /*
-     * ★ 2026-11-26：复合体玻璃已由 GTL Additions 3.6.2+ 自带
-     * （gtladditions:nanochip_complex_glass），本模组不再注册同 id 的方块/材质，
-     * 结构判定与配方改走 AddCompatBlocks。自有配方保留，只是产物指向 Add 的物品。
+     * ★ 2026-12-05【3.3-fix15 降级】：复合体玻璃在 3.6.2+ 由 GTL Additions 自带
+     * （gtladditions:nanochip_complex_glass），但 3.3-fix15 没有这个方块 ⇒ 恢复本模组自有的
+     * 同名方块（gtlmodular:nanochip_complex_glass）。结构判定走 AddCompatBlocks：优先用
+     * Add 的那块，Add 没有就回落到这一块，两个版本都能成形。
      */
+    public static final BlockEntry<com.gtlmodular.common.block.NanochipComplexGlassBlock> COMPLEX_GLASS =
+            GTLModularMachines.REGISTRATE
+                    .block("nanochip_complex_glass", com.gtlmodular.common.block.NanochipComplexGlassBlock::new)
+                    .initialProperties(() -> Blocks.GLASS)
+                    .properties(p -> p.strength(3.0F)
+                            .sound(SoundType.GLASS)
+                            .noOcclusion()
+                            .isValidSpawn((s, l, p2, e) -> false)
+                            .isRedstoneConductor((s, l, p2) -> false)
+                            .isSuffocating((s, l, p2) -> false)
+                            .isViewBlocking((s, l, p2) -> false))
+                    .item()
+                    .build()
+                    .register();
+
+    /**
+     * 纳米芯片外壳（ADD 3.6 的 {@code gtladditions:nanochip_casing}）—— 3.3-fix15 没有，自建。
+     *
+     * <p>⚠️ <b>贴图待确认</b>：当前直接取自整合包里的 GTL Additions 3.6.3Custom_SubSpace
+     * （{@code assets/gtladditions/textures/block/casings/nanochip_casing.png}，逐字节拷贝），
+     * 是否长期沿用还是换成 GTO 原版贴图，等队长拍板。
+     *
+     * <p>它<b>不进任何结构判定</b>（NAC 结构只认网格接口/强化/计算矩阵/防火墙投影四种机壳 + 玻璃），
+     * 只是「精密组装」那条配方的产物。
+     */
+    public static final BlockEntry<Block> NANOCHIP_CASING =
+            cube("nanochip_casing", 8.0F, 10.0F);
 
     // ---------- ★ 2026-09-17 缺件方块（P0–P4）：全部是"追加候选"，不动任何既有映射 ----------
 

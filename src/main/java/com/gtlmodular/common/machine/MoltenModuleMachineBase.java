@@ -22,16 +22,9 @@ import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 import net.minecraft.ChatFormatting;
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.config.GTLModularConfig;
-import com.gtlmodular.common.machine.engine.BatchDiagnostics;
-import com.gtlmodular.common.machine.engine.BatchFinder;
-import com.gtlmodular.common.machine.engine.ConcurrentRecipeEngine;
-import com.gtlmodular.common.machine.engine.CrossRecipeTrait;
-import com.gtlmodular.common.machine.engine.IBatchLogicOwner;
-import com.gtlmodular.common.machine.engine.IThreadBatchLogic;
+import com.gtladd.gtladditions.engine.BatchScheduler.Thread;
+import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.engine.RecipeCharge;
-import com.gtlmodular.common.machine.engine.Thread;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
 import com.gtlmodular.common.machine.fuel.DualFluidTax;
 import com.gtlmodular.common.machine.thread.IThreadHatchPart;
 import net.minecraft.core.BlockPos;
@@ -71,13 +64,17 @@ import java.util.function.BiPredicate;
 public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<M>>
         extends CoilWorkableElectricMultipleRecipesMachine
         implements IModularMachineModule<MoltenModuleHostMachine, M>, IMachineLife,
-        // ★ 2026-11-25：并入跨配方线程引擎的机器侧契约 —— BatchFinder 靠它读线程仓与并行倍率
-        IThreadedRecipeMachine,
-        // ★ 2026-11-09：必须显式实现这个 gtladditions 接口 —— 否则本类的
-        //   MoltenModuleRecipeLogic（extends gtlcore MultipleRecipesLogic）在构造时，
-        //   gtladditions 的 mixin 会把机器强转成它 ⇒ 加载熔融模块即 ClassCastException
-        //   （与奈亚 0.3.358 崩溃同源）。该接口方法全是 default，父类已有 getMaxParallel。
-        com.gtladd.gtladditions.api.machine.IWirelessThreadModifierParallelMachine {
+        // ★ 2026-11-25：并入跨配方线程引擎的机器侧契约 —— ADD 引擎 靠它读线程仓与并行倍率
+        IThreadedRecipeMachine {
+
+    /**
+     * 3.3-fix15 没有 gtladditions 的 {@code IWirelessThreadModifierParallelMachine}（3.6 才有，
+     * 且它的方法全是 default）。本基类原本只是为该接口补一个显式实现以躲开上游 mixin 强转；
+     * 3.3 下没有那个 mixin，方法保留为普通口径（0 = 模块不额外加线程）。
+     */
+    public int getAdditionalThread() {
+        return 0;
+    }
 
     /** 同步字段（原价/实付 EUt）必须挂到自己的 ManagedFieldHolder 上才会同步到客户端。 */
     public static final ManagedFieldHolder MANAGED_FIELD_HOLDER =
@@ -174,7 +171,13 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
     /** 生态圈式 RecipeLogic：模块工作不走 GT 常规"从自身结构能量仓扣 tick EU"，而是每 tick 直接向主机要电。 */
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new MoltenModuleRecipeLogic(this, EBF_CHECK);
+        return new MoltenModuleThreadedLogic(this);
+    }
+
+    /** 没装线程仓时由 ADD 引擎驱动这个原逻辑代跑（主机中央供电 + gtlcore 合并口径）。 */
+    @Override
+    public RecipeLogic createEngineFallbackLogic() {
+        return new MoltenModuleFallbackLogic(this, EBF_CHECK);
     }
 
     // ---------- 线程仓 / 跨配方线程引擎（装仓才启用；没装 = 旧合并机制）----------
@@ -235,7 +238,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
      * 并行倍率。
      *
      * <p>熔岩模块走的是自备折算（{@code usesStandardParallel() == false}），
-     * {@link BatchFinder} 不会拿它去乘并行仓；这里只为满足契约，返回机器自己的并行口径。
+     * {@link ADD 引擎} 不会拿它去乘并行仓；这里只为满足契约，返回机器自己的并行口径。
      */
     @Override
     public int parallelMultiplier() {
@@ -330,399 +333,34 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
      * <ul>
      *   <li><b>旧路径</b>（没装线程仓，{@code module.engineActive() == false}）：完全保留
      *       gtlcore {@link MultipleRecipesLogic} 的「一次把所有能跑的配方合并成一条、共用一个进度」；</li>
-     *   <li><b>跨配方线程引擎</b>（装了线程仓）：改由 {@link ConcurrentRecipeEngine} 调度，
+     *   <li><b>跨配方线程引擎</b>（装了线程仓）：改由 {@link ADD 引擎} 调度，
      *       <b>每条线程一条批次、各有各的进度/时长</b>，线程数 = {@code module.engineThreads()}；
      *       两条线程仓开关在这里生效（「并行重复配方」= 逐线程去重，「独立线程」= 每线程独立额度）。</li>
      * </ul>
      * 两条路径的耗电都走「主机中央供电 + 主机线圈减免」，并行都按模块自己的口径折算。
      */
-    protected static class MoltenModuleRecipeLogic extends MultipleRecipesLogic
-            implements IThreadBatchLogic, IBatchLogicOwner {
+    /**
+     * 没装线程仓时的原逻辑：gtlcore「合并成一条配方」口径 + 主机中央供电。
+     *
+     * <p>由 ADD 引擎在 {@code engineEngaged() == false} 时驱动（见
+     * {@link MoltenModuleMachineBase#createEngineFallbackLogic()}），所以它不自己订阅 tick。
+     */
+    protected static class MoltenModuleFallbackLogic extends MultipleRecipesLogic {
 
         private final MoltenModuleMachineBase<?> module;
 
-        /** 独立线程批次表（只在服务端有内容）。 */
-        private final ConcurrentRecipeEngine engine = new ConcurrentRecipeEngine();
-
-        /**
-         * ★ 2026-11-25：<b>扫描/开批纪律改用通用引擎那一份</b>。
-         *
-         * <p>本类原先自带 {@code ScanState} + 三个 {@code ENGINE_*} 常量 + 60 行
-         * {@code findBatchForType}，与通用引擎 {@link BatchFinder} 的纪律字面重复
-         * （预算 24、冷却 10 都是一模一样抄过来的）。合并后只留一个 {@link BatchFinder}：
-         * 每表游标/冷却、跨表轮转、空转退避、{@link BatchFinder#MAX_STARTS_PER_TICK 每 tick 开批上限}
-         * 全部走同一份实现，两边不会再各自漂移。
-         *
-         * <p>本类只多做两件通用引擎没有的事，都通过 {@link IBatchLogicOwner} 交回去：
-         * <ul>
-         *   <li>{@link #acceptsCandidate(GTRecipe)}：层级 / 配方条件 / EBF 温度三道门槛；</li>
-         *   <li>{@link #prepareBatch(GTRecipe)}：gtlcore 口径的并行与「每 tick EU 烘进配方」，
-         *       <b>电价数学原封不动</b>（{@link #usesStandardParallel()} 返回 false）。</li>
-         * </ul>
-         */
-        private final BatchDiagnostics diag;
-        private final CrossRecipeTrait trait;
-        private final BatchFinder finder;
-
-        /** 状态串同步节流。 */
-        private long lastSummaryTick = Long.MIN_VALUE;
-        private int lastSummarySize = -1;
-
-        protected MoltenModuleRecipeLogic(MoltenModuleMachineBase<?> module,
-                                          BiPredicate<CompoundTag, IRecipeLogicMachine> dataCheck) {
+        protected MoltenModuleFallbackLogic(MoltenModuleMachineBase<?> module,
+                                           BiPredicate<CompoundTag, IRecipeLogicMachine> dataCheck) {
             super(module, dataCheck);
             this.module = module;
-            this.diag = new BatchDiagnostics(module);
-            this.trait = new CrossRecipeTrait(module, module, engine);
-            this.finder = new BatchFinder(module, this, engine, diag, trait);
-            this.trait.attachFinder(finder);
         }
 
-        // ================= IBatchLogicOwner：把「机器特有」的答案交回共享引擎 =================
-
-        /** 配方条件判定的落脚点：就是本逻辑（与通用引擎同一接法）。 */
+        /** 由 ADD 引擎统一驱动，绝不自己订阅 tick（双推会把进度与扣料翻倍）。 */
         @Override
-        public com.gregtechceu.gtceu.api.machine.trait.RecipeLogic asRecipeLogic() {
-            return this;
+        public void updateTickSubscription() {
         }
 
-        /** 每 tick 输入的 chance cache（{@link MultipleRecipesLogic} 已经实现，这里只是转出）。 */
-        @Override
-        public java.util.Map<com.gregtechceu.gtceu.api.capability.recipe.RecipeCapability<?>,
-                it.unimi.dsi.fastutil.objects.Object2IntMap<?>> chanceCaches() {
-            return getChanceCaches();
-        }
-
-        /**
-         * 熔岩模块没有 ME 样板通道 ⇒ <b>恒返回 true</b>（不跳过扫描）。
-         *
-         * <p>与改造前逐字一致：旧扫描也是每轮都扫，靠 {@code SCAN_BUDGET} 与冷却限流，
-         * 不靠「仓里有没有东西」这个判断。刻意不去套通用引擎那条「空仓跳过整表」的优化，
-         * 因为熔岩模块的料在主机侧的模块接口里，通用判断会误判成空。
-         */
-        @Override
-        public boolean hasRealItemOrFluidInput() {
-            return true;
-        }
-
-        /** 是否跨配方表轮转（模块面板的开关，语义与改造前一致）。 */
-        @Override
-        public boolean crossTableScan() {
-            return module.engineCrossTable();
-        }
-
-        /** ★ 熔岩模块走 gtlcore 口径，不套通用引擎的 accurateParallel 折算链。 */
-        @Override
-        public boolean usesStandardParallel() {
-            return false;
-        }
-
-        /**
-         * 候选准入门槛（原先写在 {@code findBatchForType} 里，现由 {@link BatchFinder} 回调）：
-         * 层级 → 配方条件 → EBF 温度 dataCheck。三条全是改造前就有的判定，顺序不变。
-         */
-        @Override
-        public boolean acceptsCandidate(GTRecipe raw) {
-            if (IGTRecipe.of(raw).getEuTier() > getMachine().getTier()) {
-                return false;
-            }
-            if (!raw.checkConditions(this).isSuccess()) {
-                return false;
-            }
-            BiPredicate<CompoundTag, IRecipeLogicMachine> check = getDataCheck();
-            return check == null || check.test(raw.data, machine);
-        }
-
-        /** 自备折算：借用 Host 的那份 {@code prepareBatch}（并行算法与电价数学原封不动）。 */
-        @Override
-        public GTRecipe prepareBatch(GTRecipe raw) {
-            return new EngineHost().prepareBatch(raw);
-        }
-
-        /** 引擎里正在跑的批次数（Jade/面板读取用）。 */
-        @Override
-        public int runningBatches() {
-            return engine.size();
-        }
-
-        /** 引擎线程上限（GTO 口径：独立线程开 = N，关 = 1）。 */
-        @Override
-        public int threadLimit() {
-            return trait.slotCount();
-        }
-
-        // ★ 0.3.514：GTO 三个并行读数，转发自 trait。
-        @Override
-        public long maxParallel() {
-            return trait.maxParallel;
-        }
-
-        @Override
-        public long availableParallel() {
-            return trait.availableParallel;
-        }
-
-        @Override
-        public long lastParallel() {
-            return trait.lastParallel;
-        }
-
-        // ★ 0.3.515：GTO ParallelProvider 口径。
-        @Override
-        public long currentRecipeParallel() {
-            return trait.currentRecipeParallel();
-        }
-
-        @Override
-        public long originParallel() {
-            return trait.originParallel();
-        }
-
-        /**
-         * 每条在跑批次的只读快照 —— 供 Jade 的通用线程显示（{@code IThreadBatchLogic}）逐条画进度条。
-         * 与通用引擎 {@code ThreadedRecipeLogic#snapshotBatches()} 同格式。
-         */
-        @Override
-        public List<ThreadedRecipeLogic.BatchView> snapshotBatches() {
-            List<ThreadedRecipeLogic.BatchView> list = new ArrayList<>(engine.size());
-            for (int i = 0; i < engine.size(); i++) {
-                Thread batch = engine.get(i);
-                list.add(new ThreadedRecipeLogic.BatchView(batch.recipe, batch.progress, batch.duration,
-                        (int) Math.min(Integer.MAX_VALUE, Math.max(1L, batch.use))));
-            }
-            return list;
-        }
-
-        @Override
-        public void serverTick() {
-            // 没装线程仓 / 线程仓不生效 ⇒ 逐字走旧路径
-            if (!module.engineActive()) {
-                if (engine.size() > 0) {
-                    engine.clear();
-                    finder.reset();
-                    trait.onStructureInvalid();
-                    module.setEngineSummary("");
-                }
-                super.serverTick();
-                return;
-            }
-            if (isSuspend()) {
-                return;
-            }
-            // 部件级「每 tick 工作钩子」（双流体税/维护仓等）整机每 tick 只调一次，
-            // 不能按批次数放大 —— 与通用引擎 ThreadedRecipeLogic 同一条纪律。
-            if (engine.size() > 0 && !machine.onWorking()) {
-                setWaiting(null);
-                return;
-            }
-            EngineHost host = new EngineHost();
-            // ★ 2026-11-25：扫描纪律交给通用引擎的 BatchFinder（跨表轮转起点每 tick 归零 + 开批限速复位）
-            finder.beginTick();
-            engine.tick(host);
-            // 空转时「为什么没配方」的诊断（与通用引擎同一份实现，每种原因只打一次）
-            diag.logIdle(module.engineCrossTable(), engine.size());
-            if (engine.size() > 0) {
-                // 展示回写：把第 0 条批次镜像进基类字段（GUI/Jade 的单进度条免费可用）
-                Thread primary = engine.get(0);
-                this.lastRecipe = primary.recipe;
-                this.progress = primary.progress;
-                this.duration = primary.duration;
-                if (host.advanced || host.started) {
-                    setStatus(Status.WORKING);
-                    totalContinuousRunningTime++;
-                } else if (host.waitReason != null) {
-                    setWaiting(host.waitReason);
-                }
-            } else {
-                this.progress = 0;
-                this.duration = 0;
-                if (!isIdle()) {
-                    setStatus(Status.IDLE);
-                }
-            }
-            updateEngineSummary();
-        }
-
-        /** 引擎：每 tick 的「原价/实付/去重/跨表」判定都转发给机器。 */
-        private final class EngineHost implements ConcurrentRecipeEngine.Host {
-
-            /** 本 tick 是否真的推动了至少一条批次（决定 WORKING / WAITING）。 */
-            private boolean advanced;
-            /** 本 tick 是否新开出一条批次。 */
-            private boolean started;
-            /** 本 tick 的等待原因（电量/主机不可用）。 */
-            private Component waitReason;
-
-            @Override
-            public IRecipeLogicMachine machine() {
-                return MoltenModuleRecipeLogic.this.machine;
-            }
-
-            /**
-             * GTO 口径：独立线程开 = 线程数 N；关 = 1（额度合到那一条上，产能不打折）。
-             */
-            @Override
-            public int slots() {
-                return trait.slotCount();
-            }
-
-            /** GTO 式开线程：扫描 / 折算 / 预留 / 扣料都由 trait + charge 完成。 */
-            @Override
-            public Thread openThread() {
-                GTRecipe recipe = trait.lookupRecipe(new RecipeCharge() {
-
-                    private GTRecipe reserved;
-
-                    @Override
-                    public boolean check(GTRecipe recipe) {
-                        this.reserved = recipe;
-                        return RecipeRunnerHelper.matchRecipeInput(machine, recipe);
-                    }
-
-                    @Override
-                    public boolean commit() {
-                        return reserved != null && EngineHost.this.consumeInputs(reserved);
-                    }
-
-                    @Override
-                    public void rollback() {
-                        // commit 前无副作用
-                    }
-                });
-                return recipe == null ? null : new Thread(recipe, Thread.nextId());
-            }
-
-            /**
-             * 把一条原始配方变成「一条线程的批次」：逐线程并行 → 输出概率 → EU/时长折算。
-             *
-             * <p>折算口径与 gtlcore 旧路径逐字一致：{@code totalEu = 配方总能耗 × getEuMultiplier()}，
-             * {@code 时长 = max(totalEu / 超频电压, 20)}，{@code 每 tick EU = min(超频电压, …)}。
-             * 旧路径把很多条配方加进同一条；这里换成了每条线程只装一条。
-             */
-            private GTRecipe prepareBatch(GTRecipe raw) {
-                // 先走机器自己的配方修改器（超频/休闲降档/EBF 等）。候选来自「配方表原始表」，
-                // 不经过这一步会拿到未超频的配方 —— 与通用引擎 ThreadedRecipeLogic 同一接法。
-                GTRecipe modified = machine.fullModifyRecipe(raw.copy(), ocParams, ocResult);
-                if (modified == null) {
-                    return null;
-                }
-                // ★ GTO 口径「独立线程」：
-                //   开 = 每条线程各自一份完整并行额度（N 条 × perBatch）；
-                //   关 = 只有 1 条线程，但它的并行额度 = perBatch × N（单线程大并行，产能守恒）。
-                //   与通用引擎 CrossRecipeTrait#parallelBudget() 同口径。
-                long limit = trait.parallelBudget();
-                long parallel = IParallelLogic.getMaxParallel(machine, modified, limit);
-                if (parallel <= 0) {
-                    return null;
-                }
-                GTRecipe recipe = parallel > 1
-                        ? modified.copy(ContentModifier.multiplier((double) parallel), false)
-                        : modified;
-                IGTRecipe.of(recipe).setRealParallels(parallel);
-                recipe = IParallelLogic.getRecipeOutputChance(machine, recipe);
-                if (!RecipeRunnerHelper.matchRecipeInput(machine, recipe)) {
-                    return null;
-                }
-                long overclock = getMachine().getOverclockVoltage();
-                if (overclock <= 0) {
-                    return null;
-                }
-                double totalEu = getTotalEuOfRecipe(recipe) * getEuMultiplier();
-                double ratio = totalEu / (double) overclock;
-                long tickEu = ratio > 20.0D
-                        ? overclock
-                        : (long) ((double) overclock * ratio / 20.0D);
-                recipe.duration = (int) Math.max(1.0D, Math.round(Math.max(ratio, 20.0D)));
-                recipe.tickInputs.put(EURecipeCapability.CAP,
-                        List.of(new Content(Math.max(1L, tickEu), 10000, 10000, 0, null, null)));
-                IGTRecipe.of(recipe).setHasTick(true);
-                return recipe;
-            }
-
-            /** 「并行重复配方」关时：同一条配方只许占一条线程（现由 {@link BatchFinder} 统一处理）。 */
-
-            /** {@link RecipeCharge#commit()} 的真正扣料实现。 */
-            private boolean consumeInputs(GTRecipe recipe) {
-                if (!machine.beforeWorking(recipe)) {
-                    return false;
-                }
-                recipe.preWorking(machine);
-                if (!RecipeRunnerHelper.handleRecipeInput(machine, recipe)) {
-                    machine.afterWorking();
-                    return false;
-                }
-                started = true;
-                return true;
-            }
-
-            @Override
-            public boolean tickInputs(Thread thread) {
-                GTRecipe recipe = thread.recipe;
-                if (!module.isHostReady()) {
-                    waitReason = Component.translatable("gtlmodular.recipe.fail.host_unavailable");
-                    return false;
-                }
-                long raw = module.engineRawEut(recipe);
-                long paid = module.enginePaidEut(recipe);
-                module.updateSyncedEut(raw, paid);
-                if (!module.requestHostEnergy(paid)) {
-                    waitReason = RecipeResult.FAIL_NO_ENOUGH_EU_IN.reason();
-                    return false;
-                }
-                advanced = true;
-                return true;
-            }
-
-            @Override
-            public void finishOutputs(Thread thread) {
-                GTRecipe recipe = thread.recipe;
-                machine.afterWorking();
-                recipe.postWorking(machine);
-                RecipeRunnerHelper.handleRecipeOutput(machine, recipe);
-            }
-        }
-
-        /** 把引擎状态（上限/在用/每条批次进度）写进同步字段，界面/Jade 可见。 */
-        private void updateEngineSummary() {
-            long now = machine.self().getOffsetTimer();
-            int size = engine.size();
-            if (now == lastSummaryTick) {
-                return;
-            }
-            if (size == lastSummarySize && now % 10L != 0L) {
-                return;
-            }
-            lastSummaryTick = now;
-            lastSummarySize = size;
-            StringBuilder sb = new StringBuilder();
-            sb.append("上限 ").append(threadLimit()).append(" · 在用 ").append(size);
-            int shown = Math.min(4, size);
-            for (int i = 0; i < shown; i++) {
-                Thread batch = engine.get(i);
-                sb.append('\n').append(i + 1).append(". ")
-                        .append(shortRecipeName(batch.recipe)).append(' ')
-                        .append(batch.duration <= 0 ? 0 : Math.min(100, batch.progress * 100 / batch.duration))
-                        .append('%');
-            }
-            if (size > shown) {
-                sb.append("\n…还有 ").append(size - shown).append(" 条");
-            }
-            module.setEngineSummary(sb.toString());
-        }
-
-        private static String shortRecipeName(GTRecipe recipe) {
-            if (recipe == null || recipe.getId() == null) {
-                return "?";
-            }
-            String path = recipe.getId().getPath();
-            return path.length() > 28 ? path.substring(0, 28) + "…" : path;
-        }
-
-        /**
-         * 旧路径（没装线程仓）的每 tick 耗电：与改造前逐字一致，只是把「原价/实付」抽成
-         * {@link MoltenModuleMachineBase#engineRawEut}/{@link MoltenModuleMachineBase#enginePaidEut}，
-         * 让引擎路径与旧路径共用同一份减免口径。
-         */
+        /** 每 tick 耗电：向主机要电（主机扣电成功才推进进度）。 */
         @Override
         public void handleRecipeWorking() {
             GTRecipe recipe = lastRecipe;
@@ -739,8 +377,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
             long raw = module.engineRawEut(recipe);
             long eut = module.enginePaidEut(recipe);
             module.updateSyncedEut(raw, eut);
-            boolean granted = module.requestHostEnergy(eut);
-            if (granted) {
+            if (module.requestHostEnergy(eut)) {
                 setStatus(RecipeLogic.Status.WORKING);
                 if (!machine.onWorking()) {
                     interruptRecipe();
@@ -749,34 +386,149 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
                 progress++;
                 totalContinuousRunningTime++;
             } else {
-                setWaiting(org.gtlcore.gtlcore.api.recipe.RecipeResult.FAIL_NO_ENOUGH_EU_IN.reason());
+                setWaiting(RecipeResult.FAIL_NO_ENOUGH_EU_IN.reason());
                 if (getStatus() == RecipeLogic.Status.WAITING) {
                     doDamping();
                 }
             }
         }
+    }
 
+    /**
+     * 装了线程仓时由 ADD 3.3 自带并发引擎接管（{@link AddThreadedRecipeLogic}）。
+     *
+     * <p>本类只补模块自己的三件事：候选门槛（层级/配方条件/EBF 温度）、自备折算
+     * （并行与 EU 数学与旧路径一致）、主机中央供电（不走自身能量仓）。
+     */
+    protected static class MoltenModuleThreadedLogic extends AddThreadedRecipeLogic {
+
+        private final MoltenModuleMachineBase<?> module;
+
+        /** 状态串同步节流。 */
+        private long lastSummaryTick = Long.MIN_VALUE;
+        private int lastSummarySize = -1;
+
+        protected MoltenModuleThreadedLogic(MoltenModuleMachineBase<?> module) {
+            super(module);
+            this.module = module;
+        }
+
+        /** 候选准入门槛：层级 → 配方条件 → EBF 温度 dataCheck。 */
         @Override
-        public void resetRecipeLogic() {
-            super.resetRecipeLogic();
-            engine.clear();
-            finder.reset();
-            trait.onStructureInvalid();
+        public boolean acceptsCandidate(GTRecipe raw) {
+            if (IGTRecipe.of(raw).getEuTier() > getMachine().getTier()) {
+                return false;
+            }
+            if (!raw.checkConditions(this).isSuccess()) {
+                return false;
+            }
+            BiPredicate<CompoundTag, IRecipeLogicMachine> check = getDataCheck();
+            return check == null || check.test(raw.data, machine);
+        }
+
+        /** 模块并行由自己算，不套 ADD 的 accurateParallel 折算链。 */
+        @Override
+        public boolean usesStandardParallel() {
+            return false;
+        }
+
+        /** 自备折算：逐线程并行 → 输出概率 → EU/时长折算（与旧路径同一套数学）。 */
+        @Override
+        public GTRecipe prepareBatch(GTRecipe raw) {
+            GTRecipe modified = machine.fullModifyRecipe(raw.copy(), ocParams, ocResult);
+            if (modified == null) {
+                return null;
+            }
+            long parallel = IParallelLogic.getMaxParallel(machine, modified, parallelBudget());
+            if (parallel <= 0) {
+                return null;
+            }
+            GTRecipe recipe = parallel > 1
+                    ? modified.copy(ContentModifier.multiplier((double) parallel), false)
+                    : modified;
+            IGTRecipe.of(recipe).setRealParallels(parallel);
+            recipe = IParallelLogic.getRecipeOutputChance(machine, recipe);
+            if (!RecipeRunnerHelper.matchRecipeInput(machine, recipe)) {
+                return null;
+            }
+            long overclock = getMachine().getOverclockVoltage();
+            if (overclock <= 0) {
+                return null;
+            }
+            double totalEu = getTotalEuOfRecipe(recipe) * getEuMultiplier();
+            double ratio = totalEu / (double) overclock;
+            long tickEu = ratio > 20.0D ? overclock : (long) ((double) overclock * ratio / 20.0D);
+            recipe.duration = (int) Math.max(1.0D, Math.round(Math.max(ratio, 20.0D)));
+            recipe.tickInputs.put(EURecipeCapability.CAP,
+                    List.of(new Content(Math.max(1L, tickEu), 10000, 10000, 0, null, null)));
+            IGTRecipe.of(recipe).setHasTick(true);
+            return recipe;
+        }
+
+        /** 每 tick 输入：模块不走自身能量仓，向主机要电；扣不到的那条原地等。 */
+        @Override
+        public boolean[] tickInputs(List<Thread> group) {
+            boolean[] paid = new boolean[group.size()];
+            for (int i = 0; i < group.size(); i++) {
+                GTRecipe recipe = group.get(i).recipe;
+                if (!module.isHostReady()) {
+                    setWaiting(Component.translatable("gtlmodular.recipe.fail.host_unavailable"));
+                    return paid;
+                }
+                long raw = module.engineRawEut(recipe);
+                long eut = module.enginePaidEut(recipe);
+                module.updateSyncedEut(raw, eut);
+                if (!module.requestHostEnergy(eut)) {
+                    setWaiting(RecipeResult.FAIL_NO_ENOUGH_EU_IN.reason());
+                    return paid;
+                }
+                paid[i] = true;
+            }
+            return paid;
         }
 
         @Override
-        public void saveCustomPersistedData(CompoundTag tag, boolean forDrop) {
-            super.saveCustomPersistedData(tag, forDrop);
-            engine.save(tag);
+        public void serverTick() {
+            super.serverTick();
+            updateEngineSummary();
         }
 
-        @Override
-        public void loadCustomPersistedData(CompoundTag tag) {
-            super.loadCustomPersistedData(tag);
-            finder.reset();
-            // 读档时结构通常还没成形（getParts() 为空），这里不能按 engineActive() 判空清表，
-            // 否则重进存档会把独立线程批次全丢掉；成形后第一个 serverTick 若没装线程仓会自动清。
-            engine.load(tag);
+        /** 把引擎状态（上限/在用/每条批次进度）写进同步字段，界面/Jade 可见。 */
+        private void updateEngineSummary() {
+            long now = machine.self().getOffsetTimer();
+            int size = runningBatches();
+            if (now == lastSummaryTick) {
+                return;
+            }
+            if (size == lastSummarySize && now % 10L != 0L) {
+                return;
+            }
+            lastSummaryTick = now;
+            lastSummarySize = size;
+            StringBuilder sb = new StringBuilder();
+            sb.append("上限 ").append(threadLimit()).append(" · 在用 ").append(size);
+            List<BatchView> batches = snapshotBatches();
+            int shown = Math.min(4, batches.size());
+            for (int i = 0; i < shown; i++) {
+                BatchView batch = batches.get(i);
+                sb.append('\n').append(i + 1).append(". ")
+                        .append(shortRecipeName(batch.recipe())).append(' ')
+                        .append(batch.duration() <= 0 ? 0
+                                : Math.min(100, batch.progress() * 100 / batch.duration()))
+                        .append('%');
+            }
+            if (size > shown) {
+                sb.append("\n…还有 ").append(size - shown).append(" 条");
+            }
+            module.setEngineSummary(sb.toString());
+        }
+
+        private static String shortRecipeName(GTRecipe recipe) {
+            if (recipe == null || recipe.getId() == null) {
+                return "?";
+            }
+            String path = recipe.getId().getPath();
+            return path.length() > 28 ? path.substring(0, 28) + "…" : path;
         }
     }
 
@@ -817,7 +569,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
     /**
      * 跨配方线程引擎状态行（装线程仓时才有内容）。
      *
-     * <p>状态串由服务端在 {@code MoltenModuleRecipeLogic#updateEngineSummary()} 里重算并
+     * <p>状态串由服务端在 {@code MoltenModuleFallbackLogic#updateEngineSummary()} 里重算并
      * {@code @DescSynced} 同步过来；客户端直接读同步值 —— 批次表本身不参与网络同步，
      * 客户端读本地批次表永远是空的（与通用引擎同一条纪律）。
      */

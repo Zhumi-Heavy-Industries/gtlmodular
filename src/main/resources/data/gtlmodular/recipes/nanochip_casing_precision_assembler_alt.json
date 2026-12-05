@@ -8,10 +8,6 @@
     {
       "type": "forge:mod_loaded",
       "modid": "gtlcore"
-    },
-    {
-      "type": "forge:mod_loaded",
-      "modid": "gtladditions"
     }
   ],
   "duration": 150,
@@ -80,7 +76,7 @@
           "type": "gtceu:sized",
           "count": 4,
           "ingredient": {
-            "item": "gtladditions:nanochip_casing"
+            "item": "gtlmodular:nanochip_casing"
           }
         }
       }

@@ -11,8 +11,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <h2>为什么需要</h2>
  * gtlcore 通过 Mixin 让 GTCEu 的 {@link RecipeLogic} 实现了 {@link ILockRecipe}
- * （字段 + NBT 持久化都在 Mixin 里），我们的 {@code ThreadedRecipeLogic extends RecipeLogic}
- * 因此<b>自动继承了锁定按钮和存档</b>。但引擎的开批路径 {@code BatchFinder.findForType}
+ * （字段 + NBT 持久化都在 Mixin 里），我们的 {@code AddThreadedRecipeLogic extends RecipeLogic}
+ * 因此<b>自动继承了锁定按钮和存档</b>。但引擎的开批路径 {@code ADD 引擎.findForType}
  * 是独立实现的候选扫描，<b>从不读 lock</b>——玩家点「锁定配方」后引擎照常扫所有配方，锁定失效。
  *
  * <h2>对齐的语义</h2>

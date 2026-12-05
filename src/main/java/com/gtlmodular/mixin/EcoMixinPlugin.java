@@ -66,6 +66,14 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.endsWith("AdaptiveBoostStatusPanelMixin"))) {
             return gtmahPresent;
         }
+        // 3.3-fix15 没有 3.6 亚空间版 ADD 的 MutableRecipesLogic / ExoticChemicalBlockLayout
+        // ⇒ 这两个 mixin 的目标类不存在，必须显式跳过，否则 mixin 会在启动期因找不到目标类直接崩。
+        if (mixinClassName != null && mixinClassName.endsWith("MutableRecipesLogicGainHatchMixin")) {
+            return classPresent("com.gtladd.gtladditions.api.machine.logic.MutableRecipesLogic");
+        }
+        if (mixinClassName != null && mixinClassName.endsWith("ExoticChemicalTierCoilMixin")) {
+            return classPresent("com.gtladd.gtladditions.common.machine.multiblock.structure.layout.ExoticChemicalBlockLayout");
+        }
         if (mixinClassName != null && mixinClassName.contains(".eco.")) {
             // 2026-10-27 临时停用：先确认 AE 下单卡住是否由我们的 eco mixin 引起
             return false;
@@ -75,6 +83,15 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
+    }
+
+    private static boolean classPresent(String className) {
+        try {
+            Class.forName(className, false, EcoMixinPlugin.class.getClassLoader());
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     @Override

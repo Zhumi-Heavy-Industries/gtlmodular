@@ -2,7 +2,7 @@ package com.gtlmodular.common.machine;
 
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
-import com.gtladd.gtladditions.utils.CommonUtils;
+import com.gtlmodular.common.compat.AddText;
 import com.gtlmodular.common.data.module.SpaceOreModulePattern;
 import com.gtlmodular.common.machine.thread.IThreadHatchPart;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
@@ -441,7 +441,6 @@ public class MoltenSpaceOreModuleMachine extends MoltenBlastModuleMachine {
      * {@link Integer#MAX_VALUE} = 2147483647。
      */
     private static Component rainbowParallel() {
-        return CommonUtils.INSTANCE.createLanguageRainbowComponentOnServer(
-                Component.literal(String.valueOf(Integer.MAX_VALUE)));
+        return AddText.rainbow(Component.literal(String.valueOf(Integer.MAX_VALUE)));
     }
 }

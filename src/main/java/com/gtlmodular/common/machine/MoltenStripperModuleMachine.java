@@ -348,8 +348,9 @@ public class MoltenStripperModuleMachine extends MoltenModuleMachineBase<MoltenS
 
     // ---------- 生命周期 ----------
 
+    /** 没装线程仓时由 ADD 引擎驱动这个「同并行合并」原逻辑代跑。 */
     @Override
-    protected RecipeLogic createRecipeLogic(Object... args) {
+    public RecipeLogic createEngineFallbackLogic() {
         return new StripperRecipeLogic(this, EBF_CHECK);
     }
 
@@ -477,7 +478,7 @@ public class MoltenStripperModuleMachine extends MoltenModuleMachineBase<MoltenS
      * 共享预算改为<b>固定并行数</b>（{@link #getRealParallel()}），实现"一次执行所有配方、
      * 每个配方拥有相同的并行数"；产出合并、EUt/时长折算与原逻辑一致。
      */
-    private static final class StripperRecipeLogic extends MoltenModuleRecipeLogic {
+    private static final class StripperRecipeLogic extends MoltenModuleFallbackLogic {
 
         StripperRecipeLogic(MoltenStripperModuleMachine machine,
                             BiPredicate<CompoundTag, IRecipeLogicMachine> dataCheck) {

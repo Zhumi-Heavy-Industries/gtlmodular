@@ -12,9 +12,9 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
 import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gregtechceu.gtceu.utils.GTUtil;
-import com.gtladd.gtladditions.common.items.GTLAddItems;
+import com.gtlmodular.common.compat.AddItemRefs;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
+import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gtlmodular.common.machine.fuel.OverclockProfiles;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
@@ -50,7 +50,7 @@ import java.util.List;
  *
  * <h2>线程 / 并行</h2>
  * <ul>
- *   <li>装线程仓 ⇒ 本模组跨配方线程引擎 {@link UpstreamThreadedRecipeLogic}，线程数 = 线程仓当前设定值；</li>
+ *   <li>装线程仓 ⇒ 本模组跨配方线程引擎 {@link AddThreadedRecipeLogic}，线程数 = 线程仓当前设定值；</li>
  *   <li>不装线程仓 ⇒ 原版 GTCEu {@link RecipeLogic}（不是 gtladditions 的多配方逻辑）；</li>
  *   <li>并行仓：单批次并行 = 并行仓当前并行；并行仓 = 0 时按无并行跑
  *       （0.3.374 修复：以前会返回 null 导致「没配方」）。</li>
@@ -58,7 +58,8 @@ import java.util.List;
  */
 public class CoolingTowerCondensationCenterMachine
         extends WorkableElectricMultiblockMachine
-        implements IThreadedRecipeMachine, IMachineModifyDrops {
+        implements IThreadedRecipeMachine, IMachineModifyDrops,
+                org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine {
 
     /** 没装线程仓时的固定线程数（本模组自研机器口径：1 条）。 */
     public static final int BASE_THREADS = 1;
@@ -101,14 +102,10 @@ public class CoolingTowerCondensationCenterMachine
     @Override
     @NotNull
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new UpstreamThreadedRecipeLogic(this);
+        return new AddThreadedRecipeLogic(this);
     }
 
     /** 装线程仓才由跨配方线程引擎接管；没装 ⇒ 交回原版 RecipeLogic（见 {@link #createEngineFallbackLogic()}）。 */
-    @Override
-    public boolean engineRequiresThreadHatch() {
-        return true;
-    }
 
     /** 没装线程仓时的「原版工作逻辑」：GTCEu 原生 {@link RecipeLogic}。 */
     @Override
@@ -129,6 +126,20 @@ public class CoolingTowerCondensationCenterMachine
     @Override
     public boolean usesParallelHatch() {
         return true;
+    }
+
+    /**
+     * ★ 2026-12-04：<b>上游并发引擎的构造期硬要求</b>。
+     *
+     * <p>{@code MultiModeRecipeLogic} 构造器把机器硬强转成 {@link ParallelMachine}
+     * （{@code super((ParallelMachine) machine)}），本机原先没实现该接口 ⇒ 换上游引擎后
+     * {@code createRecipeLogic()} 一被调用就 {@code ClassCastException}。本方法只把引擎与
+     * Jade 共用的口径如实报出去（与 HPFC / 奈亚 / 小 PCB 同构），<b>并行的实际应用仍在
+     * {@link AddThreadedRecipeLogic} 里乘一次</b>，这里不重复乘。
+     */
+    @Override
+    public int getMaxParallel() {
+        return effectiveParallel();
     }
 
     // ------------------------------------------------------------------
@@ -184,7 +195,7 @@ public class CoolingTowerCondensationCenterMachine
      * 把配方 <b>tick 输入里的 EU</b> 乘 {@link #HEAT_CAPACITOR_EU_MULTIPLIER}（向下取整、最低 1），
      * 物品/流体输入输出一个都不动。
      *
-     * <p>引擎（{@code BatchFinder}）与原版（{@code RecipeLogic}）都会先走注册里的
+     * <p>引擎（{@code ADD 引擎}）与原版（{@code RecipeLogic}）都会先走注册里的
      * {@code recipeModifier}，所以两条路共用这一份实现。
      */
     public static GTRecipe applyHeatCapacitorEu(@NotNull GTRecipe recipe) {
@@ -223,7 +234,7 @@ public class CoolingTowerCondensationCenterMachine
         // 当前超频口径（装了超频仓就显示它的 S/E，否则显示默认）
         OverclockProfiles.addOverclockDisplayLine(this, textList);
         // 找配方失败时把真实原因（缺哪些物品/流体）写到界面
-        if (getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic) {
+        if (getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
             String detail = logic.diagnosticDetail();
             if (detail != null && !detail.isEmpty() && !detail.contains("还没试")) {
                 textList.add(Component.literal("§7诊断：§f" + detail));
@@ -240,7 +251,7 @@ public class CoolingTowerCondensationCenterMachine
                                    @NotNull Player player, @NotNull InteractionHand hand,
                                    @NotNull BlockHitResult hit) {
         ItemStack stack = player.getItemInHand(hand);
-        if (stack.is(GTLAddItems.INSTANCE.getRELATIVISTIC_HEAT_CAPACITOR().get())) {
+        if (AddItemRefs.isRelativisticHeatCapacitor(stack)) {
             if (world.isClientSide) {
                 return InteractionResult.SUCCESS;
             }
@@ -269,8 +280,10 @@ public class CoolingTowerCondensationCenterMachine
     @Override
     public void onDrops(@NotNull List<ItemStack> list) {
         if (this.relativisticHeatCapacitorInstalled) {
-            list.add(new ItemStack(GTLAddItems.INSTANCE.getRELATIVISTIC_HEAT_CAPACITOR().get(),
-                    HEAT_CAPACITOR_STACK_SIZE));
+            net.minecraft.world.item.Item heatCapacitor = AddItemRefs.relativisticHeatCapacitor();
+            if (heatCapacitor != null) {
+                list.add(new ItemStack(heatCapacitor, HEAT_CAPACITOR_STACK_SIZE));
+            }
         }
     }
 
@@ -280,7 +293,7 @@ public class CoolingTowerCondensationCenterMachine
 
     /**
      * 没装线程仓时的「原版工作逻辑」外壳：GTCEu {@link RecipeLogic}。
-     * 唯一改动：{@code updateTickSubscription} 空实现 —— 由 {@link UpstreamThreadedRecipeLogic} 统一驱动。
+     * 唯一改动：{@code updateTickSubscription} 空实现 —— 由 {@link AddThreadedRecipeLogic} 统一驱动。
      */
     private static final class VanillaFallbackLogic extends RecipeLogic {
 

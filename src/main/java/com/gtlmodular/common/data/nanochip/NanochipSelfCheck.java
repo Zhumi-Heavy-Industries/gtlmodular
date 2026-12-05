@@ -54,6 +54,12 @@ public final class NanochipSelfCheck {
             "gtladditions:nanochip_complex_glass",
     };
 
+    /** 玻璃在 3.6 由 Add 提供、3.3 回落到本模组自有方块 ⇒ 自检按实际解析结果判。 */
+    private static boolean hasComplexGlass() {
+        net.minecraft.world.level.block.Block block = com.gtlmodular.common.data.AddCompatBlocks.glassBlock();
+        return block != null && block.asItem() != net.minecraft.world.item.Items.AIR;
+    }
+
     /** 4 个带耗材的模块用到的流体。 */
     private static final String[] UPKEEP_FLUIDS = {
             "gtceu:grade_1_purified_water",
@@ -95,6 +101,14 @@ public final class NanochipSelfCheck {
     private static void blockChecks(List<String> out) {
         int ok = 0;
         for (String id : CASING_IDS) {
+            if (id.endsWith("nanochip_complex_glass")) {
+                if (hasComplexGlass()) {
+                    ok++;
+                } else {
+                    out.add("✗ 方块 gtladditions:nanochip_complex_glass（Add 与本模组回落块都缺失）");
+                }
+                continue;
+            }
             ResourceLocation rl = id.contains(":") ? new ResourceLocation(id)
                     : new ResourceLocation(GTLModular.MOD_ID, id);
             boolean block = ForgeRegistries.BLOCKS.containsKey(rl);
@@ -299,7 +313,6 @@ public final class NanochipSelfCheck {
             "kevlar_frame_crafting",
             "luv_me_pattern_assembly",
             "missing_acquisition/casing_black_dwarf_mtter",
-            "missing_acquisition/casing_creon",
             "missing_acquisition/casing_eternity",
             "missing_acquisition/casing_superconductor_uev_base",
             "missing_acquisition/living_crystal_chip",
@@ -560,7 +573,6 @@ public final class NanochipSelfCheck {
             "nanochip/conversion/cc_supracausal_processing_core",
             "nanochip/conversion/cc_supracausal_processor",
             "nanochip/conversion/cc_supracausal_ram_chip",
-            "nanochip/conversion/cc_thermal_superconductor",
             "nanochip/conversion/cc_titansteel_plate",
             "nanochip/conversion/cc_trinium_titanium_plate",
             "nanochip/conversion/cc_uhpic_chip",
@@ -752,7 +764,6 @@ public final class NanochipSelfCheck {
             "nanochip/conversion_reverse/cc_supracausal_processing_core",
             "nanochip/conversion_reverse/cc_supracausal_processor",
             "nanochip/conversion_reverse/cc_supracausal_ram_chip",
-            "nanochip/conversion_reverse/cc_thermal_superconductor",
             "nanochip/conversion_reverse/cc_titansteel_plate",
             "nanochip/conversion_reverse/cc_trinium_titanium_plate",
             "nanochip/conversion_reverse/cc_uhpic_chip",

@@ -5,7 +5,7 @@ import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMa
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
+import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 
 /**
  * 力场压模零件工厂（{@code gtlmodular:field_extruder_factory}）—— GTO
@@ -34,14 +34,14 @@ import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic
  * 机器仍然按 GTCEu 原生 {@code RecipeLogic} 单条推进。
  * 现在的做法与奈亚拉托提普之触（{@code NyarlathotepsTentacleMachine}）一致：
  * <ul>
- *   <li>{@link #createRecipeLogic} 换成 {@link UpstreamThreadedRecipeLogic}；</li>
+ *   <li>{@link #createRecipeLogic} 换成 {@link AddThreadedRecipeLogic}；</li>
  *   <li>实现 {@link IThreadedRecipeMachine}：线程数由结构里线程仓现读
  *       （{@link IThreadedRecipeMachine#effectiveThreads()}），没装仓回落到
  *       {@link #BASE_THREADS}；</li>
  *   <li>实现 {@link IIndependentThreadHost}（引擎的宿主标记）。</li>
  * </ul>
  *
- * <p>{@link #engineRequiresThreadHatch()} 返回 {@code false} —— 与奈亚同一口径：
+ * <p>{@link #engineEngaged()} 返回 {@code false} —— 与奈亚同一口径：
  * 装不装线程仓都由引擎驱动。原因见奈亚那边记录的实机崩溃（gtladditions 给
  * {@code MultipleRecipesLogic} 打了 mixin，会把机器强转成
  * {@code IWirelessThreadModifierParallelMachine}），所以不走「没仓就交回原逻辑」那条路。</p>
@@ -51,7 +51,8 @@ import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic
  * 实际并行 = 1 × 并行仓并行数，与 GTO 的 {@code createHatchParallel} 同义。</p>
  */
 public class FieldExtruderFactoryMachine extends WorkableElectricMultiblockMachine
-        implements IThreadedRecipeMachine, IIndependentThreadHost {
+        implements IThreadedRecipeMachine, IIndependentThreadHost,
+                org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine {
 
     /** 没有线程仓时的并发线程数（与奈亚同口径：一颗线程仓都不装只有 1 条）。 */
     public static final int BASE_THREADS = 1;
@@ -62,7 +63,7 @@ public class FieldExtruderFactoryMachine extends WorkableElectricMultiblockMachi
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new UpstreamThreadedRecipeLogic(this);
+        return new AddThreadedRecipeLogic(this);
     }
 
     /** 没装线程仓时的并发线程数；装了线程仓时由 {@link IThreadedRecipeMachine#effectiveThreads()} 覆盖。 */
@@ -94,16 +95,17 @@ public class FieldExtruderFactoryMachine extends WorkableElectricMultiblockMachi
     }
 
     /**
-     * 引擎常驻（不要求先装线程仓）。
+     * ★ 2026-12-04：<b>上游并发引擎的构造期硬要求</b>。
      *
-     * <p>与奈亚拉托提普之触同口径，理由见奈亚机器类注释：gtladditions 给
-     * {@code MultipleRecipesLogic} 的构造打了 mixin，会把机器强转成
-     * {@code IWirelessThreadModifierParallelMachine}，本机没实现该接口 ⇒ 走那条路会
-     * {@code ClassCastException}。所以「装不装线程仓都由引擎驱动」，
-     * 没仓时线程数回落到 {@link #BASE_THREADS}（1 条）。</p>
+     * <p>{@code MultiModeRecipeLogic} 构造器把机器硬强转成 {@link ParallelMachine}
+     * （{@code super((ParallelMachine) machine)}），本机原先没实现该接口 ⇒ 换上游引擎后
+     * {@code createRecipeLogic()} 一被调用就 {@code ClassCastException}。本方法只把引擎与
+     * Jade 共用的口径如实报出去（与 HPFC / 奈亚 / 小 PCB 同构），<b>并行的实际应用仍在
+     * {@link AddThreadedRecipeLogic} 里乘一次</b>，这里不重复乘。
      */
     @Override
-    public boolean engineRequiresThreadHatch() {
-        return false;
+    public int getMaxParallel() {
+        return effectiveParallel();
     }
+
 }

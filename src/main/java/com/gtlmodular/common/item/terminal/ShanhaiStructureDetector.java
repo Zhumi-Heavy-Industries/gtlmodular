@@ -16,9 +16,9 @@ import com.gregtechceu.gtceu.api.pattern.MultiblockState;
 import com.gregtechceu.gtceu.api.pattern.error.PatternError;
 import com.gregtechceu.gtceu.api.pattern.error.PatternStringError;
 import com.gregtechceu.gtceu.api.pattern.error.SinglePredicateError;
-import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
-import com.gtladd.gtladditions.api.pattern.StructureTierLayout;
-import com.gtladd.gtladditions.common.machine.trait.StructureTierTrait;
+import com.gtlmodular.common.compat.structuretier.IStructureTierMachine;
+import com.gtlmodular.common.compat.structuretier.StructureTierLayout;
+import com.gtlmodular.common.compat.structuretier.StructureTierTrait;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;

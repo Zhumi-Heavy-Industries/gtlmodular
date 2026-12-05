@@ -12,9 +12,9 @@ import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.pattern.BlockPattern;
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
-import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
-import com.gtladd.gtladditions.api.pattern.StructureTierLayout;
-import com.gtladd.gtladditions.common.machine.trait.StructureTierTrait;
+import com.gtlmodular.common.compat.structuretier.IStructureTierMachine;
+import com.gtlmodular.common.compat.structuretier.StructureTierLayout;
+import com.gtlmodular.common.compat.structuretier.StructureTierTrait;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

@@ -63,7 +63,7 @@ public interface IThreadHatchPart {
      * <p>开 = N 条线程，每条各有<b>一份完整并行/功率额度</b>；
      * 关 = <b>只有 1 条线程</b>，但它的并行额度 = 每线程额度 × N
      * （GTO「不再有多线程，最大并行数乘以线程数」，产能守恒）。这是跨配方机器的<b>额度属性</b>，
-     * <b>不</b>再决定「跨不跨配方表」——跨表由 {@code IBatchLogicOwner#crossTableScan()} 决定。
+     * <b>不</b>再决定「跨不跨配方表」——跨表由 {@code ADD 引擎#crossTableScan()} 决定。
      *
      * <p>★ 0.3.286：<b>不再要求</b>结构里有无线能源仓 —— 开关打开即生效
      * （上一版照 GTO 的 {@code gtocore.machine.wireless_enable} 文案加过这个前置，

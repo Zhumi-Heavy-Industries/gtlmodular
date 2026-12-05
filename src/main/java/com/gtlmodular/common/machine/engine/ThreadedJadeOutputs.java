@@ -77,7 +77,7 @@ public final class ThreadedJadeOutputs {
      * @param recipeLogic 当前机器的配方逻辑（Jade 的 {@code getCapability} 读到的那个）
      */
     public static void rewrite(CompoundTag data, RecipeLogic recipeLogic) {
-        if (data == null || !(recipeLogic instanceof IThreadBatchLogic batchLogic)) {
+        if (data == null || !(recipeLogic instanceof com.gtladd.gtladditions.engine.IThreadBatchLogic batchLogic)) {
             return;
         }
         if (batchLogic.runningBatches() <= 0) {
@@ -87,7 +87,7 @@ public final class ThreadedJadeOutputs {
         Map<String, Total> items = new LinkedHashMap<>();
         Map<String, Total> fluids = new LinkedHashMap<>();
         try {
-            for (ThreadedRecipeLogic.BatchView view : batchLogic.snapshotBatches()) {
+            for (com.gtladd.gtladditions.engine.MultiModeRecipeLogic.BatchView view : batchLogic.snapshotBatches()) {
                 GTRecipe recipe = view == null ? null : view.recipe();
                 if (recipe == null) {
                     continue;

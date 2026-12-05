@@ -5,8 +5,8 @@ import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
 import com.gtlmodular.common.config.GTLModularConfig;
+import com.gtlmodular.common.compat.IAddThreadPart;
 import com.gtlmodular.common.machine.boost.CoilBoostLogic;
-import com.gtladd.gtladditions.api.machine.feature.IThreadModifierPart;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -33,8 +33,7 @@ import java.util.function.BiPredicate;
  *   <li>EBF 温度/无损超频仍由定义级 ebfOverclock 修正器承担；双流体税由定义级回调实现。</li>
  * </ul>
  */
-public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlastModuleMachine>
-        implements com.gtladd.gtladditions.api.machine.IThreadModifierMachine {
+public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlastModuleMachine> {
 
     /** gtlcore 多配方合并预算里的基础线程数（预算 = 并行 × 64）。 */
     public static final int BASE_THREADS = 64;
@@ -43,15 +42,13 @@ public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlas
     public static final int THREAD_MULTIPLIER = 20;
 
     /** 结构里的天球分歧引擎仓（由 {@code addedToController} 回调塞进来）。 */
-    private IThreadModifierPart threadPart;
+    private IAddThreadPart threadPart;
 
-    @Override
-    public IThreadModifierPart getThreadPartMachine() {
+    public IAddThreadPart getThreadPartMachine() {
         return threadPart;
     }
 
-    @Override
-    public void setThreadPartMachine(IThreadModifierPart part) {
+    public void setThreadPartMachine(IAddThreadPart part) {
         this.threadPart = part;
     }
 
@@ -73,11 +70,9 @@ public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlas
         if (threadPart == null) {
             return 0;
         }
-        int base = threadPart.getThreadCount();
-        int strategy = com.gtladd.gtladditions.utils.ThreadMultiplierStrategy.INSTANCE
-                .getAdditionalMultiplier(getDefinition());
-        int perArray = strategy > 0 ? base / strategy : base;
-        return (int) Math.min(Integer.MAX_VALUE, (long) perArray * THREAD_MULTIPLIER);
+        // 3.3-fix15 没有 gtladditions 的 ThreadMultiplierStrategy（3.6 才有），
+        // 也没有会向这里塞仓的上游回调 ⇒ 该分支在 3.3 下恒为 0；保留读取口供双版本兼容。
+        return Math.max(0, threadPart.getThreadCount());
     }
 
     /** ★ 2026-11-02 队长口径：去掉基础 64，线程总数 = 线程仓当前设定值（没仓 = 0）。 */
@@ -174,9 +169,10 @@ public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlas
                 .withStyle(ChatFormatting.GRAY));
     }
 
+    /** 没装线程仓时由 ADD 引擎驱动这个原逻辑代跑（EBF 温度门槛 + 主机中央供电）。 */
     @Override
-    protected RecipeLogic createRecipeLogic(Object... args) {
-        return new MoltenModuleRecipeLogic(this, BLAST_TEMPERATURE_CHECK);
+    public RecipeLogic createEngineFallbackLogic() {
+        return new MoltenModuleFallbackLogic(this, BLAST_TEMPERATURE_CHECK);
     }
 
     @Override

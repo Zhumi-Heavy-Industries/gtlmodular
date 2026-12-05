@@ -10,8 +10,8 @@ import com.gregtechceu.gtceu.api.recipe.logic.OCParams;
 import com.gregtechceu.gtceu.api.recipe.logic.OCResult;
 import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
-import com.gtlmodular.common.machine.upstream_engine.MultiModeRecipeLogic;
+import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
+import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
@@ -44,7 +44,7 @@ import com.gtlmodular.common.machine.thread.IThreadHatchPart;
  *       装了并行仓后 {@code 并行 = 并行仓数 × 2^((线圈温度-1800)/900)}，
  *       乘积钳到 int 上限 21 亿（{@link #MAX_PARALLEL}）。
  *       Jade 的「同时处理至多 N 个配方」与引擎的并行额度共用这一套口径。</li>
- *   <li><b>多条配方并发</b>：走本模组跨配方线程引擎 {@link UpstreamThreadedRecipeLogic}；
+ *   <li><b>多条配方并发</b>：走本模组跨配方线程引擎 {@link AddThreadedRecipeLogic}；
  *       <b>2026-11-01（0.3.281）起线程数 = 结构里 GTO 线程仓的线程数之和</b>，
  *       没有线程仓时 = 1，见 {@link #baseThreads()}。</li>
  *   <li><b>线程仓交互（0.3.282，0.3.285 收敛界面行，0.3.286 去无线前置）</b>：与 GTO 一致 ——
@@ -73,7 +73,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
      * <p>★ 2026-11-27 修正（队长口径）：并行数随并行仓而变；<b>没装并行仓就是 1</b>，
      * 不再因为线圈温度高而显示 1,073,741,824（2^30 饱和值）。线圈只在真的装了并行仓时
      * 才进一步放大（见 {@link #parallelMultiplier()}）。
-     * 实际并行应用仍只在 {@link UpstreamThreadedRecipeLogic} 里乘一次，本方法只如实报同一口径
+     * 实际并行应用仍只在 {@link AddThreadedRecipeLogic} 里乘一次，本方法只如实报同一口径
      * （与 gtlcore {@code WorkableElectricParallelHatchMultipleRecipesMachine} 同构）。
      */
     @Override
@@ -120,7 +120,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new UpstreamThreadedRecipeLogic(this);
+        return new AddThreadedRecipeLogic(this);
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
@@ -128,23 +128,11 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
     public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
                                 net.minecraft.world.item.ItemStack stack) {
         if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic) {
+                && getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
             logic.setGridUser(p.getUUID());
         }
     }
 
-    /**
-     * ★ 2026-11-09：<b>引擎常驻</b>（不再「没装线程仓就交回原逻辑」）。
-     *
-     * <p>原因：gtlcore 1.2.3.3-fix3 下，gtladditions 给 {@code MultipleRecipesLogic} 的构造打了
-     * mixin，会把机器强转成 {@code IWirelessThreadModifierParallelMachine}；本机只实现 gtlcore 的
-     * {@code ParallelMachine} ⇒ 构造即 {@code ClassCastException}（0.3.358 实机崩溃就是这个）。
-     * ⇒ 改为：<b>装不装线程仓都由引擎驱动</b>，没仓时线程数回落到 {@link #baseThreads()}（1 条）。
-     */
-    @Override
-    public boolean engineRequiresThreadHatch() {
-        return false;
-    }
 
     // ------------------------------------------------------------------ 线程仓（IThreadHatchPart）
 
@@ -234,14 +222,14 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
     /**
      * 这条配方是否<b>已经被别的线程占着</b>（去重判定的唯一读口）。
      *
-     * <p>数据源是 {@link UpstreamThreadedRecipeLogic#snapshotBatches()}（引擎给 Jade/面板用的只读快照），
+     * <p>数据源是 {@link AddThreadedRecipeLogic#snapshotBatches()}（引擎给 Jade/面板用的只读快照），
      * 所以这里<b>不需要</b>给共享引擎加任何新接口。
      */
     private boolean isRecipeOccupiedByThread(GTRecipe recipe) {
         if (recipe == null || recipe.getId() == null) {
             return false;
         }
-        if (!(getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic)) {
+        if (!(getRecipeLogic() instanceof AddThreadedRecipeLogic logic)) {
             return false;
         }
         long now = getOffsetTimer();
@@ -266,11 +254,11 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
 
     /**
      * ★ 0.3.282 <b>两个开关的落地点</b>：引擎每「逐线程找一条配方」都会把候选先过
-     * {@code fullModifyRecipe}（{@code ThreadedRecipeLogic.HostImpl#findBatch} 第 284 行），
+     * {@code fullModifyRecipe}（{@code AddThreadedRecipeLogic.HostImpl#findBatch} 第 284 行），
      * 这里返回 {@code null} 就等于<b>把这个候选从本线程的匹配里排除</b>：
      * 引擎随即 {@code continue} 到下一个候选，取不到就留一条空线程。
      *
-     * <p>为什么挂在机器侧而不是改共享引擎：{@link UpstreamThreadedRecipeLogic} 还被
+     * <p>为什么挂在机器侧而不是改共享引擎：{@link AddThreadedRecipeLogic} 还被
      * 部件组装机 / 小型 PCB 工厂 / 一次性工具 3D 打印机 / 恒星炎炀锻炉共用，
      * 机器侧挂钩——<b>别的机器一个字都不用改</b>，也不新增任何引擎接口。
      *
@@ -314,7 +302,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
      * 线圈并行 <b>× 结构里并行仓的并行数</b>（2026-10-31 队长口径：「让它会 × 结构内的并行仓」）。
      *
      * <p><b>本方法保持不变</b>（2026-11-01 队长口径：线程仓只改线程数，并行口径不动）。
-     * 乘积由 {@code ThreadedRecipeLogic} 用 long 乘完再钳到 {@link Integer#MAX_VALUE}（21 亿），
+     * 乘积由 {@code AddThreadedRecipeLogic} 用 long 乘完再钳到 {@link Integer#MAX_VALUE}（21 亿），
      * 不会乘爆成负数；实际并行数仍由 {@code accurateParallel} 按原料量算，这里只是上限。
      */
     @Override
@@ -326,7 +314,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
      * 线圈温度 → 并行倍率：{@code 2^((温度-1800)/900)}，向下取整、封顶 {@link #MAX_PARALLEL}。
      *
      * <p>★ 2026-11-27：线圈倍率<b>只在装了并行仓时生效</b>。没有并行仓 ⇒ 恒返回 1，
-     * 引擎（{@code CrossRecipeTrait} / {@code BatchFinder}）和 Jade 显示都跟着回到 1，
+     * 引擎（{@code ADD 引擎} / {@code ADD 引擎}）和 Jade 显示都跟着回到 1，
      * 高温线圈不再凭空给出 10 亿并行。未成形（线圈为 null）时也返回 1，不会 NPE。
      */
     @Override

@@ -4,7 +4,6 @@ import com.gregtechceu.gtceu.api.blockentity.MetaMachineBlockEntity;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
 import com.gregtechceu.gtceu.utils.GTUtil;
 import com.gtlmodular.GTLModular;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
 import com.gtlmodular.common.machine.nanochip.NanochipAssemblyComplexMachine;
 import com.gtlmodular.common.machine.nanochip.NanochipRecipeOutputs;
 import com.lowdragmc.lowdraglib.side.fluid.FluidStack;
@@ -47,7 +46,7 @@ import snownee.jade.api.ui.IElementHelper;
  * <h2>★ 2026-11-02【多线程显示设计与理由】（逐条）</h2>
  * <ol>
  *   <li><b>每条线程一组三行（标签 / 条 / 并行）</b>：<b>几条在跑的批次就画几组</b>
- *       （一一对应：服务端用 {@code writeGenericThreadData} 写出的批次列表里有一条，
+ *       （一一对应：服务端用 {@code writeThreadData} 写出的批次列表里有一条，
  *       客户端就画一组 {@code 线程N:} + 整行宽进度条（条内 {@code 2/4 s}）+ {@code 并行 p}）。
  *       <b>编号保留</b>（玩家要区分是哪条）：批次槽位号由服务端 {@code snapshotBatches()} 的顺序钉死，
  *       客户端只按下标画，不自己重排。</li>
@@ -111,7 +110,7 @@ import snownee.jade.api.ui.IElementHelper;
  *
  * <h2>判定「只作用于我们的机器」（不许影响别的模组）</h2>
  * <p>服务端的判据是本机配方逻辑的<b>运行时类型</b>：实现
- * {@link com.gtlmodular.common.machine.engine.IThreadBatchLogic} 且
+ * {@link com.gtladd.gtladditions.engine.IThreadBatchLogic} 且
  * （线程上限 &gt; 1 或在跑批次 &gt; 0）。通用线程引擎与地心三模块的线程逻辑都实现它
  * ⇒ 别人的模组、以及不带该接口的机器一概不命中、一个键都不写。
  * 客户端判定见 {@link NanochipJadeKeys#KEY_THREAD_LIMIT}（键存在 = 我们的机器）。
@@ -209,7 +208,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * ★★ 0.3.132【① 读数：把「K 条」与「K 种」分开 · 键】★★
      *
      * <h4>它回答什么</h4>
-     * 「K 条」= 批次条数（{@link com.gtlmodular.common.machine.engine.IThreadBatchLogic#runningBatches()}，
+     * 「K 条」= 批次条数（{@link com.gtladd.gtladditions.engine.IThreadBatchLogic#runningBatches()}，
      * 已经由 {@link NanochipJadeKeys#KEY_THREAD_RUNNING} 送到客户端）；
      * 「K 种」= <b>按配方 id 去重后的不同配方种数</b>（本键）。
      * ⇒ 两者相等且大于 1 = 真的在并行跑<b>不同</b>配方；
@@ -257,10 +256,10 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      *
      * <h4>载荷（为什么加了产物名也不会炸）</h4>
      * 只写「<b>短键</b> + 数字」，不写配方对象、不写 ItemStack 全量 NBT：
-     * 条目数在 {@link #writeGenericThreadData} 写列表时已按
+     * 条目数在 {@link #writeThreadData} 写列表时已按
      * {@link NanochipJadeKeys#OUTPUT_LINES} = <b>6</b> 截断
      * ⇒ 每条新增 ≈ <b>70 字节</b>（String 键 ≈ 48 + Long ≈ 22，算法见
-     * {@link #writeGenericThreadData}），一次提示最多新增 ≈ <b>420 字节</b>（6 条）。
+     * {@link #writeThreadData}），一次提示最多新增 ≈ <b>420 字节</b>（6 条）。
      *
      * <h4>截断口径（复用既有机制，不自创）</h4>
      * ★ 2026-11-17【与进度条那节<b>脱钩</b>】：列出条数上限 = {@link NanochipJadeKeys#OUTPUT_LINES}（= 6，
@@ -404,11 +403,16 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
             // ★ 2026-11-08【P1 去死类】：原先在它之前还有一条「NAC 专用分支」（认全树无实例化的
             //   旧世代逻辑类）；该分支在运行期已恒不命中，本轮整段删除 ⇒ 本方法
             //   只剩下面这一条**实际在跑**的通用路径（行为与删除前一致）。
-            com.gtlmodular.common.machine.engine.IThreadBatchLogic generic = genericThreadedLogic(accessor);
-            // ★ 2026-11-05：地心三模块「没装线程仓」时不写任何键（Jade 完全回到旧版），
-            //   装了仓 / 有批次在跑才接管（否则 limit=1 的空表会给旧玩法凭空多出几行）。
-            if (generic != null && (generic.threadLimit() > 1 || generic.runningBatches() > 0)) {
-                writeGenericThreadData(data, generic);
+            // ★ 2026-12-04【换上游引擎】：10 台机器全切 ADD 3.3-fix15 的并发引擎后，读口改认
+            //   com.gtladd.gtladditions.engine.IThreadBatchLogic（ADD 的接口），
+            //   不再认我们原来的 engine.IThreadBatchLogic —— 两个接口无继承关系、BatchView 也不同型，
+            //   不改这里 ⇒ 10 台机器的 Jade 线程面板整块消失。
+            // ★ 仍走旧接口的机器（NAC 主机 / 地心三模块 / 旧 AddThreadedRecipeLogic 本体）不受影响，
+            //   见下面 legacy 分支。
+            // ★ 2026-12-05：全部机器统一走 ADD 3.3 自带并发引擎 ⇒ 读口只剩这一个接口。
+            com.gtladd.gtladditions.engine.IThreadBatchLogic logic = threadedLogic(accessor);
+            if (logic != null && (logic.slots() > 1 || logic.runningBatches() > 0)) {
+                writeThreadData(data, logic);
             }
         } catch (Throwable t) {
             // 只记一条诊断（限频交给日志框架的等级过滤），显示端下一 tick 会再试
@@ -798,7 +802,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * （{@code BuiltInRegistries.ITEM.getKey(stack.getItem())}，形如 {@code gtlmodular:cc_crystal_processor}；
      * 取值端与语义变更理由见 {@link NanochipRecipeOutputs#firstItemOutputId}）——
      * 专用服务器上<b>没有</b>客户端的语言，在服务端取名字只会得到键本身；而送 ItemStack 全量 NBT
-     * 会把载荷翻好几倍（见 {@link #writeGenericThreadData} 的估算）。客户端这里：
+     * 会把载荷翻好几倍（见 {@link #writeThreadData} 的估算）。客户端这里：
      * ① 由注册名重建 {@link ItemStack}（{@code itemIconOf(ITooltip, String)}，源内 javadoc 见本类
      * 那个方法）——<b>只为画图标</b>；
      * ② 译名走 {@link #displayNameOf(String)}（{@code Component.translatable(注册名对应的
@@ -1354,44 +1358,67 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
     }
 
     /**
-     * 通用线程引擎的机器（3D 打印阵列 / 部件组装机 / 地心三模块 / NAC 主机）：实现
-     * {@link com.gtlmodular.common.machine.engine.IThreadBatchLogic} 的配方逻辑。
+     * ★ 2026-12-04【ADD 上游引擎读口】：10 台机器换成 ADD 3.3-fix15 的并发引擎后走这条。
      *
-     * <p>★ 2026-11-08【P1 去死类】：原来还有第二个取口（只认那个全树无实例化的旧世代逻辑类），
-     * 运行期恒不命中，已随 NAC 专用分支一起删除 ⇒ 本 provider 只认这一个公共接口。
+     * <p>为什么不能复用 {@link #threadedLogic}：ADD 的
+     * {@code com.gtladd.gtladditions.engine.IThreadBatchLogic} 与我们原来的
+     * {@code engine.IThreadBatchLogic} <b>无继承关系</b>，且 {@code snapshotBatches()} 返回的是
+     * 6 字段的 {@code MultiModeRecipeLogic.BatchView}（多 {@code id} / {@code waiting}），
+     * 与旧引擎 4 字段的 {@code AddThreadedRecipeLogic.BatchView} 不同型。
+     *
+     * <p>读数口径映射（ADD → 旧键）：
+     * <ul>
+     *   <li>{@code slots()} → {@code KEY_THREAD_LIMIT}（上游的并发槽数；薄壳已按三态覆写 slotCount）</li>
+     *   <li>{@code runningBatches()} → {@code KEY_THREAD_RUNNING}</li>
+     *   <li>{@code snapshotBatches()} → {@code KEY_THREAD_LIST} / {@code KEY_THREAD_RUNS}</li>
+     * </ul>
      */
-    private static com.gtlmodular.common.machine.engine.IThreadBatchLogic genericThreadedLogic(BlockAccessor accessor) {
+    private static com.gtladd.gtladditions.engine.IThreadBatchLogic threadedLogic(BlockAccessor accessor) {
         if (!(accessor.getBlockEntity() instanceof MetaMachineBlockEntity mbe)) {
             return null;
         }
         if (!(mbe.getMetaMachine() instanceof com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine machine)) {
             return null;
         }
-        return machine.getRecipeLogic() instanceof com.gtlmodular.common.machine.engine.IThreadBatchLogic logic
-                ? logic : null;
+        return machine.getRecipeLogic()
+                instanceof com.gtladd.gtladditions.engine.IThreadBatchLogic logic ? logic : null;
     }
 
     /**
-     * 通用线程引擎的 serverData：与 NAC 那套<b>同键同格式</b>
-     * （{@code KEY_THREAD_LIMIT/RUNNING/RUNS/LIST + 每条 slot/progress/duration/parallels}），
-     * 不写校准、K 种、NAC 镜像等专属键 ⇒ 客户端那套「上限/在用/逐条进度条」原样复用。
+     * ★ 2026-12-04：ADD 上游引擎的 serverData 写入 —— <b>键名与格式和
+     * {@link #writeThreadData} 完全一致</b>，客户端那套「上限/在用/逐条进度条」原样复用。
+     *
+     * <p>GTO 五个并行读数在 ADD 接口上没有同名方法，这里按旧引擎
+     * {@code ADD 引擎} 的口径等价重建：
+     * <ul>
+     *   <li>{@code currentRecipeParallel} = 第 0 条在跑配方的 {@code recipe.parallels}（空闲 ⇒ 0）</li>
+     *   <li>{@code originParallel} = 并行仓原始设定（不含线程倍率），走机器的
+     *       {@code IThreadedRecipeMachine#effectiveParallel()} 反推 ⇒ 这里直接读并行仓</li>
+     *   <li>{@code maxParallel} = {@code parallelBudget() × slots()}；{@code availableParallel} = 上限 − 已占</li>
+     * </ul>
+     * 其中 {@code maxParallel} / {@code availableParallel} / {@code lastParallel} 三个键
+     * <b>客户端当前只写不读</b>（无读取端），保留写入只为兼容旧客户端/外部读取。
      */
-    private static void writeGenericThreadData(CompoundTag data,
-                                               com.gtlmodular.common.machine.engine.IThreadBatchLogic logic) {
-        data.putInt(NanochipJadeKeys.KEY_THREAD_LIMIT, logic.threadLimit());
+    private static void writeThreadData(CompoundTag data,
+                                        com.gtladd.gtladditions.engine.IThreadBatchLogic logic) {
+        int limit = Math.max(1, logic.slots());
+        data.putInt(NanochipJadeKeys.KEY_THREAD_LIMIT, limit);
         int running = logic.runningBatches();
         data.putInt(NanochipJadeKeys.KEY_THREAD_RUNNING, running);
+
         long runs = 0L;
+        long usedParallel = 0L;
+        long currentRecipeParallel = 0L;
         ListTag list = new ListTag();
         int slot = 0;
-        for (ThreadedRecipeLogic.BatchView batch : logic.snapshotBatches()) {
+        for (com.gtladd.gtladditions.engine.MultiModeRecipeLogic.BatchView batch
+                : logic.snapshotBatches()) {
             CompoundTag entry = new CompoundTag();
             entry.putInt(NanochipJadeKeys.KEY_SLOT, slot++);
             entry.putInt(NanochipJadeKeys.KEY_PROGRESS, batch.progress());
             entry.putInt(NanochipJadeKeys.KEY_DURATION, batch.duration());
             entry.putLong(NanochipJadeKeys.KEY_PARALLELS, batch.parallels());
-            // ★ 通用产物识别：直接从这一批的配方里取全部物品/流体产物（数量已含并行，
-            //   配方是 accurateParallel 缩放后的对象）⇒ 不需要给每台机器单独适配。
+            // ★ 通用产物识别：直接从这一批的配方里取全部物品/流体产物（数量已含并行）。
             ListTag outputs = new ListTag();
             for (NanochipRecipeOutputs.OutputView view
                     : NanochipRecipeOutputs.itemOutputs(batch.recipe())) {
@@ -1413,17 +1440,28 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
             }
             list.add(entry);
             runs += batch.parallels();
+            usedParallel += batch.parallels();
+            if (currentRecipeParallel == 0L && batch.recipe() != null) {
+                // 第 0 条在跑配方的并行（旧引擎 ADD 引擎#currentRecipeParallel 同口径）
+                currentRecipeParallel = Math.max(0L, batch.recipe().parallels);
+            }
         }
         data.putLong(NanochipJadeKeys.KEY_THREAD_RUNS, runs);
-        // ★ 0.3.514：GTO 三个并行读数（上限 / 可用 / 上次实际）；不实现的老逻辑写 0，客户端据此不显示。
-        data.putLong(NanochipJadeKeys.KEY_MAX_PARALLEL, logic.maxParallel());
-        data.putLong(NanochipJadeKeys.KEY_AVAILABLE_PARALLEL, logic.availableParallel());
-        data.putLong(NanochipJadeKeys.KEY_LAST_PARALLEL, logic.lastParallel());
-        // ★ 0.3.515：完全照抄 GTO ParallelProvider 的写入语义：
-        //   工作态 parallel = 当前配方并行；空闲态 = 并行仓原始设定；exact = 工作态；
-        //   batchParallel = parallel / origin（GTO 无 batchParallels 时的 fallback 口径）。
-        long origin = Math.max(1L, logic.originParallel());
-        long cur = logic.currentRecipeParallel();
+        data.put(NanochipJadeKeys.KEY_THREAD_LIST, list);
+        // 原生条会被 mixin 按 KEY_THREAD_LIMIT 取消；这里把所有批次都交给自绘。
+        data.putInt(NanochipJadeKeys.KEY_MIRRORED_SLOT, -1);
+        data.putLong(NanochipJadeKeys.KEY_MIRRORED_PARALLELS, 0L);
+
+        // ★ GTO 三个并行读数（上限 / 可用 / 上次实际）。客户端当前只写不读，保留兼容。
+        long budget = Math.max(1L, logic.parallelBudget());
+        long maxParallel = Math.min(Integer.MAX_VALUE, budget * Math.max(1, limit));
+        data.putLong(NanochipJadeKeys.KEY_MAX_PARALLEL, maxParallel);
+        data.putLong(NanochipJadeKeys.KEY_AVAILABLE_PARALLEL, Math.max(0L, maxParallel - usedParallel));
+        data.putLong(NanochipJadeKeys.KEY_LAST_PARALLEL, usedParallel);
+
+        // ★ 0.3.515：GTO ParallelProvider 写入语义（与 writeThreadData 逐字一致）。
+        long origin = originParallel(logic);
+        long cur = currentRecipeParallel;
         boolean working = cur > 0L;
         long parallel = working ? cur : origin;
         data.putLong(NanochipJadeKeys.KEY_GTO_PARALLEL, parallel);
@@ -1434,10 +1472,32 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
         if (batchParallel > 1L) {
             data.putLong(NanochipJadeKeys.KEY_GTO_BATCH_PARALLEL, batchParallel);
         }
-        data.put(NanochipJadeKeys.KEY_THREAD_LIST, list);
-        // 原生条会被 mixin 按 KEY_THREAD_LIMIT 取消；这里把所有批次都交给自绘。
-        data.putInt(NanochipJadeKeys.KEY_MIRRORED_SLOT, -1);
-        data.putLong(NanochipJadeKeys.KEY_MIRRORED_PARALLELS, 0L);
+    }
+
+    /**
+     * ADD 侧的「并行仓原始设定（不含线程倍率）」—— 旧引擎
+     * {@code ADD 引擎#originParallel()} 的等价物。
+     *
+     * <p>直接读机器结构里的标准并行仓当前值；机器没用并行仓 / 没装仓 ⇒ 1。
+     * 与 {@code IThreadedRecipeMachine#effectiveParallel()} 的差别：后者还要乘
+     * {@code parallelMultiplier()}，这里<b>不乘</b>（GTO 的 origin 口径）。
+     */
+    private static long originParallel(
+            com.gtladd.gtladditions.engine.IThreadBatchLogic logic) {
+        try {
+            var machine = logic.machine();
+            if (machine instanceof com.gtlmodular.common.machine.engine.IThreadedRecipeMachine threaded
+                    && threaded.usesParallelHatch()
+                    && machine instanceof org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine capabilityMachine) {
+                var hatch = capabilityMachine.getParallelHatch();
+                if (hatch != null) {
+                    return Math.max(1L, hatch.getCurrentParallel());
+                }
+            }
+        } catch (Throwable ignored) {
+            // 读不到并行仓就按 1 算，不影响线程面板主体
+        }
+        return 1L;
     }
 
     /** 一条产物子项：{@code k}（i/f）、{@code id}（注册名）、{@code n}（数量）、{@code stack}（真实对象）。 */

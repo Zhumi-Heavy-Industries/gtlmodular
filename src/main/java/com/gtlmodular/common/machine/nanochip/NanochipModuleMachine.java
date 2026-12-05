@@ -23,8 +23,9 @@ import com.gregtechceu.gtceu.api.recipe.logic.OCResult;
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.config.GTLModularConfig;
+import com.gtladd.gtladditions.engine.BatchScheduler.Thread;
+import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.engine.ThreadedRecipeLogic;
 import com.hepdd.gtmthings.api.misc.WirelessEnergyManager;
 import com.lowdragmc.lowdraglib.gui.modular.ModularUI;
 import com.lowdragmc.lowdraglib.gui.texture.ColorBorderTexture;
@@ -1227,7 +1228,7 @@ public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
         }
 
         /**
-         * ★ 2026-11-09：本逻辑现在只作为 {@link ThreadedRecipeLogic} 的「原逻辑」被驱动
+         * ★ 2026-11-09：本逻辑现在只作为 {@link AddThreadedRecipeLogic} 的「原逻辑」被驱动
          * （没装线程仓时由引擎闸门代跑），<b>绝不自己订阅 tick</b> —— 双推会把进度与扣料翻倍。
          */
         @Override
@@ -1424,7 +1425,7 @@ public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
         // ★ 2026-11-09：模块也接同一套跨配方线程引擎。线程仓装在 NAC 主机上 ⇒ 线程数现读主机；
-        //   没仓时由 engineRequiresThreadHatch() 的闸门交回下面的 ModuleRecipeLogic（行为与改动前一致）。
+        //   没仓时由 engineEngaged() 的闸门交回下面的 ModuleRecipeLogic（行为与改动前一致）。
         return new ModuleThreadedLogic(this);
     }
 
@@ -1460,19 +1461,13 @@ public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
         return false;
     }
 
-    /** ★ 模块是「装仓才接管」的一类：没仓时不进引擎，回到原来的模块逻辑。 */
-    @Override
-    public boolean engineRequiresThreadHatch() {
-        return true;
-    }
-
     @Override
     public RecipeLogic createEngineFallbackLogic() {
         return new ModuleRecipeLogic(this);
     }
 
     /**
-     * 引擎唯一会走的配方修正口（{@code BatchFinder} → {@code machine.fullModifyRecipe}）。
+     * 引擎唯一会走的配方修正口（{@code ADD 引擎} → {@code machine.fullModifyRecipe}）。
      *
      * <p>把「简单模式产出缩放」挂在这里：引擎接管时 {@code ModuleRecipeLogic.setupRecipe} 那条路
      * 不再运行，产出缩放必须换到这个口；没装线程仓（引擎不接管）时不缩放，由原逻辑照旧处理。
@@ -1487,15 +1482,11 @@ public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
     }
 
     /**
-     * ★ 2026-11-09：模块的线程引擎外壳 —— 与其它机器同一套 {@link ThreadedRecipeLogic}，
-     * 只补两处模块语义：
-     * <ol>
-     *   <li><b>批次完成记账</b>：组装矩阵的产出报给宿主（10 万电路校准窗口）+ 按配方涨杂质，
-     *       即原来挂在 {@code ModuleRecipeLogic.onRecipeFinish()} 上的两件事；</li>
-     *   <li>产出缩放不在这里做（见 {@link #fullModifyRecipe}）。</li>
-     * </ol>
+     * 模块的线程引擎外壳 —— 调度走 ADD 3.3 自带的并发引擎（{@link AddThreadedRecipeLogic}），
+     * 只补一处模块语义：<b>批次完成记账</b>（组装矩阵的产出报给宿主 + 按配方涨杂质），
+     * 即原来挂在 {@code ModuleRecipeLogic.onRecipeFinish()} 上的两件事。
      */
-    private static final class ModuleThreadedLogic extends ThreadedRecipeLogic {
+    private static final class ModuleThreadedLogic extends AddThreadedRecipeLogic {
         private final NanochipModuleMachine module;
 
         ModuleThreadedLogic(NanochipModuleMachine module) {
@@ -1504,13 +1495,14 @@ public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
         }
 
         @Override
-        protected void onBatchFinished(GTRecipe recipe) {
+        public void finishOutputs(Thread thread) {
             NanochipAssemblyComplexMachine host = module.getHost();
             if (host != null && module.hostConnected()
                     && module.kind == NanochipModuleKind.ASSEMBLY_MATRIX) {
-                host.recordExternalProduction(recipe);
+                host.recordExternalProduction(thread.recipe);
             }
             module.onRecipeProduced();
+            super.finishOutputs(thread);
         }
     }
 

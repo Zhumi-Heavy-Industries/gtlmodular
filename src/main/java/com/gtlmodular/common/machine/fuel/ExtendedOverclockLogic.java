@@ -51,7 +51,7 @@ import com.gtlmodular.common.config.GTLModularConfig;
  * </ol>
  *
  * <h2>幂等</h2>
- * <p>调用点是 {@code ThreadedRecipeLogic#modifyRecipe}，每次都是
+ * <p>调用点是 {@code AddThreadedRecipeLogic#modifyRecipe}，每次都是
  * {@code fullModifyRecipe(raw.copy(), ...)} 出来的<b>新副本</b> ⇒ 每条候选只算一次，
  * 不会像 {@code setupRecipe} 那条路那样对同一对象重复相乘。
  *

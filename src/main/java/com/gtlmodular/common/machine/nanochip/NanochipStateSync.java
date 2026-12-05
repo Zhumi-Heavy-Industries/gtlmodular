@@ -2,8 +2,8 @@ package com.gtlmodular.common.machine.nanochip;
 
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
-import com.gtladd.gtladditions.utils.CommonUtils;
 import com.gtlmodular.GTLModular;
+import com.gtlmodular.common.compat.AddText;
 import com.gtlmodular.common.config.GTLModularConfig;
 import com.hepdd.gtmthings.api.misc.WirelessEnergyManager;
 import net.minecraft.ChatFormatting;
@@ -121,7 +121,7 @@ final class NanochipStateSync {
             return;
         }
         textList.remove(seenAt);
-        MutableComponent value = Component.literal((String)CommonUtils.formatBigIntegerFixed((BigInteger)total));
+        MutableComponent value = Component.literal(AddText.formatBigIntegerFixed(total));
         MutableComponent row = tierArg == null ? Component.translatable((String)LANG_MAX_ENERGY_PER_TICK, (Object[])new Object[]{value}) : Component.translatable((String)LANG_MAX_ENERGY_PER_TICK, (Object[])new Object[]{value, tierArg});
         textList.add(seenAt, (Component)row);
     }
@@ -162,10 +162,10 @@ final class NanochipStateSync {
      * 本方法里的按键替换/兜底追加是**次级**保障（保留，因为它只会写出与我们同口径的行；
      * 且 {@link #filterUpstreamParallelLines} 会把同键的旧行剔掉 ⇒ 屏幕上一对、不重复）。
      * <ul>
-     *   <li><b>在用线程条数 K</b> = {@code engine.ThreadedRecipeLogic#runningThreadCount()}（数出来的，
+     *   <li><b>在用线程条数 K</b> = {@code engine.AddThreadedRecipeLogic#runningThreadCount()}（数出来的，
      *       与界面「在用 K 条」同一格；取不到时钳 ≥1）；</li>
      *   <li><b>每条线程的真实并行 P</b> = {@code ceil(R / K)}，其中 {@code R} =
-     *       {@code engine.ThreadedRecipeLogic#totalRunsAtOnce()}（各线程自己那份并行之和，
+     *       {@code engine.AddThreadedRecipeLogic#totalRunsAtOnce()}（各线程自己那份并行之和，
      *       与界面「同时处理 R 次配方运行（各线程之和）」同一格）⇒ <b>两个乘数都是现场真实值</b>；
      *       ⚠ 改前这两个乘数是 {@link #getMaxParallel()}（{@code int} 接口上的饱和占位值
      *       {@link #FULL_PARALLEL_CAP} = 2147483647）与 {@link #getMultipleThreads()}（上限 U）
@@ -188,8 +188,8 @@ final class NanochipStateSync {
      *
      * <h3>只动显示、不动行为（开 / 关独立线程等价）</h3>
      * 本方法只在 {@code addDisplayText} 的显示通路上被调用，全程只读三个 getter
-     * （{@link #getMultipleThreads()} / {@code engine.ThreadedRecipeLogic#runningThreadCount()} /
-     * {@code engine.ThreadedRecipeLogic#totalRunsAtOnce()}）：不写任何字段、
+     * （{@link #getMultipleThreads()} / {@code engine.AddThreadedRecipeLogic#runningThreadCount()} /
+     * {@code engine.AddThreadedRecipeLogic#totalRunsAtOnce()}）：不写任何字段、
      * 不进任何判定，配方结算（输入扣减 / 产出 / 时长 / 并行 / 概率 / 回滚）一条都不经过这里。
      * ⚠ 本覆写**不再读** {@link #getMaxParallel()}：它只是 {@code int} 接口上的饱和占位值，
      * 参与显示就会得到天量（这正是本轮修掉的那个显示问题）。
@@ -245,7 +245,7 @@ final class NanochipStateSync {
     /**
      * ★【GTO 界面口径对齐】本机这一刻**真实在用**的线程条数（只给显示用）。
      *
-     * <p>取数口：{@code engine.ThreadedRecipeLogic#runningThreadCount()}（= 批次表条数，
+     * <p>取数口：{@code engine.AddThreadedRecipeLogic#runningThreadCount()}（= 批次表条数，
      * 与界面「在用 K 条」、Jade 的 {@code KEY_THREAD_RUNNING} **同一个数**）。
      * 取不到（子类/字段初始化期/夹具）⇒ 退回 {@code 1}：<b>绝不让 0 参与后面的除法</b>
      * （0 会让「每条并行」算不出来，也会让总量显示成 0）。
@@ -257,7 +257,7 @@ final class NanochipStateSync {
     static long safeRunningThreadsForDisplay(NanochipAssemblyComplexMachine machine) {
         try {
             RecipeLogic logic = machine.getRecipeLogic();
-            if (logic instanceof com.gtlmodular.common.machine.engine.ThreadedRecipeLogic generic) {
+            if (logic instanceof com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic generic) {
                 return Math.max(1L, (long)generic.runningThreadCount());
             }
         }
@@ -269,7 +269,7 @@ final class NanochipStateSync {
     /**
      * ★【GTO 界面口径对齐】各线程**自己那份并行之和**（只给显示用）。
      *
-     * <p>取数口：{@code engine.ThreadedRecipeLogic#totalRunsAtOnce()}（= 界面
+     * <p>取数口：{@code engine.AddThreadedRecipeLogic#totalRunsAtOnce()}（= 界面
      * 「同时处理 R 次配方运行（各线程之和）」、Jade 的 {@code KEY_THREAD_RUNS} **同一个数**）
      * ⇒ 屏幕上那两行与总量行**天然同源**，不会被读成两套账。
      *
@@ -278,7 +278,7 @@ final class NanochipStateSync {
     static long safeTotalRunsForDisplay(NanochipAssemblyComplexMachine machine) {
         try {
             RecipeLogic logic = machine.getRecipeLogic();
-            if (logic instanceof com.gtlmodular.common.machine.engine.ThreadedRecipeLogic generic) {
+            if (logic instanceof com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic generic) {
                 return Math.max(0L, generic.totalRunsAtOnce());
             }
         }

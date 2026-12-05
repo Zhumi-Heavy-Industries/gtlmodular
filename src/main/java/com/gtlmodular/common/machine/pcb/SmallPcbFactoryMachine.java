@@ -9,7 +9,7 @@ import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
 import com.gregtechceu.gtceu.api.recipe.logic.OCParams;
 import com.gregtechceu.gtceu.api.recipe.logic.OCResult;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
+import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li><b>两条独立线程</b> —— 同一台机器同时推进 2 条<b>不同</b>配方，
- *       由本模组的跨配方线程引擎 {@link UpstreamThreadedRecipeLogic} 调度；</li>
+ *       由本模组的跨配方线程引擎 {@link AddThreadedRecipeLogic} 调度；</li>
  *   <li><b>天生自带并行 1024</b> —— {@link #parallelMultiplier()} 固定 1024，
  *       且 {@link #usesParallelHatch()} 返回 {@code false} ⇒ 结构里即使放了并行仓也不乘；</li>
  *   <li><b>不能装激光仓</b> —— 结构谓词里不开放 {@code INPUT_LASER}（见 SmallPcbFactoryStructures）；</li>
@@ -64,7 +64,7 @@ public class SmallPcbFactoryMachine extends WorkableElectricMultiblockMachine
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new UpstreamThreadedRecipeLogic(this);
+        return new AddThreadedRecipeLogic(this);
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
@@ -72,7 +72,7 @@ public class SmallPcbFactoryMachine extends WorkableElectricMultiblockMachine
     public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
                                 net.minecraft.world.item.ItemStack stack) {
         if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic) {
+                && getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
             logic.setGridUser(p.getUUID());
         }
     }

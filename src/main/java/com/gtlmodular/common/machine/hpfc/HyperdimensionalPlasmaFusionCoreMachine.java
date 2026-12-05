@@ -10,8 +10,8 @@ import com.gregtechceu.gtceu.api.recipe.logic.OCParams;
 import com.gregtechceu.gtceu.api.recipe.logic.OCResult;
 import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
-import com.gtlmodular.common.machine.upstream_engine.MultiModeRecipeLogic;
+import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
+import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
 import com.gtlmodular.common.machine.thread.IThreadHatchPart;
 import net.minecraft.resources.ResourceLocation;
 
@@ -30,7 +30,7 @@ import java.util.Set;
  *       {@code gtlmodular:thread_hatch_<tier>}（UV=4 … MAX=256 线程，界面里 1~上限可调）。
  *       成形后遍历 {@link #getParts()}，把每个 {@link IThreadHatchPart#getThreads()}
  *       求和作为<b>跨配方线程数</b>（没有线程仓时 = 1），交给本模组跨配方线程引擎
- *       {@link UpstreamThreadedRecipeLogic} ⇒ <b>一台机器同时推进 N 条配方</b>，
+ *       {@link AddThreadedRecipeLogic} ⇒ <b>一台机器同时推进 N 条配方</b>，
  *       每条配方各有各的 progress / duration。与 GTO 的
  *       {@code GTOPredicates.autoThreadLaserAbilities(...)} + {@code CoilCrossRecipeMultiblockMachine}
  *       同一语义（本包没有 GTO 的 {@code THREAD_HATCH} 枚举，故用同名自定义 PartAbility，
@@ -50,7 +50,7 @@ import java.util.Set;
  *
  * <h2>并行怎么算</h2>
  * <p>本机<b>不</b>注册 {@code GTRecipeModifiers.PARALLEL_HATCH} 配方修改器（会与引擎重复相乘）：
- * 并行由 {@link UpstreamThreadedRecipeLogic} 统一算 —— 每条批次并行数 =
+ * 并行由 {@link AddThreadedRecipeLogic} 统一算 —— 每条批次并行数 =
  * {@code max(1, parallelMultiplier()) × max(1, 并行仓并行数)}。本类
  * {@link #parallelMultiplier()} 返回 1（本机并行只看并行仓，与 GTO 的
  * {@code MachineUtils::getHatchParallel} 一致），{@link #usesParallelHatch()} 返回 true。
@@ -69,7 +69,7 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
      *   <li>gtlcore {@code BatchProcessing} 的「常规并行上限」被压成 1 ⇒ 开批处理时
      *       {@code realParallels > 1} 恒成立，被误判成「自定义亚 tick 并行」。</li>
      * </ul>
-     * 并行的<b>实际应用</b>仍在 {@link UpstreamThreadedRecipeLogic}（{@code BatchFinder} 里乘一次），
+     * 并行的<b>实际应用</b>仍在 {@link AddThreadedRecipeLogic}（{@code ADD 引擎} 里乘一次），
      * 本方法只是把同一个口径如实报出去（与 gtlcore 的
      * {@code WorkableElectricParallelHatchMultipleRecipesMachine#getMaxParallel()} =
      * {@code getHatchParallel(this)} 完全同构）。
@@ -100,7 +100,7 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
     /** 换成跨配方线程引擎（多配方并发）。 */
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new UpstreamThreadedRecipeLogic(this);
+        return new AddThreadedRecipeLogic(this);
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
@@ -108,24 +108,11 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
     public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
                                 net.minecraft.world.item.ItemStack stack) {
         if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic) {
+                && getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
             logic.setGridUser(p.getUUID());
         }
     }
 
-    /**
-     * ★ 2026-11-09：<b>引擎常驻</b>（不再「没装线程仓就交回原逻辑」）。
-     *
-     * <p>原因：gtlcore 1.2.3.3-fix3 下，gtladditions 给 {@code MultipleRecipesLogic} 的构造打了
-     * mixin，会把机器强转成 {@code IWirelessThreadModifierParallelMachine}；本机只实现 gtlcore 的
-     * {@code ParallelMachine}，构造即 {@code ClassCastException}（奈亚 0.3.358 实机崩溃）。
-     * ⇒ 交回原逻辑这条路在当前 pack 里根本走不通，改为：<b>装不装线程仓都由引擎驱动</b>，
-     * 没仓时线程数回落到 {@link #BASE_THREADS}（1 条）。
-     */
-    @Override
-    public boolean engineRequiresThreadHatch() {
-        return false;
-    }
 
     // ------------------------------------------------------------------ 线程仓（IThreadHatchPart）
 
@@ -257,7 +244,7 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
         if (recipe == null || recipe.getId() == null) {
             return false;
         }
-        if (!(getRecipeLogic() instanceof UpstreamThreadedRecipeLogic logic)) {
+        if (!(getRecipeLogic() instanceof AddThreadedRecipeLogic logic)) {
             return false;
         }
         long now = getOffsetTimer();

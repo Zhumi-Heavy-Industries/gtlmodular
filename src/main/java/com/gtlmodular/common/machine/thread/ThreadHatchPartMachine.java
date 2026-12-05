@@ -150,8 +150,7 @@ import java.util.List;
  * <p>两个接口在这里给的是同一个数（当前设定线程数），不会产生两套口径；
  * 本模组自己的引擎仍然优先读 {@link IThreadHatchPart#getThreads()}，路径不变。
  */
-public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiPart, IThreadHatchPart,
-        com.gtladd.gtladditions.api.machine.feature.IThreadModifierPart {
+public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiPart, IThreadHatchPart {
 
     /**
      * LDLib 托管字段表：本类新挂的 {@code @DescSynced} 字段要靠它登记，
@@ -203,11 +202,11 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     }
 
     /**
-     * gtladditions {@code IThreadModifierPart} 的口子 —— 供「增强版核心」那套线程体系读取。
+     * 线程仓的原始线程数（当前设定值）。
      *
-     * <p>与 {@link #getThreads()} 同一个数，不另起口径：玩家在仓里调多少，两边就都是多少。
+     * <p>3.6 里这个方法是 gtladditions {@code IThreadModifierPart} 的口子；3.3-fix15 没有该接口，
+     * 保留同名方法供「增强版核心」那套体系按方法名/鸭子类型读取，口径仍是 {@link #getThreads()}。
      */
-    @Override
     public int getThreadCount() {
         return getThreads();
     }

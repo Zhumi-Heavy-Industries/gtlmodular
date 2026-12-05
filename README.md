@@ -25,7 +25,7 @@ GTNH 2.9.0 同名多方块的移植版：一台巨型主机 + 14 种外围模块
 | modid | `gtlmodular` | `GTLModular.java:25` |
 | 当前版本 | `0.3.349` | `build.gradle:12`（唯一来源；`processResources` 注入 `mods.toml:8` 的 `${mod_version}`） |
 | 显示名 | `GTL更多实用设备` | `build.gradle:100`（`\u` 转义） |
-| 作者 / 许可 | 小爱与太肥鱼 / 本模组自身 **MIT** | `build.gradle:101-103` |
+| 作者 / 许可 | 小爱与太肥鱼 / 本模组自身 **GPL-3.0-or-later**（2026-12-04 起；跨配方线程引擎单独 MIT） | `build.gradle:101-103` |
 | Java | **编译 JDK 21**，产物字节码目标 **17** | `build.gradle:19-25` |
 | Forge | 1.20.1，`forge-1.20.1-47.3.7` | `build.gradle:81` |
 | 类数 | 108 个 `.java` | `grep "^package com\.gtlmodular"` ⇒ 108 命中 |
@@ -42,12 +42,18 @@ GTNH 2.9.0 同名多方块的移植版：一台巨型主机 + 14 种外围模块
 | `jei ≥15` | 可选（客户端） | 只用来把「NAC 孤儿封装件」在 JEI 里隐藏 | `mods.toml:80-87` |
 
 > **许可与署名**：所有被引用的 GTL 系列模组（gtceu / gtlcore / gtladditions）均为 LGPLv3.0 / GPL，
-> LGPL 明确允许第三方代码链接 / 继承它们，本模组因此可以保持自己的 MIT 许可。
+> LGPL 明确允许第三方代码链接 / 继承它们。本模组自身自 **2026-12-04** 起按 **GPL-3.0-or-later** 分发
+> （根目录 `LICENSE` 为 GPL-3.0 全文）。
 > 我们**没有** `jarJar` 打包（一直是 SKIPPED）、也没有复制它们的源码；
 > 机器结构、材质与配方表的版权归各自作者所有（见 `mods.toml` 的 `credits` 段）。
 >
+> **跨配方线程引擎（单独 MIT）**：`com.gtlmodular.common.machine.upstream_engine` 包下的并发引擎
+> 按 **MIT** 分发 —— 源自本模组 `gto-rewrite-511` 分支 0.3.562，经 GTLAdditions 3.3-fix15 采纳优化后
+> 于 2026-12-04 重新引入。来源链与许可原文见 `NOTICE_跨配方线程引擎_MIT.md`
+> （jar 内 `META-INF/NOTICE_THREAD_ENGINE_MIT.md`）。
+>
 > **GTO 派生素材（单独许可）**：从 GregTech Odyssey（GTOCore）移植的结构 / 贴图 / 文本 / 配方数值
-> 不受本模组 MIT 覆盖，按上游要求走 **PolyForm Noncommercial 1.0.0 + CC BY-NC-SA 4.0**：
+> 不受本模组 GPL 覆盖，按上游要求走 **PolyForm Noncommercial 1.0.0 + CC BY-NC-SA 4.0**：
 > `NOTICE_第三方素材_GTO.md`（逐项清单、Required Notice、许可 URL）+ `licenses/GTOCore-LICENSE.md`
 > + `licenses/CC-BY-NC-SA-4.0.txt`；jar 内对应 `META-INF/NOTICE_GTO.md` 与
 > `META-INF/licenses/{GTOCore-LICENSE,CC-BY-NC-SA-4.0}.txt`。**再分发时必须原样附带这些文件。**

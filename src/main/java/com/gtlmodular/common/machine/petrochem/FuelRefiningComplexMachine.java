@@ -7,12 +7,12 @@ import com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblo
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
-import com.gtlmodular.common.machine.upstream_engine.UpstreamThreadedRecipeLogic;
+import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gregtechceu.gtceu.api.gui.fancy.TabsWidget;
 import com.gregtechceu.gtceu.api.pattern.BlockPattern;
-import com.gtladd.gtladditions.api.machine.feature.IStructureTierMachine;
-import com.gtladd.gtladditions.api.machine.feature.TierRequirement;
-import com.gtladd.gtladditions.common.machine.trait.StructureTierTrait;
+import com.gtlmodular.common.compat.structuretier.IStructureTierMachine;
+import com.gtlmodular.common.compat.structuretier.TierRequirement;
+import com.gtlmodular.common.compat.structuretier.StructureTierTrait;
 import com.gtlmodular.common.machine.upgrade.StructureUpgradeSupport;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
@@ -49,12 +49,13 @@ import java.util.function.Supplier;
  * </ul>
  *
  * <h2>线程引擎</h2>
- * <p>与木化工厂 / 集成石油化工处理工厂 / 奈亚拉托提普之触同一套：{@link UpstreamThreadedRecipeLogic}
+ * <p>与木化工厂 / 集成石油化工处理工厂 / 奈亚拉托提普之触同一套：{@link AddThreadedRecipeLogic}
  * 接管，线程数由结构里的线程仓现读（没装 ⇒ {@link #BASE_THREADS} = 1 条），
- * {@link #engineRequiresThreadHatch()} 恒 {@code false}。
+ * {@link #engineEngaged()} 恒 {@code false}。
  */
 public class FuelRefiningComplexMachine extends CoilWorkableElectricMultiblockMachine
-        implements IThreadedRecipeMachine, IIndependentThreadHost, IStructureTierMachine, com.gregtechceu.gtceu.api.machine.feature.IDropSaveMachine {
+        implements IThreadedRecipeMachine, IIndependentThreadHost, IStructureTierMachine, com.gregtechceu.gtceu.api.machine.feature.IDropSaveMachine,
+                org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine {
 
     @Persisted
     @DescSynced
@@ -146,7 +147,7 @@ public class FuelRefiningComplexMachine extends CoilWorkableElectricMultiblockMa
 
     @Override
     protected RecipeLogic createRecipeLogic(Object... args) {
-        return new UpstreamThreadedRecipeLogic(this);
+        return new AddThreadedRecipeLogic(this);
     }
 
     @Override
@@ -196,8 +197,18 @@ public class FuelRefiningComplexMachine extends CoilWorkableElectricMultiblockMa
     }
 
     /** 引擎常驻（不要求先装线程仓），同 {@link PetrochemicalPlantMachine}。 */
+
+    /**
+     * ★ 2026-12-04：<b>上游并发引擎的构造期硬要求</b>。
+     *
+     * <p>{@code MultiModeRecipeLogic} 构造器把机器硬强转成 {@link ParallelMachine}
+     * （{@code super((ParallelMachine) machine)}），本机原先没实现该接口 ⇒ 换上游引擎后
+     * {@code createRecipeLogic()} 一被调用就 {@code ClassCastException}。本方法只把引擎与
+     * Jade 共用的口径如实报出去（与 HPFC / 奈亚 / 小 PCB 同构），<b>并行的实际应用仍在
+     * {@link AddThreadedRecipeLogic} 里乘一次</b>，这里不重复乘。
+     */
     @Override
-    public boolean engineRequiresThreadHatch() {
-        return false;
+    public int getMaxParallel() {
+        return effectiveParallel();
     }
 }

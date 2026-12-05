@@ -40,7 +40,7 @@ import net.minecraft.resources.ResourceLocation;
  * </ul>
  *
  * <p><b>机制独立性</b>：机器配方处理不使用 gtlcore / gtladditions 的任何类；
- * 多方块走本模组自己的 {@code ThreadedRecipeLogic} 跨配方线程引擎。
+ * 多方块走本模组自己的 {@code AddThreadedRecipeLogic} 跨配方线程引擎。
  */
 public final class DisposableToolPrintMachines {
 

@@ -8,7 +8,7 @@ package com.gtlmodular.common.machine.engine;
  * 本接口现在只回答一个问题——<b>这台多表机器允许空闲轮换配方表吗</b>（见 {@link IdleTableFollow}）。
  *
  * <p>历史背景：早期它带 {@code isIndependentThreadActive()} 方法，用来决定引擎要不要跨表找配方。
- * 2026-11-07 起跨表已由 {@link IBatchLogicOwner#crossTableScan()} 决定（与「独立线程」开关解耦），
+ * 2026-11-07 起跨表已由 {@link ADD 引擎#crossTableScan()} 决定（与「独立线程」开关解耦），
  * 该方法再无调用点，2026-11-26 连同各实现方一起删除。保留接口仅作标记，避免触碰机器注册链。
  *
  * <p>实现方：奈亚之触 / 高维等离子聚变核心 / 力场压模零件工厂 / 木质生物质工厂 /

@@ -31,7 +31,7 @@ import java.util.List;
  * </ul>
  *
  * <h2>和线程引擎的关系</h2>
- * 与 {@code ThreadedRecipeLogic} 同一条设计哲学：<b>入口不依赖机器类</b>，
+ * 与 {@code AddThreadedRecipeLogic} 同一条设计哲学：<b>入口不依赖机器类</b>，
  * 只通过 {@link ISpeedEnergyOverclockable} 这个可选契约向机器提问。
  * 机器不实现它 ⇒ 用默认口径，一行都不用改。
  *

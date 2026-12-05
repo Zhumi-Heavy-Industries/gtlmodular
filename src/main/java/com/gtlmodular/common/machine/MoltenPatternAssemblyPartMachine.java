@@ -131,7 +131,7 @@ import java.util.WeakHashMap;
  * 识别不出来时（例如两种模式输出完全相同）退回手动选的模式，界面上的「配方模式」页仍然可用。
  */
 public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
-        implements com.gtladd.gtladditions.api.machine.IWidePatternBuffer {
+        implements com.gtlmodular.common.compat.IWidePatternBuffer {
 
     /** 每页样板数：16 列 × 8 行 = 128。 */
     public static final int PATTERNS_PER_ROW = 16;
@@ -945,7 +945,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         return merged;
     }
 
-    // ---- IWidePatternBuffer（让上游 gtladditions 的 WidePatternBufferJadeMixin 接手 Jade 显示）----
+    // ---- IWidePatternBuffer（本地兼容接口；3.6 的 Jade 宽表显示协议在 3.3 不存在）----
 
     /**
      * 上游 Jade mixin 读的「待显示宽表库存」= 我们所有槽 {@code wideInputs} 的合并快照。
@@ -959,7 +959,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     }
 
     @Override
-    public com.gtladd.gtladditions.api.machine.IWidePatternSlot wideSlot(int index) {
+    public com.gtlmodular.common.compat.IWidePatternSlot wideSlot(int index) {
         if (!WIDE_SLOT_STORAGE || index < 0 || index >= getInternalSlotCount()) {
             return null;
         }
@@ -980,7 +980,7 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      */
     public class WidePatternBufferInternalSlot
             extends MEPatternBufferPartMachine.PatternBufferInternalSlot
-            implements com.gtladd.gtladditions.api.machine.IWidePatternSlot {
+            implements com.gtlmodular.common.compat.IWidePatternSlot {
 
         /** 本槽库存（物品 + 流体混存，键是 AEKey，量是 Int128）。 */
         private final Object2ObjectOpenHashMap<AEKey, Int128> wideInputs = new Object2ObjectOpenHashMap<>();
@@ -1875,13 +1875,13 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
      * ★ 2026-11-05：线程引擎里是否还有批次。
      *
      * <p>{@code logic.isWorking()} 在本模组线程引擎上可能为 false —— 批次等 EU / 等料时
-     * {@code ThreadedRecipeLogic.serverTick()} 在 {@code machine.onWorking()} 处提前 return，
+     * {@code AddThreadedRecipeLogic.serverTick()} 在 {@code machine.onWorking()} 处提前 return，
      * 没走到写 {@code Status.WORKING} 那一步；但批次表非空。此时若换模式（会调
      * {@code resetRecipeLogic()} → {@code engine.clear()}）就把批次连同已扣的料一起清掉（不退料）。
      */
     private static boolean hasRunningEngineBatches(RecipeLogic logic) {
-        return logic instanceof com.gtlmodular.common.machine.engine.ThreadedRecipeLogic threaded
-                && threaded.runningBatchCount() > 0;
+        return logic instanceof com.gtladd.gtladditions.engine.IThreadBatchLogic batch
+                && batch.runningBatches() > 0;
     }
 
     /** 控制器此刻是否**不能**安全换模式：正在跑配方，或线程引擎里还有未收尾的批次。 */
@@ -1892,10 +1892,14 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     /**
      * ★ 0.3.568：主机是否已由「我们的线程引擎」接管跨表调度。
      *
-     * <p>判据用 {@link com.gtlmodular.common.machine.engine.IThreadBatchLogic} 这个接口而不是
-     * {@code instanceof ThreadedRecipeLogic} 具体类 —— 后者会漏掉 NAC 外壳
-     * （{@code NACThreadedRecipeLogic}）与地心模块线程逻辑（{@code MoltenModuleRecipeLogic}），
+     * <p>判据用 {@link com.gtladd.gtladditions.engine.IThreadBatchLogic} 这个接口而不是
+     * {@code instanceof AddThreadedRecipeLogic} 具体类 —— 后者会漏掉 NAC 外壳
+     * （{@code AddThreadedRecipeLogic}）与地心模块线程逻辑（{@code MoltenModuleFallbackLogic}），
      * 而这三处恰好都是我们自己的引擎。
+     *
+     * <p>★ 2026-12-04：10 台机器换成 ADD 上游引擎后，它们的逻辑实现的是
+     * {@code gtladditions.engine.IThreadBatchLogic}（与旧接口无继承关系）⇒ 原判据会让这 10 台
+     * 机器的「免切配方表模式」失效、退回手动切模式。两条接口都认。
      *
      * <p><b>模块主机的例外</b>：{@code MoltenModuleMachineBase} 没装线程仓时会回退到 gtlcore
      * 普通逻辑（{@code engineActive()==false}），此时跨表仍得靠切模式 ⇒ 不算"已接管"。
@@ -1904,7 +1908,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         if (controller == null || !GTLModularConfig.isEngineHostSkipModeSwitchEnabled()) {
             return false;
         }
-        if (!(controller.getRecipeLogic() instanceof com.gtlmodular.common.machine.engine.IThreadBatchLogic)) {
+        var logic = controller.getRecipeLogic();
+        if (!(logic instanceof com.gtladd.gtladditions.engine.IThreadBatchLogic)) {
             return false;
         }
         if (controller instanceof com.gtlmodular.common.machine.MoltenModuleMachineBase module
@@ -3052,8 +3057,8 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
             if (controller instanceof MultiTypeLookupHost host && host.searchesAllRecipeTypes()) {
                 value = true;
             } else if (controller != null && controller.getRecipeLogic()
-                    instanceof com.gtladd.gtladditions.api.machine.logic.GTLAddMultipleTypeRecipesLogic) {
-                value = true;   // 第三方复合机（同轮搜全部类型）：同样按"跨表是设计内"处理
+                    instanceof com.gtladd.gtladditions.api.machine.MultipleRecipesTypesMachine.MultiRecipesTypesLogic) {
+                value = true;   // 第三方复合机（3.3 口径）：同样按"跨表是设计内"处理
             }
         } catch (Throwable ignored) {
             value = false;   // 判不出来就按单类型处理（恢复拦跨表；本模组主机实现了标记接口，不会走到这里）
@@ -3867,11 +3872,16 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
         boolean pushedOk = super.pushPattern(original, inputHolder);
         // ★ 2026-11-07：推送成功当 tick 就把线程引擎的扫描冷却清掉 ——
         //   旧版要等 IDLE_COOLDOWN_TICKS 才重扫，首单会被玩家感知成「下单卡住」。
+        // ★ 2026-12-04：10 台机器换成 ADD 上游引擎后，旧引擎的 instanceof 不再命中 ⇒
+        //   这条叫醒路径失效。上游引擎没有扫描冷却（每 tick 都开批），它的 pokeScan 是
+        //   空操作，但保留调用点以免以后上游真加了冷却时漏改。
         if (pushedOk) {
             IRecipeLogicMachine ctrl = firstRecipeLogicController();
-            if (ctrl != null && ctrl.getRecipeLogic()
-                    instanceof com.gtlmodular.common.machine.engine.ThreadedRecipeLogic threaded) {
-                threaded.pokeScan();
+            if (ctrl != null) {
+                var logic = ctrl.getRecipeLogic();
+                if (logic instanceof com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic threaded) {
+                    threaded.pokeScan();
+                }
             }
         }
         // 诊断（临时）：推送后立刻看机器内部槽到底拿到了多少料 —— 用来区分
@@ -5476,16 +5486,22 @@ public class MoltenPatternAssemblyPartMachine extends MEPatternBufferPartMachine
     }
 
     /**
-     * gtladditions 的 FOA 改写入口（延迟解析 = 该类缺失时只会在真正调用时抛
-     * {@link NoClassDefFoundError}，被上面的 {@code catch (Throwable)} 兜住）。
+     * gtladditions 3.6 的 FOA 改写入口。3.3-fix15 没有这个类，因此改走反射：
+     * 类不存在 ⇒ 抛 {@link ClassNotFoundException}，由上面的 {@code catch (Throwable)} 兜住并回落
+     * 「只放大输出」的本地实现；将来回到 3.6 时无需改代码即可恢复上游精确规则。
      */
     private static final class FoaBridge {
         private FoaBridge() {
         }
 
-        static IPatternDetails rewrite(IPatternDetails details, Level level, int multiplier) {
-            return com.gtladd.gtladditions.integration.ae2.MEBufferPatternHelperExtensions
-                    .rewriteForgeOfTheAntichristPattern(details, level, multiplier);
+        static IPatternDetails rewrite(IPatternDetails details, Level level, int multiplier)
+                throws ReflectiveOperationException {
+            Class<?> bridge = Class.forName(
+                    "com.gtladd.gtladditions.integration.ae2.MEBufferPatternHelperExtensions");
+            return (IPatternDetails) bridge
+                    .getMethod("rewriteForgeOfTheAntichristPattern",
+                            IPatternDetails.class, Level.class, int.class)
+                    .invoke(null, details, level, multiplier);
         }
     }
 
