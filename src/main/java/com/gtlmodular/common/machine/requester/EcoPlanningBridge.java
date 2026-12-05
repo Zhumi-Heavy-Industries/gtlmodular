@@ -56,6 +56,23 @@ final class EcoPlanningBridge {
         }
     }
 
+    /** NeoECOAE 包结构重构（对齐 1.21.1）后规划服务迁至 grid.crafting.planner，旧路径保留以兼容旧版。 */
+    private static Class<?> findPlannerClass(ClassLoader cl) throws ClassNotFoundException {
+        try {
+            return Class.forName(
+                "cn.dancingsnow.neoecoae.grid.crafting.planner.ECOPlanningService",
+                false,
+                cl
+            );
+        } catch (ClassNotFoundException e) {
+            return Class.forName(
+                "cn.dancingsnow.neoecoae.crafting.planner.ECOPlanningService",
+                false,
+                cl
+            );
+        }
+    }
+
     /** 反射解析 ECO 的入口；类不存在则标记为不可用。 */
     private static boolean resolve() {
         if (available != null) return available;
@@ -70,14 +87,10 @@ final class EcoPlanningBridge {
             Class<?> optionsClass = Class.forName(
                 "cn.dancingsnow.neoecoae.api.me.planning.ECOPlannerOptions", false, cl
             );
-            Class<?> plannerClass = Class.forName(
-                "cn.dancingsnow.neoecoae.crafting.planner.ECOPlanningService",
-                false,
-                cl
-            );
+            Class<?> plannerClass = findPlannerClass(cl);
             // MethodHandle 查找对**声明类型**敏感，必须用真实类型，否则 NoSuchMethodException。
             Class<?> requestClass = Class.forName(
-                "cn.dancingsnow.neoecoae.crafting.planner.ECOPlanningService$Request",
+                plannerClass.getName() + "$Request",
                 false,
                 cl
             );

@@ -399,11 +399,7 @@ public final class TerminalOrderService {
             String name = cpu.getClass().getName();
             if (name.startsWith("appeng.me.cluster.implementations.CraftingCPUCluster")) {
                 if (ae == null || (ae.isBusy() && !cpu.isBusy())) ae = cpu;
-            } else if (
-                name.startsWith(
-                    "cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPU"
-                )
-            ) {
+            } else if (isEcoCpuClass(name)) {
                 if (!isDirectlySubmittable(cpu)) continue;
                 if (eco == null || (eco.isBusy() && !cpu.isBusy())) eco = cpu;
             }
@@ -411,12 +407,17 @@ public final class TerminalOrderService {
         return ae != null ? ae : eco;
     }
 
+    // NeoECOAE 包结构重构（对齐 1.21.1）后 CPU 迁至 grid.crafting.execution.cpu，旧路径保留以兼容旧版。
+    private static boolean isEcoCpuClass(String name) {
+        return name.startsWith("cn.dancingsnow.neoecoae.grid.crafting.execution.cpu.ECOCraftingCPU") ||
+            name.startsWith("cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPU");
+    }
+
     private static boolean isDirectlySubmittable(ICraftingCPU cpu) {
         if (cpu == null) return false;
         String name = cpu.getClass().getName();
         if (name.startsWith("appeng.me.cluster.implementations.CraftingCPUCluster")) return true;
-        if (!name.startsWith("cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPU"))
-            return false;
+        if (!isEcoCpuClass(name)) return false;
         try {
             Object cluster = cpu.getClass().getMethod("getCluster").invoke(cpu);
             if (cluster == null) return false;
