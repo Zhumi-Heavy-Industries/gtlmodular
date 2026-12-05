@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class GTLModularNetwork {
 
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
     private static final ResourceLocation CHANNEL_NAME =
             new ResourceLocation(GTLModular.MOD_ID, "terminal");
 
@@ -59,5 +59,10 @@ public final class GTLModularNetwork {
                 TerminalStructureDetectPacket::encode,
                 TerminalStructureDetectPacket::new,
                 TerminalStructureDetectPacket::handle);
+        CHANNEL.registerMessage(packetId++,
+                StructureUpgradeActionPacket.class,
+                StructureUpgradeActionPacket::encode,
+                StructureUpgradeActionPacket::new,
+                StructureUpgradeActionPacket::handle);
     }
 }

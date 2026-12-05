@@ -15,16 +15,13 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * 结构升级的公共零件 —— <b>3.3-fix15 降级版</b>。
+ * 结构升级的公共零件（3.3-fix15 原生实现）。
  *
- * <p>3.6 的 gtladditions 提供结构分级（1 级基础 / 2 级扩展 + 侧栏升级页）；
- * 3.3-fix15 没有这套子系统，本类改用 {@code com.gtlmodular.common.compat.structuretier}
- * 下的本地实现：
- * <ul>
- *   <li>结构形状仍分两级，但机器<b>恒定停在 1 级</b>（2 级专属格按 {@code any} 判定，不失形）；</li>
- *   <li>{@link #attachTab} 不再挂升级页（没有对应 UI），调用它等于什么也不做；</li>
- *   <li>成本/条件只做数据承载，不会被扣除。</li>
- * </ul>
+ * <p>3.6 的 gtladditions 提供结构分级 + 侧栏升级页；3.3-fix15 没有这套子系统，
+ * 因此分级状态机由 {@code com.gtlmodular.common.compat.structuretier} 原生实现，
+ * 升级入口改放在<b>哦鲸鲸终端</b>（扫描机器后左下角弹出「结构升级」），不再挂机器侧栏页签。
+ *
+ * <p>两种升级方式：{@link #free()} = 直接升级（不收材料）；{@link #requirement} = 提交材料。
  */
 public final class StructureUpgradeSupport {
 
@@ -65,16 +62,26 @@ public final class StructureUpgradeSupport {
         return TierCost.Companion.of(id, amount);
     }
 
+    /** 提交材料升级：按清单从背包扣，付不清则部分付款。 */
     public static TierRequirement requirement(TierCost... costs) {
         return new TierRequirement(Arrays.asList(costs), List.of());
     }
 
-    /** 3.3 没有结构升级页：保留回调签名，行为为空。 */
+    /**
+     * 直接升级：不收任何材料，玩家点一下就解锁。
+     *
+     * <p>用于「升级所需方块玩家当时根本做不出来」的机器 —— 收材料等于卡死玩家。
+     */
+    public static TierRequirement free() {
+        return TierRequirement.free();
+    }
+
+    /** 保留回调签名（ADD 3.6 的 tier 同步回调），3.3 下无对应 UI，行为为空。 */
     public static kotlin.jvm.functions.Function1<kotlin.ranges.IntRange, Unit> noOpSync() {
         return range -> Unit.INSTANCE;
     }
 
-    /** 3.3 没有结构升级页：不挂任何页签。 */
+    /** 3.3 没有侧栏升级页：升级入口在哦鲸鲸终端，这里不挂任何页签。 */
     public static void attachTab(TabsWidget tabs, IStructureTierMachine machine) {
     }
 

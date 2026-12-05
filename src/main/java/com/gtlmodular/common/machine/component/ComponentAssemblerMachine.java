@@ -88,13 +88,9 @@ public class ComponentAssemblerMachine extends WorkableElectricMultiblockMachine
         if (tier != 2) {
             return null;
         }
-        // 一次升级同时拿到原大型机的装配扩展（档位/舱位）与动力扩展（并行/超频）。
-                return StructureUpgradeSupport.requirement(
-                // 解锁成本只用本机结构自身要用、本包稳定可产出的基础外壳；
-                // 不收超级并行仓/超频仓等舱室（玩家反馈这些根本拿不到）。
-                StructureUpgradeSupport.cost("gtceu:steel_machine_casing", 32),
-                StructureUpgradeSupport.cost("gtceu:high_power_casing", 32),
-                StructureUpgradeSupport.cost("gtceu:clean_machine_casing", 32));
+        // ★ 直接升级：不收材料。部件组装机的二级扩展段所需方块，玩家在一级阶段根本做不出来，
+        // 收材料等于把升级卡死，所以点一下就解锁。
+        return StructureUpgradeSupport.free();
     }
 
     @Override
