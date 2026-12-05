@@ -240,7 +240,6 @@ final class NanochipStateSync {
         }
         textList.add(insertAt, gtoThreadsLine(gtoKinds));
         textList.add(insertAt + 1, gtoPerRecipeLine(parallelShown));
-        textList.add(insertAt + 2, gtoIndependentThreadLine(machine));
     }
     /**
      * ★【GTO 界面口径对齐】本机这一刻**真实在用**的线程条数（只给显示用）。
@@ -311,17 +310,6 @@ final class NanochipStateSync {
      */
     static Component gtoPerRecipeLine(long perRecipe) {
         return Component.translatable((String)"gtlmodular.nanochip.parallel.per", (Object[])new Object[]{FormattingUtil.formatNumbers((long)perRecipe)});
-    }
-    /**
-     * ★【GTO 口径】第 3 行「独立线程[已启用] / [未启用]」。
-     *
-     * <p>逐字照 GTO 的 {@code gtocore.machine.independent_thread = "独立线程[%s]"}（截图逐字「独立线程[已启用]」）。
-     * ★ <b>整行单色</b>：GTO 那一行没有给状态单独上色（它和「同时处理…」那两行一样是灰的）
-     * —— 我上一版把 {@code 已启用} 单独染绿是**自作主张**，队长一眼看出不对，故改回单色。
-     * 判据 = 本机跨配方线程数 &gt; 1（与 {@link #isCrossRecipeThreadActive()} 同源）。
-     */
-    static Component gtoIndependentThreadLine(NanochipAssemblyComplexMachine machine) {
-        return Component.translatable((String)(machine.getMultipleThreads() > 1 ? "gtlmodular.nanochip.threads.independent.on" : "gtlmodular.nanochip.threads.independent.off")).withStyle(ChatFormatting.GRAY);
     }
     static Component threadsLine(long threads) {
         return Component.translatable((String)LANG_UPSTREAM_THREADS, (Object[])new Object[]{FormattingUtil.formatNumbers((long)threads)}).withStyle(ChatFormatting.GRAY);

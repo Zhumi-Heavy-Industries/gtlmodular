@@ -189,15 +189,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
     /** ★ 见 {@link #KEY_CALIB_EU_MUL}：我们那一行「校准折减」的语言键（中英各一条，见两份 lang）。 */
     private static final String LANG_CALIB_REDUCTION = "gtlmodular.nanochip.jade.calibration_reduction";
 
-    /**
-     * 线程总览行「独立线程：上限 %s 条 · 在用 %s 条」的语言键。
-     *
-     * <p>★ 2026-11-08【P1 去死类】：原来读死逻辑类的 {@code LANG_THREADS} 常量，
-     * 死类删除后由本类自带同名同值常量 ⇒ <b>键与文案一个字不变</b>（两份 lang 不动）。
-     */
-    private static final String LANG_THREADS = "gtlmodular.nanochip.threads.status";
-
-    /** 「同时处理 R 次配方运行（各批次之和）」的语言键；来源同 {@link #LANG_THREADS}。 */
+    /** 「同时处理 R 次配方运行（各批次之和）」的语言键。 */
     private static final String LANG_THREADS_RUNS = "gtlmodular.nanochip.threads.runs";
 
     /** ★ 0.3.515：完全照抄 GTO ParallelProvider 的两条键（深紫数字 + 深蓝补偿乘数）。 */
@@ -547,9 +539,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
             //     ② 用 Jade 的 `IPluginConfig` 把上游那个 provider 关掉。
             //   ⇒ 本行以下那套 `filterUpstreamLines` 保留在文件里**仅供留档**，**不再调用**。
             // filterUpstreamLines(tooltip);
-            int limit = data.getInt(NanochipJadeKeys.KEY_THREAD_LIMIT);
             int running = data.getInt(NanochipJadeKeys.KEY_THREAD_RUNNING);
-            tooltip.add(Component.translatable(LANG_THREADS, limit, running));
             // ★★ 0.3.132【① 读数：K 条 ÷ K 种】★★ —— **紧跟上面那条线程总览行**追加一行
             //   （「在它之后立刻加」，不隔行、也不加到别处）：
             //   「本刻在跑 k 条线程 · d 种配方（按配方 id 去重）」⇒ k == d 才是真的在并行跑不同配方。
