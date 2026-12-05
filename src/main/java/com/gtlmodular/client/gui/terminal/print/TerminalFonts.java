@@ -86,12 +86,6 @@ public final class TerminalFonts {
         return gs * sheetScale;
     }
 
-    /** 每个「设计像素」对应多少物理像素：GUI 缩放 × 纸张缩放，取整到 1..8。 */
-    private static int pixelRatio() {
-        float gs = Math.max(1f, Math.min(4f, (float) Minecraft.getInstance().getWindow().getGuiScale()));
-        return Math.max(1, Math.min(8, Math.round(gs * sheetScale)));
-    }
-
     private static java.awt.Font awtFont(Fam fam, int px) {
         java.awt.Font base = AWTF.get(fam);
         if (base == null) {
@@ -155,8 +149,9 @@ public final class TerminalFonts {
 
     private static float awtWidth(Fam fam, float size, String text, boolean bold) {
         if (text == null || text.isEmpty()) return 0f;
-        int k = pixelRatio();
-        int px = Math.max(2, Math.round(size * k));
+        // 与 drawAwt 同源：按实际物理像素密度取整烘焙，再折回设计像素。
+        float e = deviceScale();
+        int px = Math.max(2, Math.round(size * e));
         WKey wkey = new WKey(fam, px, text, bold);
         Float cached = AW.get(wkey);
         if (cached != null) return cached;
@@ -168,7 +163,7 @@ public final class TerminalFonts {
                 probeG = probeImg.createGraphics();
             }
             probeG.setFont(af);
-            float w = probeG.getFontMetrics().stringWidth(text) / (float) k;
+            float w = probeG.getFontMetrics().stringWidth(text) / e;
             AW.put(wkey, w);
             return w;
         } catch (Throwable t) {
@@ -207,8 +202,6 @@ public final class TerminalFonts {
 
     private static boolean colorWarned;
     private static boolean awtLogged;
-    /** 临时诊断：页框文字整组不显示，先确认落点与姿态（确认后移除）。 */
-    private static boolean diagLogged;
     private static boolean awtFailed;
 
     private static void rawDraw(GuiGraphics g, Fam fam, float size, String text, float x, float y, int color) {
@@ -257,8 +250,11 @@ public final class TerminalFonts {
     private static boolean drawAwt(GuiGraphics g, Fam fam, float size, String text, float x, float y, int color, boolean bold) {
         try {
             ensureWhiteShaderColor();
-            int k = pixelRatio();
-            int px = Math.max(2, Math.round(size * k));
+            // 按「实际物理像素密度」烘焙：deviceScale 可能是小数（如 1.33），
+            // 图集就按 1.33 倍直接生成，上屏时再逐 texel 1:1 画；不再先按整数倍烘、
+            // 再整体放大/缩小（那一步会二次采样，是整屏发虚的根）。
+            float e = deviceScale();
+            int px = Math.max(2, Math.round(size * e));
             Key key = new Key(fam, px, color, text, bold);
             Tex tex = TEX.get(key);
             if (tex == null) {
@@ -278,26 +274,21 @@ public final class TerminalFonts {
                 java.awt.Graphics2D pg = probe.createGraphics();
                 pg.setFont(af);
                 java.awt.FontMetrics fm = pg.getFontMetrics();
-                int tw = Math.max(1, fm.stringWidth(text) + 2);
-                // 只用 ascent+descent，去掉行距 leading：贴图 top 才等于 CSS top
-                int th = Math.max(1, fm.getAscent() + fm.getDescent());
                 pg.dispose();
 
-                // 纹理尺寸取 pixelRatio 的整数倍，blit 到设计像素时正好 1:1，避免非整数缩放发糊
-                int outW = Math.max(1, (tw + k - 1) / k);
-                int outH = Math.max(1, (th + k - 1) / k);
-                int finalW = outW * k;
-                int finalH = outH * k;
+                // 贴图尺寸直接就是物理像素尺寸，上屏 1 texel = 1 物理像素。
+                int finalW = Math.max(1, fm.stringWidth(text));
+                int finalH = Math.max(1, fm.getAscent() + fm.getDescent());
                 java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(finalW, finalH,
                         java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 java.awt.Graphics2D g2 = img.createGraphics();
                 g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
                         java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g2.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS,
-                        java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+                        java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
                 g2.setFont(af);
                 g2.setColor(new java.awt.Color(color, true));
-                g2.drawString(text, 1, Math.round(fm.getAscent()));
+                g2.drawString(text, 0, Math.round(fm.getAscent()));
                 g2.dispose();
 
                 com.mojang.blaze3d.platform.NativeImage ni =
@@ -324,7 +315,7 @@ public final class TerminalFonts {
                 dyn.setFilter(false, false);
                 ResourceLocation rl = Minecraft.getInstance().getTextureManager()
                         .register("gtl_term_" + (texSeq++), dyn);
-                tex = new Tex(rl, outW, outH, finalW, finalH);
+                tex = new Tex(rl, finalW, finalH, finalW, finalH);
                 if (TEX.size() > 2048) {
                     var it = TEX.entrySet().iterator();
                     if (it.hasNext()) {
@@ -336,37 +327,24 @@ public final class TerminalFonts {
                 TEX.put(key, tex);
                 if (!awtLogged) {
                     awtLogged = true;
-                    GTLModular.LOGGER.info("[TerminalFonts] AWT 文字就绪：{} {}px texture {}x{}", fam, px, tw, th);
+                    GTLModular.LOGGER.info("[TerminalFonts] AWT 文字就绪：{} {}px texture {}x{}", fam, px, finalW, finalH);
                 }
             }
-            // 落点吸附到「设备像素」栅格：布局用设计像素，若直接 round 到设计像素，
-            // 在 3 倍 GUI 缩放下落点只会以 3 个物理像素为步长跳动，字符间距忽宽忽窄；
-            // 把小数部分交给 pose，落点就能精确到 1 个物理像素。
-            float e = deviceScale();
-            float ax = Math.round(x * e) / e;
-            float ay = Math.round(y * e) / e;
-            int dx = (int) Math.floor(ax), dy = (int) Math.floor(ay);
-            float fx = ax - dx, fy = ay - dy;
-            if (!diagLogged && text.indexOf('鲸') >= 0) {
-                diagLogged = true;
-                var m = g.pose().last().pose();
-                GTLModular.LOGGER.info(
-                        "[TermFontsDiag] text={} 落点=({},{}) 设计尺寸={}x{} 烘焙贴图={}x{} "
-                                + "guiScale={} 纸张缩放={} 物理倍率={} 取整倍率={} 过滤=NEAREST 姿态平移=({},{})",
-                        text, dx, dy, tex.w, tex.h, tex.tw, tex.th,
-                        Minecraft.getInstance().getWindow().getGuiScale(), sheetScale,
-                        Math.round(deviceScale() * 100f) / 100f, pixelRatio(),
-                        Math.round(m.m30() * 100f) / 100f, Math.round(m.m31() * 100f) / 100f);
-            }
-            boolean nudged = fx != 0f || fy != 0f;
-            if (nudged) {
-                g.pose().pushPose();
-                g.pose().translate(fx, fy, 0f);
-            }
+            // 1:1 上屏：把当前姿态切成「物理像素」单位再 blit。
+            // 纸张画布是 design px × scale（scale 常为小数），若直接在 design 坐标系里
+            // 用 tex.w/tex.h 拉伸贴图，非整数缩放必然把字形重采样 ⇒ 整屏发虚。
+            // 这里 push 一层 1/deviceScale 的姿态：外层 design→物理 = deviceScale，
+            // 内层再乘 1/deviceScale ⇒ 本地 1 单位 = 1 物理像素；贴图按自身 texel 尺寸
+            // 绘制就是逐像素 1:1，落点吸附到整数物理像素。
+            int dx = Math.round(x * e);
+            int dy = Math.round(y * e);
+            g.pose().pushPose();
+            g.pose().translate(dx / e, dy / e, 0f);
+            g.pose().scale(1f / e, 1f / e, 1f);
             try {
-                g.blit(tex.rl, dx, dy, tex.w, tex.h, 0f, 0f, tex.tw, tex.th, tex.tw, tex.th);
+                g.blit(tex.rl, 0, 0, tex.tw, tex.th, 0f, 0f, tex.tw, tex.th, tex.tw, tex.th);
             } finally {
-                if (nudged) g.pose().popPose();
+                g.pose().popPose();
             }
             return true;
         } catch (Throwable t) {
@@ -387,9 +365,10 @@ public final class TerminalFonts {
             ensureWhiteShaderColor();
             // 超大字号（镜像 N 900）只按 1x 烘：opacity 0.06 的水印，放大不影响观感，
             // 但能把 729px 的轮廓贴图降到 243px，首帧少几十毫秒。
-            int k = size >= 150f ? 1 : pixelRatio();
-            int px = Math.max(2, Math.round(size * k));
-            int strokeQ = Math.max(1, Math.round(stroke * k * 10f));
+            // 同 drawAwt：按实际物理像素密度烘焙，不再先取整倍率再放大。
+            float e = size >= 150f ? 1f : deviceScale();
+            int px = Math.max(2, Math.round(size * e));
+            int strokeQ = Math.max(1, Math.round(stroke * e * 10f));
             OKey key = new OKey(fam, px, color, text, strokeQ);
             Tex tex = OTEX.get(key);
             if (tex == null) {
@@ -403,15 +382,10 @@ public final class TerminalFonts {
                 java.awt.font.GlyphVector gv = af.createGlyphVector(frc, text);
                 java.awt.Shape shape = gv.getOutline();
                 java.awt.geom.Rectangle2D b = shape.getBounds2D();
-                float sw = Math.max(0.6f, stroke * k);
+                float sw = Math.max(0.6f, stroke * e);
                 int pad = (int) Math.ceil(sw) + 2;
-                int tw = Math.max(1, (int) Math.ceil(b.getWidth()) + pad * 2);
-                int th = Math.max(1, (int) Math.ceil(b.getHeight()) + pad * 2);
-                // 纹理尺寸取 pixelRatio 的整数倍，blit 到设计像素时正好 1:1，避免非整数缩放发糊
-                int outW = Math.max(1, (tw + k - 1) / k);
-                int outH = Math.max(1, (th + k - 1) / k);
-                int finalW = outW * k;
-                int finalH = outH * k;
+                int finalW = Math.max(1, (int) Math.ceil(b.getWidth()) + pad * 2);
+                int finalH = Math.max(1, (int) Math.ceil(b.getHeight()) + pad * 2);
                 java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(finalW, finalH,
                         java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 java.awt.Graphics2D g2 = img.createGraphics();
@@ -427,8 +401,7 @@ public final class TerminalFonts {
                         new com.mojang.blaze3d.platform.NativeImage(
                                 com.mojang.blaze3d.platform.NativeImage.Format.RGBA, finalW, finalH, false);
                 int idx = 0;
-                // 必须按贴图真实尺寸 finalW×finalH 遍历：图像是按 finalW 定宽分配的行序，
-                // 用 tw×th 遍历会错行（tw 与 finalW 差 k-1 时整张斜切）。
+                // 必须按贴图真实尺寸 finalW×finalH 遍历：图像是按 finalW 定宽分配的行序。
                 for (int yy = 0; yy < finalH; yy++) {
                     for (int xx = 0; xx < finalW; xx++) {
                         int c = argb[idx++];
@@ -441,24 +414,21 @@ public final class TerminalFonts {
                 dyn.setFilter(false, false); // 同 drawAwt：描边更要保持硬边，否则轮廓糊成一团
                 ResourceLocation rl = Minecraft.getInstance().getTextureManager()
                         .register("gtl_term_outline_" + (texSeq++), dyn);
-                // pad 以「设计像素」记：贴图在烘焙时按 k 倍超采样，pad 也要除以 k 才能退回字形盒左上
-                tex = new Tex(rl, outW, outH, finalW, finalH, Math.round(pad / (float) k));
+                // pad 以「物理像素」记，上屏时直接按物理像素回退字形盒左上。
+                tex = new Tex(rl, finalW, finalH, finalW, finalH, pad);
                 OTEX.put(key, tex);
             }
+            // 同 drawAwt：切到物理像素单位再 1:1 贴图，避免非整数缩放把描边重采样。
             float oe = deviceScale();
-            float oax = Math.round(x * oe) / oe - tex.pad;
-            float oay = Math.round(y * oe) / oe - tex.pad;
-            int odx = (int) Math.floor(oax), ody = (int) Math.floor(oay);
-            float ofx = oax - odx, ofy = oay - ody;
-            boolean onudged = ofx != 0f || ofy != 0f;
-            if (onudged) {
-                g.pose().pushPose();
-                g.pose().translate(ofx, ofy, 0f);
-            }
+            int odx = Math.round(x * oe) - tex.pad;
+            int ody = Math.round(y * oe) - tex.pad;
+            g.pose().pushPose();
+            g.pose().translate(odx / oe, ody / oe, 0f);
+            g.pose().scale(1f / oe, 1f / oe, 1f);
             try {
-                g.blit(tex.rl, odx, ody, tex.w, tex.h, 0f, 0f, tex.tw, tex.th, tex.tw, tex.th);
+                g.blit(tex.rl, 0, 0, tex.tw, tex.th, 0f, 0f, tex.tw, tex.th, tex.tw, tex.th);
             } finally {
-                if (onudged) g.pose().popPose();
+                g.pose().popPose();
             }
         } catch (Throwable t) {
             drawAwt(g, fam, size, text, x, y, color);

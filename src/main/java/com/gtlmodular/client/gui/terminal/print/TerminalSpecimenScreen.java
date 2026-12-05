@@ -28,6 +28,7 @@ public final class TerminalSpecimenScreen extends Screen {
         this.scale = Math.min(1f, Math.min((width - 16f) / TerminalTheme.W, (height - 16f) / TerminalTheme.H));
         this.originX = (width - TerminalTheme.W * scale) / 2f;
         this.originY = (height - TerminalTheme.H * scale) / 2f;
+        TerminalFonts.setSheetScale(scale);
     }
 
     @Override

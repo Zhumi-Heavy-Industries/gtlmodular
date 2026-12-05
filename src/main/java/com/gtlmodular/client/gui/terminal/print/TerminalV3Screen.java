@@ -41,7 +41,26 @@ import static com.gtlmodular.client.gui.terminal.print.TerminalV3Theme.*;
  */
 public final class TerminalV3Screen extends Screen {
 
-    private record Hit(float x, float y, float w, float h, Runnable action) {}
+    /** 命中块：可变坐标（结构升级面板宽度随内容变化，命中框每帧重算）。 */
+    private static final class Hit {
+        float x;
+        float y;
+        float w;
+        float h;
+        private final Runnable action;
+
+        Hit(float x, float y, float w, float h, Runnable action) {
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+            this.action = action;
+        }
+
+        Runnable action() {
+            return action;
+        }
+    }
 
     // ────────────────────────────── 设计稿固定坐标（v4 实测值）
     private static final float RAIL_X = 24f;
@@ -173,7 +192,9 @@ public final class TerminalV3Screen extends Screen {
     private final List<Hit> replaceHits = new ArrayList<>();
     /** 结构升级：左下角入口（全局坐标）+ 展开面板内的按钮（面板局部坐标）。 */
     private final List<Hit> upgradeHits = new ArrayList<>();
+    private final Hit[] upgradeTierHits = new Hit[TerminalUpgradePanel.MAX_TIER - TerminalUpgradePanel.MIN_TIER + 1];
     private Hit upgradeEntryHit;
+    private float upgradeEntryHitY = Float.NaN;
     private Hit upgradeCloseHit;
     private Hit triggerHit;
     private final Hit[] swHits = new Hit[8];
@@ -320,7 +341,9 @@ public final class TerminalV3Screen extends Screen {
                     rx = 0f;
                     cy += cellH + rowGap;
                 }
-                cellX[at] = rx;
+                // 统一左内边距：行首（含换行后的第二行、MAX 单独行）都从 repPadX 起算，
+                // 不再贴着面板边框画（历史：这里少加 repPadX，最左一列压在边框线上）。
+                cellX[at] = repPadX + rx;
                 cellY[at] = cy;
                 cellW[at] = cw;
                 cellIcons[at] = TerminalTierPanel.icon(FAM_KEYS[f],
@@ -354,20 +377,46 @@ public final class TerminalV3Screen extends Screen {
                 closeWidth, 22f * s, this::closeReplace);
         replaceHits.add(repCloseHit);
 
-        // 结构升级：入口卡用全局坐标；面板按钮用面板局部坐标（原点 = 面板左上角）。
-        // 等级只有 1/2 两档，按钮数固定，构造期一次分配好，绘制期不再分配。
-        upgradeEntryHit = new Hit(TerminalUpgradePanel.ENTRY_X, TerminalUpgradePanel.ENTRY_Y,
+        // 结构升级：入口卡用全局坐标（每帧按结构层数浮窗位置重算）；面板按钮用面板局部坐标。
+        // 等级只有 1/2 两档，按钮数固定，构造期一次分配好，绘制期只改坐标不重新分配。
+        upgradeEntryHit = new Hit(TerminalUpgradePanel.ENTRY_X, LAYER_Y + LAYER_H + TerminalUpgradePanel.ENTRY_GAP,
                 TerminalUpgradePanel.ENTRY_W, TerminalUpgradePanel.ENTRY_H, this::toggleUpgrade);
-        float upCloseW = wm(Fam.SANS, 12f, "× 收起", 0f) + 20f;
-        upgradeCloseHit = new Hit(TerminalUpgradePanel.PANEL_W - 14f - upCloseW, 6f, upCloseW, 18f,
-                this::closeUpgrade);
+        upgradeCloseHit = new Hit(0f, 0f, 0f, 0f, this::closeUpgrade);
         upgradeHits.add(upgradeCloseHit);
         for (int tier = TerminalUpgradePanel.MIN_TIER; tier <= TerminalUpgradePanel.MAX_TIER; tier++) {
             final int target = tier;
-            float ry = TerminalUpgradePanel.tierRowY(tier);
-            float aw = TerminalUpgradePanel.ACTION_W;
-            upgradeHits.add(new Hit(TerminalUpgradePanel.PANEL_W - 32f - aw, ry + 5f, aw, 20f,
-                    () -> TerminalUpgradePanel.act(upgradeState, target)));
+            Hit hit = new Hit(0f, 0f, 0f, 0f,
+                    () -> TerminalUpgradePanel.act(upgradeState, target));
+            upgradeTierHits[tier - TerminalUpgradePanel.MIN_TIER] = hit;
+            upgradeHits.add(hit);
+        }
+    }
+
+    /** 入口卡紧贴结构层数浮窗下沿；浮窗被拖动时入口跟着走。 */
+    private void syncUpgradeEntryHit() {
+        float y = layerY + LAYER_H + TerminalUpgradePanel.ENTRY_GAP;
+        if (upgradeEntryHit == null || upgradeEntryHitY != y) {
+            upgradeEntryHitY = y;
+            upgradeEntryHit.y = y;
+        }
+    }
+
+    /** 结构升级面板宽度随内容（机器名 / 材料名）变化，命中框每帧按当前宽度重算。 */
+    private void syncUpgradeHits() {
+        syncUpgradeEntryHit();
+        if (upgradeState == null || upgradeCloseHit == null) return;
+        float pw = TerminalUpgradePanel.panelWidth(upgradeState);
+        upgradeCloseHit.x = TerminalUpgradePanel.closeX(pw);
+        upgradeCloseHit.y = TerminalUpgradePanel.closeY();
+        upgradeCloseHit.w = TerminalUpgradePanel.closeW();
+        upgradeCloseHit.h = TerminalUpgradePanel.closeH();
+        for (int tier = TerminalUpgradePanel.MIN_TIER; tier <= TerminalUpgradePanel.MAX_TIER; tier++) {
+            Hit hit = upgradeTierHits[tier - TerminalUpgradePanel.MIN_TIER];
+            if (hit == null) continue;
+            hit.x = TerminalUpgradePanel.actionX(pw);
+            hit.y = TerminalUpgradePanel.actionY(tier);
+            hit.w = TerminalUpgradePanel.ACTION_W;
+            hit.h = TerminalUpgradePanel.ACTION_H;
         }
     }
 
@@ -379,11 +428,13 @@ public final class TerminalV3Screen extends Screen {
         return null;
     }
 
-    /** 命中优先级：浮窗（z18）→ 替换面板（z15）→ 主界面。 */
+    /** 命中优先级：结构升级面板 → 入口 → 浮窗 → 替换面板 → 主界面。 */
     private Hit pick(float x, float y) {
+        syncUpgradeHits();
         // 结构升级面板在最上层：展开时先判它，否则点面板会被下面的元素抢走。
         if (upgradeOpen && upgradeState != null) {
-            Hit u = find(upgradeHits, TerminalUpgradePanel.PANEL_X, TerminalUpgradePanel.PANEL_Y, x, y);
+            Hit u = find(upgradeHits, TerminalUpgradePanel.panelX(upgradeState),
+                    TerminalUpgradePanel.PANEL_Y, x, y);
             if (u != null) return u;
         }
         if (upgradeState != null && upgradeEntryHit != null
@@ -675,10 +726,11 @@ public final class TerminalV3Screen extends Screen {
         }
         p.a = reveal(R_LAYER);
         drawLayerFloat(p);
-        // 结构升级入口：扫到可升级机器才出现，叠在结构层数浮窗上方。
+        // 结构升级入口：扫到可升级机器才出现，紧贴结构层数浮窗下方（顺序：结构层数 → 结构升级）。
         if (upgradeState != null) {
+            syncUpgradeEntryHit();
             TerminalUpgradePanel.drawEntry(p, upgradeState, upgradeOpen,
-                    hoverHit == upgradeEntryHit);
+                    hoverHit == upgradeEntryHit, upgradeEntryHit.y);
         }
         p.a = 1f;
     }
@@ -1158,11 +1210,11 @@ public final class TerminalV3Screen extends Screen {
                 && !(x >= RAIL_X && x <= RAIL_X + RAIL_W
                 && y >= RTRIGGER_Y && y <= RTRIGGER_Y + RTRIGGER_H);
         // 结构升级面板同理：点面板外、且不是入口卡本身，就收起。
+        syncUpgradeEntryHit();
         boolean closeUpgradeOutside = upgradeOpen && !insideUpgradePanel(x, y)
-                && !(x >= TerminalUpgradePanel.ENTRY_X
-                && x <= TerminalUpgradePanel.ENTRY_X + TerminalUpgradePanel.ENTRY_W
-                && y >= TerminalUpgradePanel.ENTRY_Y
-                && y <= TerminalUpgradePanel.ENTRY_Y + TerminalUpgradePanel.ENTRY_H);
+                && !(upgradeEntryHit != null
+                && x >= upgradeEntryHit.x && x <= upgradeEntryHit.x + upgradeEntryHit.w
+                && y >= upgradeEntryHit.y && y <= upgradeEntryHit.y + upgradeEntryHit.h);
         Hit h = pick(x, y);
         if (h != null) {
             if (h != inputHit) layerFocused = false;
@@ -1178,8 +1230,9 @@ public final class TerminalV3Screen extends Screen {
     /** 展开的结构升级面板是否覆盖指定逻辑坐标。 */
     private boolean insideUpgradePanel(float x, float y) {
         if (upgradeState == null) return false;
-        float px = TerminalUpgradePanel.PANEL_X, py = TerminalUpgradePanel.PANEL_Y;
-        return x >= px && x <= px + TerminalUpgradePanel.PANEL_W
+        float px = TerminalUpgradePanel.panelX(upgradeState);
+        float py = TerminalUpgradePanel.PANEL_Y;
+        return x >= px && x <= px + TerminalUpgradePanel.panelWidth(upgradeState)
                 && y >= py && y <= py + TerminalUpgradePanel.panelHeight(upgradeState);
     }
 
