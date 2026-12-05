@@ -1115,9 +1115,9 @@ public final class StellarForgeStructures {
                 // M：恒星热力容器 —— gtlcore 的 SCTier 三档判定（与本机 TierCasingMachine("SCTier") 同源，
                 // 直接把 tier 写进 match context，机器才能读到等级）。
                 .where('M', GTLPredicates.tierCasings(BlockMap.scMap, "SCTier"))
-                .where('N', lazy("gtladditions", "quantum_glass"))
+                .where('N', com.gtlmodular.common.data.AddCompatBlocks.quantumGlassPredicate())
                 .where('O', lazy("gtlmodular", "neutronium_stable_casing"))
-                .where('P', lazy("gtladditions", "extreme_density_casing"))
+                .where('P', com.gtlmodular.common.data.AddCompatBlocks.extremeDensityCasingPredicate())
                 .where('Q', Predicates.controller(Predicates.blocks(definition.get())))
                 .where('R', lazy("kubejs", "containment_field_generator"))
                 .where('S', lazy("kubejs", "hollow_casing"))

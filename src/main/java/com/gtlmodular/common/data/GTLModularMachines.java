@@ -254,6 +254,9 @@ public final class GTLModularMachines {
      */
     public static void initBlocks() {
         com.gtlmodular.common.data.NanochipBlocks.init();
+        // ADD 3.3-fix15 缺件、但恒星炎炀锻炉 / 奈亚拉托提普之触结构仍在引用的 2 件纯方块
+        // （极密机械方块 / 量子玻璃）—— 时序要求同上：必须在 RegisterEvent<Block> 之前建条目。
+        com.gtlmodular.common.data.AddFallbackBlocks.init();
         // 奈亚拉托提普之触结构里我方缺的 4 件方块（激光机械方块 / 安普洛活性机械方块 /
         // 电子渗透安普洛涂层玻璃 / 夸克管道）。★ 必须在这里（RegisterEvent<Block> 之前）建条目，
         // 不能等到机器注册窗口。

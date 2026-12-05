@@ -54,7 +54,7 @@
           "type": "gtceu:sized",
           "count": 1,
           "ingredient": {
-            "item": "gtladditions:quantum_glass"
+            "item": "gtlmodular:quantum_glass"
           }
         }
       }

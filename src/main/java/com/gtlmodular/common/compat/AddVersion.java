@@ -60,7 +60,9 @@ public final class AddVersion {
     public static boolean hasTexture(@Nullable ResourceManager manager, ResourceLocation texture) {
         if (manager == null || texture == null) return false;
         try {
-            return manager.getResource(texture) != null;
+            // 1.20.1 的 ResourceProvider#getResource 返回 Optional，缺资源时是 empty 而不是 null；
+            // 旧写法 `!= null` 恒为 true，3.3 上会错走 3.6 的渲染器 ⇒ 紫黑方块。
+            return manager.getResource(texture).isPresent();
         } catch (Throwable ignored) {
             return false;
         }

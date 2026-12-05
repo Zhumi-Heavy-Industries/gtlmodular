@@ -28,6 +28,10 @@ public final class AddCompatBlocks {
 
     public static final ResourceLocation NANOCHIP_COMPLEX_GLASS =
             new ResourceLocation("gtladditions", "nanochip_complex_glass");
+    public static final ResourceLocation EXTREME_DENSITY_CASING =
+            new ResourceLocation("gtladditions", "extreme_density_casing");
+    public static final ResourceLocation QUANTUM_GLASS =
+            new ResourceLocation("gtladditions", "quantum_glass");
 
     private AddCompatBlocks() {
     }
@@ -47,6 +51,16 @@ public final class AddCompatBlocks {
     /** 结构判定用的延迟谓词：解析发生在结构检查时，而不是机器注册窗口。 */
     public static TraceabilityPredicate glassPredicate() {
         return blockPredicate(NANOCHIP_COMPLEX_GLASS, NanochipBlocks.COMPLEX_GLASS);
+    }
+
+    /** 极密机械方块：Add 的在就收 Add 的，3.3 上回落到 {@link AddFallbackBlocks#EXTREME_DENSITY_CASING}。 */
+    public static TraceabilityPredicate extremeDensityCasingPredicate() {
+        return blockPredicate(EXTREME_DENSITY_CASING, AddFallbackBlocks.EXTREME_DENSITY_CASING);
+    }
+
+    /** 量子玻璃：Add 的在就收 Add 的，3.3 上回落到 {@link AddFallbackBlocks#QUANTUM_GLASS}。 */
+    public static TraceabilityPredicate quantumGlassPredicate() {
+        return blockPredicate(QUANTUM_GLASS, AddFallbackBlocks.QUANTUM_GLASS);
     }
 
     /**
