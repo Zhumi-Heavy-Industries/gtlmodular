@@ -43,6 +43,9 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName != null && mixinClassName.contains(".kubejs.")) {
+            return LoadingModList.get().getModFileById("kubejs") != null;
+        }
         if (mixinClassName != null && mixinClassName.contains(".gtmadvancedhatch.")) {
             return adaptiveNetworkPresent;
         }
