@@ -404,14 +404,23 @@ public final class GTLModularMachines {
      */
     private static com.lowdragmc.lowdraglib.client.renderer.IRenderer superPatternRenderer() {
         ResourceLocation overlay = new ResourceLocation("gtceu", "block/machine/part/me_pattern_buffer");
+        /*
+         * 专用外壳 infinity_input_dual_hatch_casing 只在 ADD 3.6 的 jar 里存在，
+         * ADD 3.3-fix15 没有该贴图 ⇒ 渲染成紫黑方块。运行期探测资源：
+         * 有贴图走原 Blending 渲染，没有就回落到与普通猪咪样板总成相同的
+         * OverlayTieredMachineRenderer，保证任何 ADD 版本都有正常外观。
+         */
+        ResourceLocation addonHull = com.gtlmodular.common.compat.AddVersion.SUPER_PATTERN_HULL;
         try {
-            return new com.gtlmodular.client.render.BlendingPatternHullRenderer(
-                    new ResourceLocation("gtladditions", "block/casings/infinity_input_dual_hatch_casing"),
-                    overlay);
+            if (com.gtlmodular.common.compat.AddVersion.hasTexture(
+                    net.minecraft.client.Minecraft.getInstance().getResourceManager(), addonHull)) {
+                return new com.gtlmodular.client.render.BlendingPatternHullRenderer(addonHull, overlay);
+            }
         } catch (Throwable ignored) {
-            return new com.gregtechceu.gtceu.client.renderer.machine.OverlayTieredMachineRenderer(
-                    SUPER_PATTERN_ASSEMBLY_TIER, overlay);
+            // 客户端未就绪：回落
         }
+        return new com.gregtechceu.gtceu.client.renderer.machine.OverlayTieredMachineRenderer(
+                SUPER_PATTERN_ASSEMBLY_TIER, overlay);
     }
 
     /** M5 主控制器：地心涌动能量转换枢纽（整栋大楼成形 + 大范围模块挂载）。 */
