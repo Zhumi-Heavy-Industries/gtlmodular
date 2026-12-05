@@ -53,6 +53,7 @@ public final class TerminalFonts {
     }
     private static final Map<Key, Tex> TEX = new java.util.LinkedHashMap<>(128, 0.75f, true);
     private static final Map<Fam, java.awt.Font> AWTF = new java.util.EnumMap<>(Fam.class);
+    private static final Map<Fam, java.awt.Font> AWTF_BOLD = new java.util.EnumMap<>(Fam.class);
     private record OKey(Fam fam, int px, int color, String text, int strokeQ) {}
     private static final Map<OKey, Tex> OTEX = new java.util.LinkedHashMap<>(64, 0.75f, true);
     private static int texSeq;
@@ -106,6 +107,47 @@ public final class TerminalFonts {
         return base.deriveFont((float) px);
     }
 
+    /**
+     * 加粗字重：STXIHEI 没有粗体面，{@code deriveFont(BOLD)} 会走 Java2D 的合成粗体
+     * （同一字形偏移叠印），11px 屏上就是「发虚 + 重影」。这里优先换一份真实粗体文件。
+     */
+    private static java.awt.Font awtBoldFont(Fam fam, int px) {
+        java.awt.Font base = AWTF_BOLD.get(fam);
+        if (base == null) {
+            String file = pickBoldFile(fam);
+            if (file != null) {
+                try {
+                    base = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.File(file));
+                    AWTF_BOLD.put(fam, base);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        if (base == null) {
+            java.awt.Font regular = awtFont(fam, px);
+            return regular == null ? null : regular.deriveFont(java.awt.Font.BOLD);
+        }
+        return base.deriveFont((float) px);
+    }
+
+    private static String pickBoldFile(Fam fam) {
+        String[] candidates = switch (fam) {
+            case SANS -> new String[]{"C:/Windows/Fonts/Dengb.ttf", "C:/Windows/Fonts/simhei.ttf"};
+            case MONO -> new String[]{"C:/Windows/Fonts/consolab.ttf", "C:/Windows/Fonts/courbd.ttf"};
+            case SERIF -> new String[]{"C:/Windows/Fonts/georgiab.ttf", "C:/Windows/Fonts/timesbd.ttf"};
+            case CN -> new String[]{"C:/Windows/Fonts/simsun.ttc"};
+            case DISPLAY -> TerminalTheme.DISPLAY_FONTS;
+            case DISPLAY_LIGHT -> new String[]{"C:/Windows/Fonts/Dengb.ttf", "C:/Windows/Fonts/simhei.ttf"};
+            case SERIF_IT -> new String[]{"C:/Windows/Fonts/georgiab.ttf", "C:/Windows/Fonts/timesbd.ttf"};
+        };
+        for (String path : candidates) {
+            if (!new File(path).isFile()) continue;
+            if (path.toLowerCase().endsWith(".ttc")) continue;
+            return path;
+        }
+        return null;
+    }
+
     /** AWT 实际字宽（设计像素）；AWT 不可用时返回 -1。排版必须与绘制同源。 */
     private static float awtWidth(Fam fam, float size, String text) {
         return awtWidth(fam, size, text, false);
@@ -118,9 +160,8 @@ public final class TerminalFonts {
         WKey wkey = new WKey(fam, px, text, bold);
         Float cached = AW.get(wkey);
         if (cached != null) return cached;
-        java.awt.Font af = awtFont(fam, px);
+        java.awt.Font af = bold ? awtBoldFont(fam, px) : awtFont(fam, px);
         if (af == null) return -1f;
-        if (bold) af = af.deriveFont(java.awt.Font.BOLD);
         try {
             if (probeG == null) {
                 probeImg = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
@@ -230,8 +271,8 @@ public final class TerminalFonts {
                     base = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.File(file));
                     AWTF.put(fam, base);
                 }
-                java.awt.Font af = base.deriveFont((float) px);
-                if (bold) af = af.deriveFont(java.awt.Font.BOLD);
+                java.awt.Font af = bold ? awtBoldFont(fam, px) : base.deriveFont((float) px);
+                if (af == null) return false;
                 java.awt.image.BufferedImage probe = new java.awt.image.BufferedImage(1, 1,
                         java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 java.awt.Graphics2D pg = probe.createGraphics();

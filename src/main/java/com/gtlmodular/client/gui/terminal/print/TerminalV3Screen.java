@@ -73,10 +73,14 @@ public final class TerminalV3Screen extends Screen {
     private static final float REPLACE_Y = 174f;
     private static final float REPLACE_GRID_X = 19f;
     private static final float OHD_H = 40f;
-    private static final float CELL_W = 112f;
-    private static final float CELL_H = 28f;
-    private static final float CELL_GAP = 5f;
+    /** 替换面板二级 UI 整体放大倍率（用户要求 +1/3），格宽按文字自适应。 */
+    private static final float REPLACE_SCALE = 4f / 3f;
     private static final float FOOTER_Y = 1000f;
+    // 浮窗只能待在「左栏右缘 ~ 右侧常驻栏左缘」之间，不许压住常驻 UI
+    private static final float REPLACE_MIN_X = STAGE_X + 8f;
+    private static final float REPLACE_MAX_X = RIGHT_X - 8f;
+    private static final float REPLACE_MIN_Y = 158f;
+    private static final float REPLACE_MAX_Y = 976f;
 
     private static final String BRAND_KICK = "WHALE TERMINAL";
     private static final String BRAND_SUB = "CONSTRUCTION & DEPLOYMENT UNIT";
@@ -184,10 +188,18 @@ public final class TerminalV3Screen extends Screen {
     private int[] cellFamily = new int[0];
     private int[] cellTier = new int[0];
     private String[] cellLabels = new String[0];
+    private float[] cellX = new float[0];
+    private float[] cellY = new float[0];
+    private float[] cellW = new float[0];
+    private ItemStack[] cellIcons = new ItemStack[0];
     private final float[] famTop = new float[FAM_KEYS.length];
     private final int[] famCount = new int[FAM_KEYS.length];
-    private final int[] famRows = new int[FAM_KEYS.length];
     private float replaceHeight;
+    private float repHomeX;
+    private float repHomeY;
+    private float repW = REPLACE_W;
+    private float repInnerW = REPLACE_INNER_W;
+    private float repPadX = REPLACE_GRID_X;
     private float closeWidth;
 
     private final Map<String, Float> widthCache = new HashMap<>();
@@ -261,49 +273,86 @@ public final class TerminalV3Screen extends Screen {
         layerHits.add(inputHit);
         layerHits.add(stepPlusHit);
 
-        // 替换面板：局部坐标（原点 = 面板左上角），先登记标题条拖拽、后登记「× 收起」，
-        // 逆序匹配时按钮优先。
-        repHeadHit = new Hit(1f, 1f, REPLACE_INNER_W, OHD_H, () -> beginDrag("replace"));
-        replaceHits.add(repHeadHit);
-        closeWidth = wm(Fam.SANS, 12f, "× 收起", 0f) + 20f;
-        repCloseHit = new Hit(1f + REPLACE_INNER_W - 14f - closeWidth, 10f, closeWidth, 22f, this::closeReplace);
-        replaceHits.add(repCloseHit);
+        // 替换面板：局部坐标（原点 = 面板左上角），整体 ×4/3；格宽按标签实测宽度自适应，
+        // 一行放不下就换行，面板宽/高与命中框都由同一份布局算出来。
+        final float s = REPLACE_SCALE;
+        float headH = OHD_H * s;
+        float cellFont = 11f * s;
+        float cellH = 32f;
+        float cellGap = 8f;
+        float rowGap = 8f;
+        float iconBox = 16f;
+        float leftPad = 8f;
+        float rightPad = 18f;
+        float iconGap = 8f;
+        repPadX = 20f * s;
+        float availW = REPLACE_MAX_X - REPLACE_MIN_X;
+        float contentMax = availW - 2f * repPadX - 6f;
 
-        float cy = 1f + OHD_H + 14f;
         int total = 0;
         for (int f = 0; f < FAM_KEYS.length; f++) {
-            int n = TerminalTierPanel.count(FAM_KEYS[f]);
-            famCount[f] = n;
-            famRows[f] = Math.max(1, (n + 5) / 6);
-            famTop[f] = cy + 12f;
-            cy = famTop[f] + 19f + 7f + famRows[f] * CELL_H + (famRows[f] - 1) * CELL_GAP;
-            total += n;
+            famCount[f] = TerminalTierPanel.count(FAM_KEYS[f]);
+            total += famCount[f];
         }
-        replaceHeight = cy + 16f + 1f;
-
         cellHits = new Hit[total];
         cellFamily = new int[total];
         cellTier = new int[total];
         cellLabels = new String[total];
+        cellX = new float[total];
+        cellY = new float[total];
+        cellW = new float[total];
+        cellIcons = new ItemStack[total];
+
+        float cy = headH + 18f * s;
+        float contentW = 0f;
         int at = 0;
         for (int f = 0; f < FAM_KEYS.length; f++) {
+            famTop[f] = cy;
+            cy += 20f * s;
             List<String> names = TerminalTierPanel.names(FAM_KEYS[f]);
+            float rx = 0f;
             for (int i = 0; i < famCount[f]; i++) {
-                int col = i % 6;
-                int row = i / 6;
-                float cx = REPLACE_GRID_X + col * (CELL_W + CELL_GAP);
-                float yy = famTop[f] + 26f + row * (CELL_H + CELL_GAP);
+                String label = i < names.size() ? names.get(i) : "?";
+                cellLabels[at] = label;
+                float cw = leftPad + iconBox + iconGap
+                        + wm(Fam.SANS, cellFont, label, 0f) + rightPad;
+                if (rx > 0f && rx + cw > contentMax) {
+                    rx = 0f;
+                    cy += cellH + rowGap;
+                }
+                cellX[at] = rx;
+                cellY[at] = cy;
+                cellW[at] = cw;
+                cellIcons[at] = TerminalTierPanel.icon(FAM_KEYS[f],
+                        TerminalTierPanel.rawIndexForDisplay(FAM_KEYS[f], i));
                 final int fam = f;
                 final int tier = i;
-                cellHits[at] = new Hit(cx, yy, CELL_W, CELL_H, () -> pickTier(fam, tier));
+                cellHits[at] = new Hit(rx, cy, cw, cellH, () -> pickTier(fam, tier));
                 cellFamily[at] = f;
                 cellTier[at] = i;
-                String label = i < names.size() ? names.get(i) : "?";
-                cellLabels[at] = TerminalFonts.clip(Fam.SANS, 11f, label, CELL_W - 35f);
                 replaceHits.add(cellHits[at]);
+                rx += cw + cellGap;
+                contentW = Math.max(contentW, rx - cellGap);
                 at++;
             }
+            cy += cellH + 20f * s;
         }
+        repW = Math.min(availW, Math.max(720f, contentW + 2f * repPadX + 2f));
+        repInnerW = repW - 2f;
+        replaceHeight = cy + 12f * s;
+        repHomeX = REPLACE_MIN_X + Math.max(0f, (availW - repW) * 0.5f);
+        repHomeY = Math.max(REPLACE_MIN_Y, Math.min(REPLACE_MAX_Y - replaceHeight,
+                (REPLACE_MIN_Y + REPLACE_MAX_Y - replaceHeight) * 0.5f));
+        replaceX = repHomeX;
+        replaceY = repHomeY;
+
+        // 先登记标题条拖拽、后登记「× 收起」，逆序匹配时按钮优先。
+        repHeadHit = new Hit(1f, 1f, repInnerW, headH, () -> beginDrag("replace"));
+        replaceHits.add(0, repHeadHit);
+        closeWidth = wm(Fam.SANS, 12f * s, "× 收起", 0f) + 20f * s;
+        repCloseHit = new Hit(1f + repInnerW - 14f * s - closeWidth, 10f * s,
+                closeWidth, 22f * s, this::closeReplace);
+        replaceHits.add(repCloseHit);
 
         // 结构升级：入口卡用全局坐标；面板按钮用面板局部坐标（原点 = 面板左上角）。
         // 等级只有 1/2 两档，按钮数固定，构造期一次分配好，绘制期不再分配。
@@ -776,7 +825,9 @@ public final class TerminalV3Screen extends Screen {
         float leverX = x + 216f;
         float leverY = y + 19.7f;
         p.rect(leverX, leverY, 44f, 5f, 0x1F111214);
-        p.rect(on ? leverX + 31f : leverX, leverY - 4f, 13f, 13f, on ? LIME : INK);
+        // OFF 用「白芯 + 墨描边」的实体旋钮，避免 13×13 纯黑块被误认成没画出来的图标
+        p.rect(on ? leverX + 31f : leverX, leverY - 4f, 13f, 13f, on ? LIME : PAPER);
+        p.outline(on ? leverX + 31f : leverX, leverY - 4f, 13f, 13f, INK);
         p.t(Fam.MONO, 10f, on ? "ON" : "OFF", x + w - 13f, y + 16.2f, 1f, on ? INK : MUTE, true);
     }
 
@@ -908,8 +959,8 @@ public final class TerminalV3Screen extends Screen {
     /** 原型 closeReplace：收起并把面板位置复位。 */
     private void closeReplace() {
         replaceOpen = false;
-        replaceX = REPLACE_X;
-        replaceY = REPLACE_Y;
+        replaceX = repHomeX;
+        replaceY = repHomeY;
     }
 
     private void toggleUpgrade() {
@@ -923,7 +974,7 @@ public final class TerminalV3Screen extends Screen {
     }
 
     private boolean insideReplacePanel(float x, float y) {
-        return x >= replaceX && x <= replaceX + REPLACE_W
+        return x >= replaceX && x <= replaceX + repW
                 && y >= replaceY && y <= replaceY + replaceHeight;
     }
 
@@ -931,73 +982,61 @@ public final class TerminalV3Screen extends Screen {
         float x = replaceX;
         float y = replaceY;
         float h = replaceHeight;
-        p.rect(x, y, REPLACE_W, h, CARD);
-        p.outline(x, y, REPLACE_W, h, INK);
-        hardShadow(p, x, y, REPLACE_W, h);
-        p.rect(x + 1f, y + 1f, REPLACE_INNER_W, OHD_H, INK);
-        p.tm(Fam.MONO, 10f, "REPLACE // 替换部件", x + 15f, y + 15f, 1.8f, INVERSE, true);
-        float cx = x + 1f + REPLACE_INNER_W - 14f - closeWidth;
-        p.rect(cx, y + 10f, closeWidth, 22f, INK);
-        p.outline(cx, y + 10f, closeWidth, 22f, INVERSE);
-        p.tm(Fam.SANS, 12f, "× 收起", cx + 10f, y + 14f, 0f, INVERSE);
+        final float s = REPLACE_SCALE;
+        float headH = OHD_H * s;
+        float cellFont = 11f * s;
+        float cellH = 32f;
+        float iconBox = 16f;
+        float leftPad = 8f;
+        float iconGap = 8f;
+        p.rect(x, y, repW, h, CARD);
+        p.outline(x, y, repW, h, INK);
+        hardShadow(p, x, y, repW, h);
+        p.rect(x + 1f, y + 1f, repInnerW, headH, INK);
+        p.tm(Fam.MONO, 10f * s, "REPLACE // 替换部件", x + 15f * s, y + 15f * s, 1.8f, INVERSE, true);
+        float cx = x + 1f + repInnerW - 14f * s - closeWidth;
+        p.rect(cx, y + 10f * s, closeWidth, 22f * s, INK);
+        p.outline(cx, y + 10f * s, closeWidth, 22f * s, INVERSE);
+        p.tm(Fam.SANS, 12f * s, "× 收起", cx + 10f * s, y + 14f * s, 0f, INVERSE);
 
-        float famX = x + REPLACE_GRID_X;
+        float famX = x + repPadX;
         int at = 0;
         for (int f = 0; f < FAM_KEYS.length; f++) {
             float fy = y + famTop[f];
-            p.tm(Fam.SANS, 11f, FAM_CN[f], famX, fy, 0f, INK, true);
-            p.hline(famX, famX + 697f, fy + 18f, LINE);
+            p.tm(Fam.SANS, 11f * s, FAM_CN[f], famX, fy, 0f, INK, true);
+            p.hline(famX, x + repW - repPadX, fy + 17f * s, LINE);
             for (int i = 0; i < famCount[f]; i++) {
-                int col = i % 6;
-                int row = i / 6;
-                float cellX = famX + col * (CELL_W + CELL_GAP);
-                float cellY = fy + 26f + row * (CELL_H + CELL_GAP);
+                float cxp = x + cellX[at];
+                float cyp = y + cellY[at];
+                float cw = cellW[at];
                 boolean sel = f == familyIndex && i == tierDisplayIndex;
                 boolean hov = hoverHit == cellHits[at];
-                p.rect(cellX, cellY, CELL_W, CELL_H, sel ? LIME16 : PAPER);
-                p.outline(cellX, cellY, CELL_W, CELL_H, sel ? LIME : (hov ? COBALT : LINE));
-                drawCube(p, cellX + 8f, cellY + 7f);
-                p.tm(Fam.SANS, 11f, cellLabels[at], cellX + 27f, cellY + 6f, 0f, INK);
+                p.rect(cxp, cyp, cw, cellH, sel ? LIME16 : PAPER);
+                p.outline(cxp, cyp, cw, cellH, sel ? LIME : (hov ? COBALT : LINE));
+                drawItemIcon(p, cellIcons[at], cxp + leftPad, cyp + (cellH - iconBox) * 0.5f, iconBox);
+                p.tm(Fam.SANS, cellFont, cellLabels[at],
+                        cxp + leftPad + iconBox + iconGap,
+                        cyp + Math.max(0f, (cellH - cellFont * 1.16f) * 0.5f), 0f, INK);
                 at++;
             }
         }
     }
 
-    /** 设计稿 cell 里的 14×14 等距立方体（三面 + 深墨描边），顶点用复用缓冲避免每帧分配。 */
-    private void drawCube(P p, float x, float y) {
-        float[] buf = polyBuf;
-        setPoly(buf, x, y, CUBE_TOP);
-        p.poly(buf, INVERSE);
-        setPoly(buf, x, y, CUBE_LEFT);
-        p.poly(buf, FAINT);
-        setPoly(buf, x, y, CUBE_RIGHT);
-        p.poly(buf, 0xFFA8A59F);
-        for (float[] e : CUBE_EDGES) {
-            lineBuf[0] = x + e[0];
-            lineBuf[1] = y + e[1];
-            lineBuf[2] = x + e[2];
-            lineBuf[3] = y + e[3];
-            p.line(lineBuf[0], lineBuf[1], lineBuf[2], lineBuf[3], 0.7f, INK);
+    /** 真实物品图标；取不到图标时画空心占位框，绝不再画黑块。 */
+    private void drawItemIcon(P p, ItemStack stack, float x, float y, float box) {
+        p.g.flush();
+        if (stack == null || stack.isEmpty()) {
+            p.rect(x, y, box, box, PAPER);
+            p.outline(x, y, box, box, LINE);
+        } else {
+            // 物品图标保持 16px 原生分辨率居中，避免 4/3 非整数缩放把贴图采样糊
+            float ix = x + (box - 16f) * 0.5f;
+            float iy = y + (box - 16f) * 0.5f;
+            p.g.renderItem(stack, Math.round(ix), Math.round(iy));
         }
+        p.g.flush();
     }
 
-    private static void setPoly(float[] buf, float x, float y, float[] src) {
-        for (int i = 0; i < src.length; i += 2) {
-            buf[i] = x + src[i];
-            buf[i + 1] = y + src[i + 1];
-        }
-    }
-
-    private static final float[] CUBE_TOP = {7f, 0f, 14f, 4f, 7f, 8f, 0f, 4f};
-    private static final float[] CUBE_LEFT = {0f, 4f, 7f, 8f, 7f, 14f, 0f, 10f};
-    private static final float[] CUBE_RIGHT = {14f, 4f, 7f, 8f, 7f, 14f, 14f, 10f};
-    private static final float[][] CUBE_EDGES = {
-            {7f, 0f, 14f, 4f}, {14f, 4f, 7f, 8f}, {7f, 8f, 0f, 4f}, {0f, 4f, 7f, 0f},
-            {0f, 4f, 7f, 8f}, {7f, 8f, 7f, 14f}, {7f, 8f, 14f, 4f}, {14f, 4f, 14f, 10f},
-            {14f, 10f, 7f, 14f}, {7f, 14f, 0f, 10f}, {0f, 10f, 0f, 4f},
-    };
-    private final float[] polyBuf = new float[8];
-    private final float[] lineBuf = new float[4];
 
     private void pickTier(int fam, int tier) {
         familyIndex = fam;
@@ -1152,17 +1191,22 @@ public final class TerminalV3Screen extends Screen {
         }
         float x = (float) ((mx - originX) / scale);
         float y = (float) ((my - originY) / scale);
-        float w = "replace".equals(dragging) ? REPLACE_W : RAIL_W;
-        float h = "replace".equals(dragging) ? replaceHeight : LAYER_H;
-        float nx = Math.max(0f, Math.min(W - w, dragBaseX + x - dragStartX));
-        float ny = Math.max(0f, Math.min(H - h, dragBaseY + y - dragStartY));
-        if ("replace".equals(dragging)) {
+        boolean rep = "replace".equals(dragging);
+        float w = rep ? repW : RAIL_W;
+        float h = rep ? replaceHeight : LAYER_H;
+        float nx = rep
+                ? Math.max(REPLACE_MIN_X, Math.min(REPLACE_MAX_X - w, dragBaseX + x - dragStartX))
+                : Math.max(0f, Math.min(W - w, dragBaseX + x - dragStartX));
+        float ny = rep
+                ? Math.max(REPLACE_MIN_Y, Math.min(REPLACE_MAX_Y - h, dragBaseY + y - dragStartY))
+                : Math.max(0f, Math.min(H - h, dragBaseY + y - dragStartY));
+        if (rep) {
             replaceX = nx;
             replaceY = ny;
-        } else {
-            layerX = nx;
-            layerY = ny;
+            return;
         }
+        layerX = nx;
+        layerY = ny;
     }
 
     @Override
@@ -1309,6 +1353,16 @@ public final class TerminalV3Screen extends Screen {
             this.g = g;
         }
 
+        /**
+         * 1.20.1 的 GuiGraphics 里两套绘制方式不对称：{@code fill}(色块/线) 走 BufferSource，
+         * 到 flush 才出队；{@code blit}(文字贴图) 走 Tesselator <b>立即</b>绘制。
+         * 所以同一批里文字会先落屏，随后排队的卡片底色再整批盖上去 —— 表现就是「卡片还在、字全没了」。
+         * 画任何文字前先把已排队的色块落盘。
+         */
+        private void flushBeforeText() {
+            g.flush();
+        }
+
         int col(int c) {
             if (a >= 0.999f) return c;
             int alpha = Math.round(((c >>> 24) & 0xFF) * Math.max(0f, Math.min(1f, a)));
@@ -1353,6 +1407,7 @@ public final class TerminalV3Screen extends Screen {
             if (a <= 0f || s == null || s.isEmpty()) return;
             // CSS 右对齐含尾部字距：字形起点 = 右边界 - 宽度 - tracking
             float px = right ? x - wt(fam, size, s, tracking) - tracking : x;
+            flushBeforeText();
             TerminalFonts.drawTracked(g, fam, size, s, px, y, tracking, col(c));
         }
 
@@ -1362,6 +1417,7 @@ public final class TerminalV3Screen extends Screen {
 
         void tm(Fam fam, float size, String s, float x, float y, float tracking, int c, boolean bold) {
             if (a <= 0f || s == null || s.isEmpty()) return;
+            flushBeforeText();
             if (bold) {
                 TerminalFonts.drawMixedHeavy(g, fam, size, s, x, y, tracking, col(c), Fam.SANS);
             } else {
@@ -1373,6 +1429,7 @@ public final class TerminalV3Screen extends Screen {
         void tmr(Fam fam, float size, String s, float right, float y, float tracking, int c, boolean bold) {
             if (a <= 0f || s == null || s.isEmpty()) return;
             float px = right - wm(fam, size, s, tracking) - tracking;
+            flushBeforeText();
             if (bold) {
                 TerminalFonts.drawMixedHeavy(g, fam, size, s, px, y, tracking, col(c), Fam.SANS);
             } else {
@@ -1383,6 +1440,7 @@ public final class TerminalV3Screen extends Screen {
         /** 粗体左对齐（.kickb / 大数字）。 */
         void tb(Fam fam, float size, String s, float x, float y, float tracking, int c) {
             if (a <= 0f || s == null || s.isEmpty()) return;
+            flushBeforeText();
             TerminalFonts.drawMixedHeavy(g, fam, size, s, x, y, tracking, col(c), Fam.SANS);
         }
 
@@ -1390,6 +1448,7 @@ public final class TerminalV3Screen extends Screen {
         void tc(Fam fam, float size, String s, float cx, float y, float tracking, int c) {
             if (a <= 0f || s == null || s.isEmpty()) return;
             float px = cx - (wt(fam, size, s, tracking) + tracking) / 2f;
+            flushBeforeText();
             TerminalFonts.drawTracked(g, fam, size, s, px, y, tracking, col(c));
         }
 
@@ -1397,6 +1456,7 @@ public final class TerminalV3Screen extends Screen {
         void tcb(Fam fam, float size, String s, float cx, float y, float tracking, int c) {
             if (a <= 0f || s == null || s.isEmpty()) return;
             float px = cx - (wm(fam, size, s, tracking) + tracking) / 2f;
+            flushBeforeText();
             TerminalFonts.drawMixedHeavy(g, fam, size, s, px, y, tracking, col(c), Fam.SANS);
         }
     }
