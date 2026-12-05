@@ -14,7 +14,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.gtlcore.gtlcore.common.item.UltimateTerminalBehavior;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -335,13 +334,6 @@ public final class StructureTierTrait extends MachineTrait {
         var saved = com.gregtechceu.gtceu.api.pattern.MultiblockWorldSavedData.getOrCreate(serverLevel);
         saved.removeMapping(controller.getMultiblockState());
         saved.addAsyncLogic(controller);
-    }
-
-    /**
-     * 终端「自动搭建升级段」：3.3 下没有 ADD 的自动搭建器，这里不静默吞掉，
-     * 交给终端自己的施工流程（玩家解锁后用终端扫一次即可补齐扩展段）。
-     */
-    public void autoBuild(Player player, UltimateTerminalBehavior.AutoBuildSetting setting) {
     }
 
     // ────────────────────────────── 持久化
