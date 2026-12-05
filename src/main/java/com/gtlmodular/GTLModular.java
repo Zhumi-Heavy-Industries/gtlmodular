@@ -158,72 +158,10 @@ public final class GTLModular {
         //   迁入后配方不再随 KubeJS 脚本的存亡而消失。
         com.gtlmodular.common.data.stellar.StellarForgeRecipes.register();
 
-        // ★ 2026-09-27：GTL-Enhancedcore 兼容 mixin 的**条件注册**（见 registerEnhancedcoreMixins）。
-        // [2026-10-01 停用：反射+ignoreRequired 方案不采用，见 _enhcore/实施.md] registerEnhancedcoreMixins();
-
+        // 增强版核心兼容 mixin 直接常驻在 gtlmodular.mixins.json（required=false + defaultRequire=0），
+        // 不需要条件注册，也不需要 -Dmixin.env.ignoreRequired 开关；原条件注册方案已于 2026-10-01 停用并删除。
         // 注意：机器注册不在此构造中执行，而是在 GTM 投递机器 RegisterEvent（MACHINES 未冻结
         // 的唯一窗口）时由 GTLModularMachines.init() 执行 —— 依据 gtlcore 同款做法。
         LOGGER.info("[gtlmodular] 加载中：机器注册委托给 GTM 机器注册事件窗口。");
-    }
-
-    /** 兼容 mixin 的配置文件名（放在 {@code src/main/resources/} 根下）。 */
-    private static final String ENHANCEDCORE_MIXIN_CONFIG = "gtlmodular.enhancedcore.mixins.json";
-
-    /**
-     * 只有当「GTL-Enhancedcore 装在本实例里」**且**它的「跳过缺失 mixin 目标」开关处于开启状态时，
-     * 才加载 {@code gtlmodular.enhancedcore.mixins.json}。
-     *
-     * <h2>为什么必须条件加载（而不是直接写进 gtlmodular.mixins.json）</h2>
-     * 三条 mixin 的目标类都在 enhancedcore 里：
-     * <ul>
-     *   <li>{@code com.gtl.enhancedcore.common.recipe.iv.IvNativeHatches}</li>
-     *   <li>{@code com.gtl.enhancedcore.common.registration.MachineRegistrationSupport}（2.9.1 才有）</li>
-     *   <li>{@code com.gtl.enhancedcore.common.machine.TieredParallelMachine}</li>
-     * </ul>
-     * {@code gtlmodular.mixins.json} 是 {@code "required": true}：把这三条常驻进去，
-     * <b>没装 enhancedcore 的实例（以及装了旧版 enhancedcore 的实例）会因为「找不到目标类」直接崩服</b>。
-     *
-     * <h2>为什么用反射而不是 {@code MixinConfigs.register(...)} 直接调用</h2>
-     * 本工程编译期 classpath 上的 mixin 是 {@code org.spongepowered:mixin:0.8.5}
-     * （{@code gtl-dev/gradle-home/caches/.../mixin-0.8.5.jar}，692 条目，已实测<b>不含</b>
-     * {@code org/spongepowered/asm/mixin/MixinConfigs.class}）。
-     * 直接静态调用会<b>编译失败</b>；反射 + 显式探测开关则无论该 API 在与不在都能编译并安全退化。
-     *
-     * <h2>开关</h2>
-     * 仅当 JVM 参数 {@code -Dmixin.env.ignoreRequired=true} 或
-     * {@code -Dmixin.checks=false} 存在时才注册（两者都是 Mixin 的官方开关；
-     * 「mixin 目标类缺失」到底是否致命，本会话<b>无法实机取证</b>，故取保守口径）。
-     * 未开启时本方法只写一条 warn 日志 ⇒ 与现状完全一致，绝不会因为兼容补丁让游戏起不来。
-     */
-    private static void registerEnhancedcoreMixins() {
-        try {
-            if (!net.minecraftforge.fml.ModList.get().isLoaded("gtl_enhancedcore")) {
-                LOGGER.info("[gtlmodular] 未检测到 gtl_enhancedcore ⇒ 不加载 enhancedcore 兼容 mixin。");
-                return;
-            }
-            String m = System.getProperty("mixin.env.ignoreRequired");
-            String c = System.getProperty("mixin.checks");
-            boolean tolerant = "true".equalsIgnoreCase(m) || "false".equalsIgnoreCase(c);
-            if (!tolerant) {
-                LOGGER.warn("[gtlmodular] 检测到 gtl_enhancedcore，但 {} 未启用「忽略缺失 mixin 目标」开关"
-                                + "（需要 -Dmixin.env.ignoreRequired=true 或 -Dmixin.checks=false）"
-                                + " ⇒ 本次不注入 enhancedcore 兼容 mixin（闸门①/②的放行不会生效）。",
-                        ENHANCEDCORE_MIXIN_CONFIG);
-                return;
-            }
-            Class<?> mixinConfigs = Class.forName("org.spongepowered.asm.mixin.MixinConfigs");
-            for (java.lang.reflect.Method method : mixinConfigs.getMethods()) {
-                if (!"register".equals(method.getName()) || method.getParameterCount() != 1) continue;
-                if (method.getParameterTypes()[0] != String.class) continue;
-                method.invoke(null, ENHANCEDCORE_MIXIN_CONFIG);
-                LOGGER.info("[gtlmodular] 已注册 {}（闸门①/②放行 + 闸门③护栏）。", ENHANCEDCORE_MIXIN_CONFIG);
-                return;
-            }
-            LOGGER.warn("[gtlmodular] 未找到 MixinConfigs.register(String) ⇒ {} 未加载。",
-                    ENHANCEDCORE_MIXIN_CONFIG);
-        } catch (Throwable t) {
-            // 兼容补丁失败绝不影响本体加载
-            LOGGER.warn("[gtlmodular] enhancedcore 兼容 mixin 注册失败（已忽略）：{}", t.toString());
-        }
     }
 }
