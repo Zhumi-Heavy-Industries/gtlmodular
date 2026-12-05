@@ -2,10 +2,13 @@ package com.gtlmodular.client.gui.terminal.print;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.jetbrains.annotations.Nullable;
 
+import com.gtlmodular.GTLModular;
 import com.gtlmodular.client.ShanhaiTerminalReportClient;
 import com.gtlmodular.client.gui.terminal.print.TerminalTheme.Fam;
 import com.gtlmodular.common.item.ShanhaiUltimateTerminalConfig;
@@ -26,51 +29,70 @@ import net.minecraft.world.item.ItemStack;
 import static com.gtlmodular.client.gui.terminal.print.TerminalV3Theme.*;
 
 /**
- * 哦鲸鲸终端 · v3 全屏合并版。
+ * 哦鲸鲸终端 · v4 全屏合并版。
  *
- * <p>严格复刻 {@code whale-terminal-ui/whale_terminal_fullscreen_v3.html}：
- * 1920×1080 逻辑画布按窗口等比缩放居中，暖灰纸底 + 48/12px 工程网格 + 荧光绿工业 HUD；
- * 启动暗幕（光刃擦除 + 面板错峰落位）→ 左 8 开关导轨 / 中央留空舞台 / 右舱室与扫描报告 /
+ * <p>1:1 复刻 {@code whale-terminal-ui/whale_terminal_fullscreen_v4.html}：
+ * 1920×1080 逻辑画布按窗口等比缩放居中，暖灰纸底 + 48/160px 双层工程网格 + 荧光绿工业 HUD；
+ * 启动暗幕（光刃切线硬裁 + 面板错峰落位）→ 左 8 开关导轨 / 中央留空舞台 / 右舱室与扫描报告 /
  * 可拖动结构层数浮窗 / 点击展开的 39 档替换部件面板。</p>
  *
- * <p>与旧 print 三页屏完全独立：这里没有页签、没有纸面颗粒、没有准星，也不复用它的绘制代码。
- * 只共用字体烘焙与档位数据源，以及写入物品配置的网络包。</p>
+ * <p>全部图形只用矩形、轴向线与文字（{@link TerminalDraw}），不用阴影、渐变、遮罩与切角；
+ * 命中表在构造期静态预分配，绘制期不再分配对象。</p>
  */
 public final class TerminalV3Screen extends Screen {
 
     private record Hit(float x, float y, float w, float h, Runnable action) {}
 
-    // ────────────────────────────── 设计稿固定坐标
+    // ────────────────────────────── 设计稿固定坐标（v4 实测值）
     private static final float RAIL_X = 24f;
     private static final float RAIL_Y = 150f;
     private static final float RAIL_W = 311f;
-    private static final float RAIL_H = 834f;
-    private static final float RTRIGGER_Y = 185f;
-    private static final float RTRIGGER_H = 99f;
-    private static final float SW_Y0 = 298f;
-    private static final float SW_H = 48f;
-    private static final float SW_STEP = 53f;
+    private static final float RTRIGGER_Y = 188f;
+    private static final float RTRIGGER_H = 109.2f;
+    private static final float SW_Y0 = 301.2f;
+    private static final float SW_H = 46.5f;
+    private static final float SW_STEP = 50.5f;
     private static final float STAGE_X = 355f;
     private static final float STAGE_Y = 150f;
     private static final float STAGE_W = 1148f;
     private static final float STAGE_H = 834f;
     private static final float RIGHT_X = 1523f;
-    private static final float PANEL1_H = 294f;
-    private static final float PANEL2_Y = 458f;
+    private static final float RIGHT_W = 373f;
+    private static final float PANEL_PAD = 17f;
+    private static final float PANEL1_Y = 150f;
+    private static final float PANEL1_H = 299f;
+    private static final float PANEL2_Y = 463f;
+    private static final float PANEL2_H = 521f;
     private static final float LAYER_X = 24f;
-    private static final float LAYER_Y = 772f;
-    private static final float LAYER_H = 88f;
-    private static final float REPLACE_W = 733f;
-    private static final float REPLACE_X = 562.5f;
+    private static final float LAYER_H = 90f;
+    /** 浮窗默认贴在 8 个开关实际底边下方 14px。 */
+    private static final float LAYER_Y = SW_Y0 + 7 * SW_STEP + SW_H + 14f;
+    private static final float REPLACE_W = 735f;
+    private static final float REPLACE_INNER_W = 733f;
+    private static final float REPLACE_X = 561.5f;
     private static final float REPLACE_Y = 174f;
+    private static final float REPLACE_GRID_X = 19f;
+    private static final float OHD_H = 40f;
     private static final float CELL_W = 112f;
     private static final float CELL_H = 28f;
     private static final float CELL_GAP = 5f;
-    private static final float CELL_GRID_X = 18f;
     private static final float FOOTER_Y = 1000f;
+
+    private static final String BRAND_KICK = "WHALE TERMINAL";
+    private static final String BRAND_SUB = "CONSTRUCTION & DEPLOYMENT UNIT";
+    private static final String BOOT_KICK = "WHALE TERMINAL // COLD BOOT";
+    private static final String BOOT_FOOT = "GTL MODULAR // ENCRYPTED LINK ESTABLISHED";
+    private static final String[] SCAN_LABELS = {"冲突", "缺失", "耗时", "结构层数"};
+    private static final String[] BOOT_PHASES = {
+            "SEALED // 0x00_VERIFY", "SWEEP // 0x01_LIME_INVERT",
+            "UNFOLD // 0x02_ASSEMBLY_UI", "READY // 0x03_LINK_ESTABLISHED"};
+
+    private static String version;
 
     private final InteractionHand hand;
     private final boolean preview;
+    private final float fixedT;
+    private final boolean noBoot;
 
     // ────────────────────────────── 视口
     private float scale = 1f;
@@ -81,6 +103,8 @@ public final class TerminalV3Screen extends Screen {
     private long openedAt;
     private float seconds;
     private boolean bootDone;
+    /** 跳过启动的时刻（-1 = 没跳过）；跳过后未落位面板统一 0.18s 淡入。 */
+    private float skipAt = -1f;
 
     // ────────────────────────────── 运行时数据（设计稿占位值，扫到报告即被真实值覆盖）
     private String playerName = "wangxiaoai";
@@ -91,11 +115,33 @@ public final class TerminalV3Screen extends Screen {
     private int missingCount = 8;
     private long scanMs = 412L;
     private int layer = 1;
+    private String layerText = "1";
+    private boolean layerFocused;
     private final int[] flags = new int[8];
     private final boolean[] chamberOn = new boolean[8];
     private final int[] chamberRequired = new int[8];
     private int familyIndex = DEFAULT_FAMILY;
     private int tierDisplayIndex = DEFAULT_TIER;
+
+    // ────────────────────────────── 文案缓存（只在数值变化时重算）
+    private int lastSecond = -1;
+    private String clockHhmm = "";
+    private String clockSs = "";
+    private String locText = "";
+    private String boundSnapshot = "";
+    private String scanPlace = "";
+    private String scanConflict = "";
+    private String scanMissing = "";
+    private String scanTime = "";
+    private String scanLayer = "";
+    private String chamberBadge = "";
+    private String operatorText = "wangxiaoai · OPERATOR";
+    private final String[] scanValues = new String[4];
+    private final float[] scanPct = new float[4];
+    private final String brandSeqTail;
+    private final String bootSubText;
+    private boolean scanDirty = true;
+    private boolean badgeDirty = true;
 
     // ────────────────────────────── 交互状态
     private boolean replaceOpen;
@@ -108,7 +154,43 @@ public final class TerminalV3Screen extends Screen {
     private float dragStartY;
     private float dragBaseX;
     private float dragBaseY;
-    private final List<Hit> hits = new ArrayList<>();
+    private Hit hoverHit;
+
+    // ────────────────────────────── 结构升级（扫描到可升级机器才出现）
+    private boolean upgradeOpen;
+    /** 本次登录扫过的控制器坐标；没扫过就不显示升级入口。 */
+    private BlockPos upgradePos;
+    /** 当前机器的升级状态；每帧现读（服务端同步回来后界面立刻跟上）。 */
+    private TerminalUpgradePanel.State upgradeState;
+
+    // ────────────────────────────── 命中表（构造期静态预分配）
+    private final List<Hit> shellHits = new ArrayList<>();
+    private final List<Hit> layerHits = new ArrayList<>();
+    private final List<Hit> replaceHits = new ArrayList<>();
+    /** 结构升级：左下角入口（全局坐标）+ 展开面板内的按钮（面板局部坐标）。 */
+    private final List<Hit> upgradeHits = new ArrayList<>();
+    private Hit upgradeEntryHit;
+    private Hit upgradeCloseHit;
+    private Hit triggerHit;
+    private final Hit[] swHits = new Hit[8];
+    private final Hit[] chHits = new Hit[8];
+    private Hit layerHeadHit;
+    private Hit stepMinusHit;
+    private Hit stepPlusHit;
+    private Hit inputHit;
+    private Hit repHeadHit;
+    private Hit repCloseHit;
+    private Hit[] cellHits = new Hit[0];
+    private int[] cellFamily = new int[0];
+    private int[] cellTier = new int[0];
+    private String[] cellLabels = new String[0];
+    private final float[] famTop = new float[FAM_KEYS.length];
+    private final int[] famCount = new int[FAM_KEYS.length];
+    private final int[] famRows = new int[FAM_KEYS.length];
+    private float replaceHeight;
+    private float closeWidth;
+
+    private final Map<String, Float> widthCache = new HashMap<>();
     private final P painter;
 
     public TerminalV3Screen(InteractionHand hand, boolean preview) {
@@ -116,12 +198,157 @@ public final class TerminalV3Screen extends Screen {
         this.hand = hand;
         this.preview = preview;
         this.painter = new P(null);
+        this.brandSeqTail = " SYS.VER " + modVersion();
+        this.bootSubText = "SIGNATURE VERIFY · v" + modVersion();
+        this.fixedT = parseFloatProperty("gtlmodular.terminal.t", -1f);
+        this.noBoot = Boolean.getBoolean("gtlmodular.terminal.noboot");
         for (int i = 0; i < flags.length; i++) {
             flags[i] = Integer.parseInt(SW[i][2]);
         }
         for (int i = 0; i < chamberOn.length; i++) {
             chamberOn[i] = "1".equals(CH[i][4]);
         }
+        buildHits();
+        if (Boolean.getBoolean("gtlmodular.terminal.open")) replaceOpen = true;
+    }
+
+    private static float parseFloatProperty(String key, float def) {
+        try {
+            String v = System.getProperty(key);
+            return v == null ? def : Float.parseFloat(v);
+        } catch (Throwable ignored) {
+            return def;
+        }
+    }
+
+    /** 真实模组版本号（读不到时回退到分支版本）。 */
+    private static String modVersion() {
+        if (version != null) return version;
+        String v = "0.3.594";
+        try {
+            var opt = net.minecraftforge.fml.ModList.get().getModContainerById(GTLModular.MOD_ID);
+            if (opt.isPresent()) v = opt.get().getModInfo().getVersion().toString();
+        } catch (Throwable ignored) {
+            // 读不到就用回退值
+        }
+        version = v;
+        return v;
+    }
+
+    // ────────────────────────────── 命中表构建
+
+    private void buildHits() {
+        triggerHit = new Hit(RAIL_X, RTRIGGER_Y, RAIL_W, RTRIGGER_H, this::toggleReplace);
+        shellHits.add(triggerHit);
+        for (int i = 0; i < SW.length; i++) {
+            final int k = i;
+            swHits[i] = new Hit(RAIL_X, SW_Y0 + i * SW_STEP, RAIL_W, SW_H, () -> toggleFlag(k));
+            shellHits.add(swHits[i]);
+        }
+        for (int i = 0; i < CH.length; i++) {
+            final int k = i;
+            chHits[i] = new Hit(RIGHT_X + PANEL_PAD, PANEL1_Y + 42f + i * 30f, RIGHT_W - 2f * PANEL_PAD, 30f,
+                    () -> chamberOn[k] = !chamberOn[k]);
+            shellHits.add(chHits[i]);
+        }
+
+        layerHeadHit = new Hit(0f, 0f, RAIL_W, 30f, () -> beginDrag("layer"));
+        stepMinusHit = new Hit(83.5f, 45f, 30f, 30f, () -> setLayer(layer - 1));
+        inputHit = new Hit(123.5f, 45f, 64f, 30f, () -> layerFocused = true);
+        stepPlusHit = new Hit(197.5f, 45f, 30f, 30f, () -> setLayer(layer + 1));
+        layerHits.add(layerHeadHit);
+        layerHits.add(stepMinusHit);
+        layerHits.add(inputHit);
+        layerHits.add(stepPlusHit);
+
+        // 替换面板：局部坐标（原点 = 面板左上角），先登记标题条拖拽、后登记「× 收起」，
+        // 逆序匹配时按钮优先。
+        repHeadHit = new Hit(1f, 1f, REPLACE_INNER_W, OHD_H, () -> beginDrag("replace"));
+        replaceHits.add(repHeadHit);
+        closeWidth = wm(Fam.SANS, 12f, "× 收起", 0f) + 20f;
+        repCloseHit = new Hit(1f + REPLACE_INNER_W - 14f - closeWidth, 10f, closeWidth, 22f, this::closeReplace);
+        replaceHits.add(repCloseHit);
+
+        float cy = 1f + OHD_H + 14f;
+        int total = 0;
+        for (int f = 0; f < FAM_KEYS.length; f++) {
+            int n = TerminalTierPanel.count(FAM_KEYS[f]);
+            famCount[f] = n;
+            famRows[f] = Math.max(1, (n + 5) / 6);
+            famTop[f] = cy + 12f;
+            cy = famTop[f] + 19f + 7f + famRows[f] * CELL_H + (famRows[f] - 1) * CELL_GAP;
+            total += n;
+        }
+        replaceHeight = cy + 16f + 1f;
+
+        cellHits = new Hit[total];
+        cellFamily = new int[total];
+        cellTier = new int[total];
+        cellLabels = new String[total];
+        int at = 0;
+        for (int f = 0; f < FAM_KEYS.length; f++) {
+            List<String> names = TerminalTierPanel.names(FAM_KEYS[f]);
+            for (int i = 0; i < famCount[f]; i++) {
+                int col = i % 6;
+                int row = i / 6;
+                float cx = REPLACE_GRID_X + col * (CELL_W + CELL_GAP);
+                float yy = famTop[f] + 26f + row * (CELL_H + CELL_GAP);
+                final int fam = f;
+                final int tier = i;
+                cellHits[at] = new Hit(cx, yy, CELL_W, CELL_H, () -> pickTier(fam, tier));
+                cellFamily[at] = f;
+                cellTier[at] = i;
+                String label = i < names.size() ? names.get(i) : "?";
+                cellLabels[at] = TerminalFonts.clip(Fam.SANS, 11f, label, CELL_W - 35f);
+                replaceHits.add(cellHits[at]);
+                at++;
+            }
+        }
+
+        // 结构升级：入口卡用全局坐标；面板按钮用面板局部坐标（原点 = 面板左上角）。
+        // 等级只有 1/2 两档，按钮数固定，构造期一次分配好，绘制期不再分配。
+        upgradeEntryHit = new Hit(TerminalUpgradePanel.ENTRY_X, TerminalUpgradePanel.ENTRY_Y,
+                TerminalUpgradePanel.ENTRY_W, TerminalUpgradePanel.ENTRY_H, this::toggleUpgrade);
+        float upCloseW = wm(Fam.SANS, 12f, "× 收起", 0f) + 20f;
+        upgradeCloseHit = new Hit(TerminalUpgradePanel.PANEL_W - 14f - upCloseW, 6f, upCloseW, 18f,
+                this::closeUpgrade);
+        upgradeHits.add(upgradeCloseHit);
+        for (int tier = TerminalUpgradePanel.MIN_TIER; tier <= TerminalUpgradePanel.MAX_TIER; tier++) {
+            final int target = tier;
+            float ry = TerminalUpgradePanel.tierRowY(tier);
+            float aw = TerminalUpgradePanel.ACTION_W;
+            upgradeHits.add(new Hit(TerminalUpgradePanel.PANEL_W - 32f - aw, ry + 5f, aw, 20f,
+                    () -> TerminalUpgradePanel.act(upgradeState, target)));
+        }
+    }
+
+    private Hit find(List<Hit> list, float ox, float oy, float mx, float my) {
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Hit h = list.get(i);
+            if (mx >= h.x + ox && mx <= h.x + h.w + ox && my >= h.y + oy && my <= h.y + h.h + oy) return h;
+        }
+        return null;
+    }
+
+    /** 命中优先级：浮窗（z18）→ 替换面板（z15）→ 主界面。 */
+    private Hit pick(float x, float y) {
+        // 结构升级面板在最上层：展开时先判它，否则点面板会被下面的元素抢走。
+        if (upgradeOpen && upgradeState != null) {
+            Hit u = find(upgradeHits, TerminalUpgradePanel.PANEL_X, TerminalUpgradePanel.PANEL_Y, x, y);
+            if (u != null) return u;
+        }
+        if (upgradeState != null && upgradeEntryHit != null
+                && x >= upgradeEntryHit.x && x <= upgradeEntryHit.x + upgradeEntryHit.w
+                && y >= upgradeEntryHit.y && y <= upgradeEntryHit.y + upgradeEntryHit.h) {
+            return upgradeEntryHit;
+        }
+        Hit h = find(layerHits, layerX, layerY, x, y);
+        if (h != null) return h;
+        if (replaceOpen) {
+            h = find(replaceHits, replaceX, replaceY, x, y);
+            if (h != null) return h;
+        }
+        return find(shellHits, 0f, 0f, x, y);
     }
 
     // ────────────────────────────── 生命周期
@@ -133,8 +360,14 @@ public final class TerminalV3Screen extends Screen {
         this.originX = Math.round((width - W * scale) * 0.5f);
         this.originY = Math.round((height - H * scale) * 0.5f);
         // 窗口 resize 会再次走 init()：启动序列只播一次，不能因为改窗口大小重播。
-        if (this.openedAt == 0L) this.openedAt = System.nanoTime();
-        this.bootDone = seconds >= T_TOTAL;
+        if (this.openedAt == 0L) {
+            this.openedAt = System.nanoTime();
+            if (noBoot) {
+                bootDone = true;
+                skipAt = 0f;
+            }
+        }
+        this.bootDone = this.bootDone || seconds >= T_TOTAL;
         loadState();
     }
 
@@ -153,12 +386,16 @@ public final class TerminalV3Screen extends Screen {
 
     private void loadState() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) playerName = mc.player.getGameProfile().getName();
+        if (mc.player != null) {
+            playerName = mc.player.getGameProfile().getName();
+            operatorText = playerName + " · OPERATOR";
+        }
         if (preview) return;
         ItemStack stack = heldStack();
         if (stack.isEmpty()) return;
 
         layer = Math.max(1, Math.min(648, ShanhaiUltimateTerminalConfig.getRepeatCount(stack)));
+        layerText = String.valueOf(layer);
         flags[0] = ShanhaiUltimateTerminalConfig.isMirrored(stack) ? 1 : 0;
         flags[1] = ShanhaiUltimateTerminalConfig.isReplaceMode(stack) ? 1 : 0;
         flags[2] = ShanhaiUltimateTerminalConfig.isAbsoluteReplaceMode(stack) ? 1 : 0;
@@ -182,11 +419,14 @@ public final class TerminalV3Screen extends Screen {
 
         // 主机名沿用「本次登录真扫过才算」的口径，避免重进游戏后挂着上次那台机器。
         machineName = "待扫描目标";
+        upgradePos = null;
         var ctrl = ShanhaiUltimateTerminalConfig.getBoundController(stack);
         ShanhaiTerminalReport report = ShanhaiTerminalReportClient.latestScan();
         if (ctrl != null && mc.level != null && report != null
                 && report.type() == ShanhaiTerminalReport.Type.SCAN
                 && ctrl.pos().equals(report.target())) {
+            // 只有本次登录真扫过的控制器才给升级入口，和机器名同一口径。
+            upgradePos = ctrl.pos();
             var machine = com.gregtechceu.gtceu.api.machine.MetaMachine.getMachine(mc.level, ctrl.pos());
             if (machine instanceof com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine controller) {
                 var def = controller.getDefinition();
@@ -197,6 +437,20 @@ public final class TerminalV3Screen extends Screen {
             }
         }
         applyReport(report);
+        refreshUpgradeState();
+    }
+
+    /**
+     * 重新读一次结构升级状态。
+     *
+     * <p>升级 / 降级由服务端执行，等级字段走 {@code @DescSynced} 同步回客户端；
+     * 每帧现读一次，面板上的等级与材料进度不会停在点按钮之前。
+     */
+    private void refreshUpgradeState() {
+        upgradeState = upgradePos == null
+                ? null : TerminalUpgradePanel.read(upgradePos, machineName);
+        // 机器没了 / 不是分级机器 ⇒ 面板必须跟着收起，否则会画一个空壳。
+        if (upgradeState == null) upgradeOpen = false;
     }
 
     /** 配置里存的是 BlockMap 原始下标，界面格子上用的是展示序。 */
@@ -235,6 +489,8 @@ public final class TerminalV3Screen extends Screen {
             chamberOn[i] = found;
         }
         machineNameIfScanned(r);
+        scanDirty = true;
+        badgeDirty = true;
     }
 
     private void machineNameIfScanned(ShanhaiTerminalReport r) {
@@ -251,12 +507,20 @@ public final class TerminalV3Screen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        seconds = (System.nanoTime() - openedAt) / 1_000_000_000f;
-        if (seconds >= T_TOTAL) bootDone = true;
+        if (fixedT >= 0f) {
+            seconds = fixedT;
+            bootDone = false;
+        } else {
+            seconds = (System.nanoTime() - openedAt) / 1_000_000_000f;
+            if (seconds >= T_TOTAL) bootDone = true;
+        }
         TerminalFonts.setSheetScale(scale);
         this.mouseX = (mouseX - originX) / scale;
         this.mouseY = (mouseY - originY) / scale;
-        hits.clear();
+        // 升级/降级由服务端执行后同步回来，这里每帧现读，面板不会停在点按钮之前的状态。
+        if (upgradePos != null) refreshUpgradeState();
+        hoverHit = bootDone ? pick(this.mouseX, this.mouseY) : null;
+        refreshTexts();
         painter.g = g;
 
         g.fill(0, 0, width, height, VOID);
@@ -277,17 +541,51 @@ public final class TerminalV3Screen extends Screen {
         }
     }
 
+    private void refreshTexts() {
+        if (scanDirty) {
+            scanPlace = String.valueOf(placeCount);
+            scanConflict = String.valueOf(conflictCount);
+            scanMissing = String.valueOf(missingCount);
+            scanTime = scanMs + "ms";
+            scanLayer = String.format("%03d", layer);
+            scanValues[0] = scanConflict;
+            scanValues[1] = scanMissing;
+            scanValues[2] = scanTime;
+            scanValues[3] = scanLayer;
+            scanPct[0] = pct(conflictCount, 100);
+            scanPct[1] = pct(missingCount, 100);
+            scanPct[2] = scanMs > 0 ? 1f : 0f;
+            scanPct[3] = Math.min(1f, 0.3f + layer / 648f * 0.7f);
+            scanDirty = false;
+        }
+        if (badgeDirty) {
+            chamberBadge = "8 TYPES · " + requiredCount() + " REQUIRED";
+            badgeDirty = false;
+        }
+        LocalTime now = LocalTime.now();
+        int sec = now.getSecond();
+        if (sec != lastSecond) {
+            lastSecond = sec;
+            clockHhmm = String.format("%02d:%02d", now.getHour(), now.getMinute());
+            clockSs = String.format("%02d", sec);
+        }
+        if (!boundAeText.equals(boundSnapshot)) {
+            boundSnapshot = boundAeText;
+            locText = locationPrefix() + " ";
+        }
+    }
+
     /** 主界面：网格 / 危险条 / 角标 / 厂牌 / 时钟 / 三栏 / 底栏。 */
     private void drawShell() {
         P p = painter;
         p.a = 1f;
 
-        // 底纸 + 双层工程网格（.grid 48px / .grid2 12px 带径向遮罩，Java 端用更淡的全局网格等效）
+        // 底纸 + 48px 细网格 + 160px 粗网格（SVG pattern 的等价物，每帧 82 条线）
         p.rect(0, 0, W, H, PAPER);
-        for (float x = 0; x <= W; x += 48f) p.vline(x, 0, H, LINE2);
-        for (float y = 0; y <= H; y += 48f) p.hline(0, W, y, LINE2);
-        for (float x = 0; x <= W; x += 12f) p.vline(x, 0, H, 0x08111214);
-        for (float y = 0; y <= H; y += 12f) p.hline(0, W, y, 0x08111214);
+        for (float x = 0; x < W; x += 48f) p.vline(x, 0, H, GRID48);
+        for (float y = 0; y < H; y += 48f) p.hline(0, W, y, GRID48);
+        for (float x = 0; x < W; x += 160f) p.vline(x, 0, H, GRID160);
+        for (float y = 0; y < H; y += 160f) p.hline(0, W, y, GRID160);
 
         p.a = reveal(R_DANGER);
         drawDanger(p);
@@ -309,77 +607,111 @@ public final class TerminalV3Screen extends Screen {
             p.a = reveal(R_PANEL + i * REVEAL_STEP);
             drawRightPanel(p, i);
         }
-        p.a = 1f;
+        p.a = reveal(R_FOOTER);
         drawFooter(p);
+        p.a = 1f;
     }
 
-    /** 弹层：中央替换部件面板 + 左下结构层数浮窗。 */
+    /** 弹层：中央替换部件面板 + 左下结构层数浮窗 + 结构升级入口/面板。 */
     private void drawOverlays() {
         P p = painter;
         p.a = 1f;
         if (replaceOpen) drawReplacePanel(p);
+        if (upgradeOpen && upgradeState != null) {
+            TerminalUpgradePanel.drawPanel(p, upgradeState);
+        }
         p.a = reveal(R_LAYER);
         drawLayerFloat(p);
+        // 结构升级入口：扫到可升级机器才出现，叠在结构层数浮窗上方。
+        if (upgradeState != null) {
+            TerminalUpgradePanel.drawEntry(p, upgradeState, upgradeOpen,
+                    hoverHit == upgradeEntryHit);
+        }
         p.a = 1f;
     }
 
     private float reveal(float at) {
-        if (bootDone) return 1f;
-        if (seconds < at) return 0f;
-        return Math.min(1f, (seconds - at) / REVEAL_FADE);
+        if (seconds >= at) return 1f;
+        if (skipAt >= 0f) return Math.max(0f, Math.min(1f, (seconds - skipAt) / REVEAL_FADE));
+        return 0f;
     }
 
     private void drawDanger(P p) {
-        // repeating-linear-gradient(45deg, crimson 0 10px, transparent 10px 22px)
-        for (float x = -24f; x < W + 24f; x += 22f) {
-            p.line(x + 3f, 0f, x, 3f, 3f, CRIMSON);
-        }
+        // 3px 高、10px 深红实心块 + 12px 空隙的竖条纹（矩形，不用斜线）
+        for (float x = 0; x < W; x += 22f) p.rect(x, 0f, 10f, 3f, CRIMSON);
     }
 
     private void drawCorners(P p) {
-        float[][] c = {{14, 14, 1, 1}, {W - 14, 14, -1, 1},
-                {14, H - 14, 1, -1}, {W - 14, H - 14, -1, -1}};
-        for (float[] q : c) {
-            p.hline(q[0], q[0] + 22f * q[2], q[1], INK);
-            p.vline(q[0], q[1], q[1] + 22f * q[3], INK);
-        }
+        // 视口四角 bracket：16px 臂、2px 粗、偏移 12px
+        p.rect(12f, 12f, 16f, 2f, INK);
+        p.rect(12f, 12f, 2f, 16f, INK);
+        p.rect(W - 28f, 12f, 16f, 2f, INK);
+        p.rect(W - 14f, 12f, 2f, 16f, INK);
+        p.rect(12f, H - 14f, 16f, 2f, INK);
+        p.rect(12f, H - 28f, 2f, 16f, INK);
+        p.rect(W - 28f, H - 14f, 16f, 2f, INK);
+        p.rect(W - 14f, H - 28f, 2f, 16f, INK);
+    }
+
+    /** 面板四角 bracket：10px 臂、2px 粗、内缩 6px。 */
+    private void cornerBrackets(P p, float x, float y, float w, float h) {
+        float bx = x + 6f;
+        float by = y + 6f;
+        float ex = x + w - 6f;
+        float ey = y + h - 6f;
+        p.rect(bx, by, 10f, 2f, INK);
+        p.rect(bx, by, 2f, 10f, INK);
+        p.rect(ex - 10f, by, 10f, 2f, INK);
+        p.rect(ex - 2f, by, 2f, 10f, INK);
+        p.rect(bx, ey - 2f, 10f, 2f, INK);
+        p.rect(bx, ey - 10f, 2f, 10f, INK);
+        p.rect(ex - 10f, ey - 2f, 10f, 2f, INK);
+        p.rect(ex - 2f, ey - 10f, 2f, 10f, INK);
+    }
+
+    /** 硬边投影：右、下各一条 3px 实体矩形（不用 box-shadow）。 */
+    private void hardShadow(P p, float x, float y, float w, float h) {
+        p.rect(x + w + 1f, y + 4f, 3f, h, SH);
+        p.rect(x + 4f, y + h + 1f, w, 3f, SH);
     }
 
     private void drawBrand(P p) {
         float x = 24f;
-        p.tm(Fam.MONO, 11f, "RHINE LAB // GTL MODULAR // SYS.VER 0.3.532", x, 20f, 1.98f, MUTE);
-        p.tm(Fam.DISPLAY, 32f, "哦鲸鲸终端", x, 38f, -0.64f, INK, true);
+        float kickW = wt(Fam.MONO, 10f, BRAND_KICK, 1.8f);
+        p.tb(Fam.MONO, 10f, BRAND_KICK, x, 20f, 1.8f, INK);
+        float sx = x + kickW + 10f;
+        p.t(Fam.MONO, 10f, "GTL MODULAR ", sx, 20f, 1.8f, MUTE);
+        sx += wt(Fam.MONO, 10f, "GTL MODULAR ", 1.8f) + 1.8f;
+        p.t(Fam.MONO, 10f, "//", sx, 20f, 1.8f, INK);
+        sx += wt(Fam.MONO, 10f, "//", 1.8f) + 1.8f;
+        p.t(Fam.MONO, 10f, brandSeqTail, sx, 20f, 1.8f, MUTE);
 
-        p.tm(Fam.MONO, 10f, "WHALE TERMINAL // CONSTRUCTION & DEPLOYMENT UNIT",
-                x, 74f, 1.6f, MUTE);
+        p.tm(Fam.DISPLAY, 28f, "哦鲸鲸终端", x, 40f, -0.56f, INK, true);
+        p.t(Fam.MONO, 10f, BRAND_SUB, x, 74f, 1.6f, MUTE);
 
-        float y = 100f;
-        float kickW = p.w(Fam.MONO, 10f, "TARGET / 扫描目标", 1.4f) + 24f;
-        p.rect(x, y, kickW, 30f, INK);
-        p.tm(Fam.MONO, 10f, "TARGET / 扫描目标", x + 12f, y + 9f, 1.4f, INVERSE);
-        p.rect(x + kickW, y, 640f - kickW, 30f, CARD);
-        p.outline(x + kickW, y, 640f - kickW, 30f, LINE);
-        p.vline(x + kickW, y, y + 30f, LINE);
-        p.tm(Fam.SANS, 17f, machineName, x + kickW + 12f, y + 5f, 0f, INK);
-        String operator = playerName + " · OPERATOR";
-        float opW = p.w(Fam.MONO, 10f, operator, 0f);
-        p.tm(Fam.MONO, 10f, operator, x + 640f - 12f - opW, y + 10f, 0f, MUTE);
+        float y = 98f;
+        float h = 36f;
+        String kick = "TARGET / 扫描目标";
+        float kickW2 = wm(Fam.MONO, 10f, kick, 1.4f) + 24f;
+        p.rect(x, y, kickW2, h, INK);
+        p.tm(Fam.MONO, 10f, kick, x + 12f, 110f, 1.4f, INVERSE, true);
+        float vw = 640f - kickW2;
+        p.rect(x + kickW2, y, vw, h, CARD);
+        p.hline(x + kickW2, x + 640f, y, LINE);
+        p.hline(x + kickW2, x + 640f, y + h - 1f, LINE);
+        p.vline(x + 640f - 1f, y, y + h, LINE);
+        p.tm(Fam.SANS, 17f, machineName, x + kickW2 + 12f, 105f, 0f, INK, true);
+        p.t(Fam.MONO, 10f, operatorText, x + 640f - 12f, 110f, 0f, MUTE, true);
     }
 
     private void drawClock(P p) {
-        LocalTime now = LocalTime.now();
-        String hhmm = String.format("%02d:%02d", now.getHour(), now.getMinute());
-        String ss = String.format("%02d", now.getSecond());
         float right = W - 24f;
-        float ssW = TerminalFonts.width(Fam.MONO, 13.5f, ss);
-        p.t(Fam.MONO, 13.5f, ss, right - ssW, 58f, 0f, ORANGE_DEEP);
-        float clockW = TerminalFonts.width(Fam.DISPLAY_LIGHT, 58f, hhmm) - 2f * (hhmm.length() - 1);
-        p.t(Fam.DISPLAY_LIGHT, 58f, hhmm, right - ssW - 4f - clockW, 20f, -2f, INK);
-
-        String loc = locationPrefix();
-        float suffixW = p.w(Fam.MONO, 10f, "// ONLINE", 0.8f);
-        p.t(Fam.MONO, 10f, loc, right - suffixW, 79f, 0.8f, MUTE, true);
-        p.t(Fam.MONO, 10f, "// ONLINE", right, 79f, 0.8f, ORANGE_DEEP, true);
+        float ssW = wt(Fam.MONO, 13.5f, clockSs, 0f);
+        p.t(Fam.MONO, 13.5f, clockSs, right, 56f, 0f, ORANGE_DEEP, true);
+        p.t(Fam.DISPLAY_LIGHT, 56f, clockHhmm, right - ssW - 4f, 20f, -2f, INK, true);
+        float suffixW = wt(Fam.MONO, 10f, "// ONLINE", 0.8f);
+        p.t(Fam.MONO, 10f, locText, right - suffixW, 79.5f, 0.8f, MUTE, true);
+        p.t(Fam.MONO, 10f, "// ONLINE", right, 79.5f, 0.8f, ORANGE_DEEP, true);
     }
 
     private String locationPrefix() {
@@ -396,98 +728,136 @@ public final class TerminalV3Screen extends Screen {
     }
 
     private void drawRailHead(P p) {
-        p.t(Fam.MONO, 10f, "CONTROL // 08 SWITCHES", RAIL_X, RAIL_Y, 1.8f, INK);
-        float tagW = p.w(Fam.MONO, 9f, "READY", 1.08f) + 14f;
+        p.tb(Fam.MONO, 10f, "CONTROL // 08 SWITCHES", RAIL_X, 151f, 1.8f, INK);
+        float tagW = wt(Fam.MONO, 9f, "READY", 1.08f) + 14f;
         float tx = RAIL_X + RAIL_W - tagW;
-        p.rect(tx, RAIL_Y - 1f, tagW, 14f, LIME);
-        p.t(Fam.MONO, 9f, "READY", tx + 7f, RAIL_Y + 2f, 1.08f, INK);
-        p.hline(RAIL_X, RAIL_X + RAIL_W, RAIL_Y + 21f, LINE);
+        p.rect(tx, 150f, tagW, 14f, LIME);
+        p.t(Fam.MONO, 9f, "READY", tx + 7f, 152f, 1.08f, INK);
+        p.hline(RAIL_X, RAIL_X + RAIL_W, 174f, LINE);
     }
 
     private void drawReplaceTrigger(P p) {
-        float x = RAIL_X, y = RTRIGGER_Y, w = RAIL_W, h = RTRIGGER_H;
-        clipBox(p, x, y, w, h, CARD, replaceOpen ? COBALT : LINE24);
-        p.tm(Fam.MONO, 10f, "REPLACE // 替换部件", x + 14f, y + 12f, 1.4f, MUTE);
-        p.tm(Fam.SANS, 22f, "替换部件", x + 14f, y + 28f, 0f, INK, true);
+        float x = RAIL_X;
+        float y = RTRIGGER_Y;
+        float w = RAIL_W;
+        float h = RTRIGGER_H;
+        p.rect(x, y, w, h, CARD);
+        p.outline(x, y, w, h, hoverHit == triggerHit ? COBALT : INK);
+        hardShadow(p, x, y, w, h);
+        p.tm(Fam.MONO, 10f, "REPLACE // 替换部件", x + 15f, 201f, 1.4f, MUTE);
+        p.tm(Fam.DISPLAY, 22f, "替换部件", x + 15f, 219f, 0f, INK, true);
         String cta = "点击展开 ▶";
-        float ctaW = p.w(Fam.SANS, 11f, cta, 0.88f) + 24f;
-        p.rect(x + 14f, y + 64f, ctaW, 26f, INK);
-        p.rect(x + 14f, y + 87f, ctaW, 3f, LIME);
-        p.tm(Fam.SANS, 11f, cta, x + 26f, y + 72f, 0.88f, INVERSE);
-        p.hit(x, y, w, h, () -> replaceOpen = !replaceOpen);
+        float ctaW = wm(Fam.SANS, 11f, cta, 0.88f) + 24f;
+        p.rect(x + 15f, 253f, ctaW, 31f, INK);
+        p.rect(x + 15f, 281f, ctaW, 3f, LIME);
+        p.tm(Fam.SANS, 11f, cta, x + 27f, 262f, 0.88f, INVERSE);
     }
 
     private void drawSwitch(P p, int i) {
-        float x = RAIL_X, y = SW_Y0 + i * SW_STEP, w = RAIL_W;
+        float x = RAIL_X;
+        float y = SW_Y0 + i * SW_STEP;
+        float w = RAIL_W;
+        float h = SW_H;
         boolean on = flags[i] != 0;
-        p.rect(x, y, w, SW_H, CARD);
-        p.outline(x, y, w, SW_H, LINE12);
-        if (on) p.rect(x, y + SW_H - 3f, w, 3f, LIME);
+        boolean hov = hoverHit == swHits[i];
+        p.rect(x, y, w, h, CARD);
+        p.outline(x, y, w, h, LINE12);
+        if (hov) {
+            p.hline(x, x + w, y, COBALT);
+            p.vline(x, y, y + h, COBALT);
+            p.vline(x + w - 1f, y, y + h, COBALT);
+        }
+        if (on) p.rect(x, y + h - 3f, w, 3f, LIME);
 
-        p.t(Fam.MONO, 10f, String.format("%02d", i + 1), x + 12f, y + 12f, 0f, MUTE);
-        float nx = x + 40f;
-        p.tm(Fam.SANS, 14f, SW[i][0], nx, y + 9f, 0f, INK, true);
-        p.t(Fam.MONO, 9f, SW[i][1], nx, y + 28f, 0.9f, MUTE);
+        p.t(Fam.MONO, 10f, SW_IDX[i], x + 13f, y + 16.2f, 0f, on ? INK : MUTE);
+        float nx = x + 41f;
+        p.tm(Fam.SANS, 14f, SW[i][0], nx, y + 8f, 0f, INK, true);
+        p.t(Fam.MONO, 9f, SW[i][1], nx, y + 24.8f, 0.9f, MUTE);
 
-        float leverX = x + w - 12f - 28f - 10f - 44f;
-        float leverY = y + 20f;
+        float leverX = x + 216f;
+        float leverY = y + 19.7f;
         p.rect(leverX, leverY, 44f, 5f, 0x1F111214);
         p.rect(on ? leverX + 31f : leverX, leverY - 4f, 13f, 13f, on ? LIME : INK);
-        p.t(Fam.MONO, 10f, on ? "ON" : "OFF", x + w - 12f, y + 12f, 1f,
-                on ? INK : MUTE, true);
-        p.hit(x, y, w, SW_H, () -> toggleFlag(i));
+        p.t(Fam.MONO, 10f, on ? "ON" : "OFF", x + w - 13f, y + 16.2f, 1f, on ? INK : MUTE, true);
     }
 
     private void drawRightPanel(P p, int idx) {
-        float x = RIGHT_X, y = idx == 0 ? RAIL_Y : PANEL2_Y;
+        float x = RIGHT_X;
         float w = RIGHT_W;
-        float h = idx == 0 ? PANEL1_H : (984f - PANEL2_Y);
+        float y = idx == 0 ? PANEL1_Y : PANEL2_Y;
+        float h = idx == 0 ? PANEL1_H : PANEL2_H;
         p.rect(x, y, w, h, CARD);
-        clipBorder(p, x, y, w, h, 14f, LINE12);
+        p.outline(x, y, w, h, LINE24);
+        cornerBrackets(p, x, y, w, h);
 
+        float px = x + PANEL_PAD;
+        float py = y + PANEL_PAD;
         String head = idx == 0 ? "CHAMBERS // 成型所需舱室" : "SCAN // 扫描报告";
-        p.tm(Fam.MONO, 10f, head, x + 16f, y + 16f, 1.8f, INK, true);
-        String badge = idx == 0 ? "8 TYPES · " + requiredCount() + " REQUIRED" : "VERIFY · OK";
-        float bw = p.w(Fam.MONO, 9f, badge, 1.08f) + 14f;
-        float bx = x + w - 16f - bw;
-        p.rect(bx, y + 14f, bw, 14f, idx == 0 ? INK : LIME);
-        p.t(Fam.MONO, 9f, badge, bx + 7f, y + 17f, 1.08f, idx == 0 ? INVERSE : INK);
-        p.hline(x + 16f, x + w - 16f, y + 38f, LINE);
+        p.tm(Fam.MONO, 10f, head, px, py + 1f, 1.8f, INK, true);
+        String badge = idx == 0 ? chamberBadge : "VERIFY · OK";
+        float bw = wt(Fam.MONO, 9f, badge, 1.08f) + 14f;
+        float bx = x + w - PANEL_PAD - bw;
+        p.rect(bx, py, bw, 14f, idx == 0 ? INK : LIME);
+        p.t(Fam.MONO, 9f, badge, bx + 7f, py + 2f, 1.08f, idx == 0 ? INVERSE : INK);
+        p.hline(px, x + w - PANEL_PAD, py + 25f, LINE);
 
         if (idx == 0) {
-            for (int i = 0; i < CH.length; i++) {
-                float ry = y + 39f + i * 30f;
-                float cx = x + 20f;
-                // .sq 旋转 45° 的 9×9 方块
-                p.poly(new float[]{cx, ry, cx + 5f, ry + 5f, cx, ry + 10f, cx - 5f, ry + 5f},
-                        chamberColor(i));
-                p.tm(Fam.SANS, 12f, CH[i][0], x + 36f, ry - 1f, 0f, INK);
-                p.t(Fam.MONO, 10f, CH[i][1], x + 130f, ry, 0f, MUTE);
-                p.tm(Fam.SANS, 10f, CH[i][2], x + 258f, ry, 0f, MUTE);
-                boolean on = chamberOn[i];
-                p.tm(Fam.SANS, 10f, on ? "已放" : "缺失", x + w - 16f - 34f, ry, 0f,
-                        on ? COBALT : MUTE, on);
-                p.hline(x + 16f, x + w - 16f, ry + 29f, LINE2);
-                final int k = i;
-                p.hit(x + 16f, ry, w - 32f, 30f, () -> chamberOn[k] = !chamberOn[k]);
-            }
+            drawChamberRows(p, x, w, y);
         } else {
-            String[] labels = {"可放置", "冲突", "缺失", "耗时", "结构层数"};
-            String[] values = {String.valueOf(placeCount), String.valueOf(conflictCount),
-                    String.valueOf(missingCount), scanMs + "ms", String.format("%03d", layer)};
-            float[] pct = {pct(placeCount, 100), pct(conflictCount, 100), pct(missingCount, 100),
-                    scanMs > 0 ? 1f : 0f, Math.min(1f, 0.3f + layer / 648f * 0.7f)};
-            for (int i = 0; i < labels.length; i++) {
-                float ry = y + 51f + i * 31f;
-                p.tm(Fam.SANS, 10f, labels[i], x + 16f, ry, 1f, MUTE);
-                float barX = x + 122f;
-                float barW = 165f;
-                p.rect(barX, ry + 3f, barW, 5f, 0x1F111214);
-                float fill = barW * pct[i];
-                p.rect(barX, ry + 3f, Math.max(0f, fill - 6f), 5f, INK);
-                if (fill > 0f) p.rect(barX + Math.max(0f, fill - 6f), ry + 3f, Math.min(6f, fill), 5f, LIME);
-                p.t(Fam.MONO, 11f, values[i], x + w - 16f, ry - 1f, 0f, INK, true);
-            }
+            drawScanPanel(p, x, w, y, h, px, py);
+        }
+    }
+
+    private void drawChamberRows(P p, float x, float w, float y) {
+        for (int i = 0; i < CH.length; i++) {
+            float ry = y + 42f + i * 30f;
+            boolean req = "必需".equals(CH[i][2]);
+            boolean on = chamberOn[i];
+            if (hoverHit == chHits[i]) p.rect(x + PANEL_PAD, ry, w - 2f * PANEL_PAD, 30f, COBALT05);
+            p.rect(x + PANEL_PAD, ry + 10f, 9f, 9f, chamberColor(i));
+            p.outline(x + PANEL_PAD, ry + 10f, 9f, 9f, INK);
+            p.tm(Fam.SANS, 12f, CH[i][0], x + 35f, ry + 6.5f, 0f, req ? INK : MUTE, req);
+            p.t(Fam.MONO, 10f, CH[i][1], x + 134f, ry + 8.5f, 0f, MUTE);
+            p.tm(Fam.SANS, 10f, CH[i][2], x + 281f, ry + 8.5f, 0f, req ? INK : MUTE);
+            p.tmr(Fam.SANS, 10f, on ? "已放" : "缺失", x + w - PANEL_PAD, ry + 8.5f, 0f, on ? COBALT : MUTE, on);
+            p.hline(x + PANEL_PAD, x + w - PANEL_PAD, ry + 29f, LINE2);
+        }
+    }
+
+    private void drawScanPanel(P p, float x, float w, float y, float h, float px, float py) {
+        // 主指标：可放置
+        float kpiY = py + 25f + 14f;
+        p.tb(Fam.DISPLAY, 64f, scanPlace, px, kpiY, -1.92f, INK);
+        p.tmr(Fam.MONO, 10f, "可放置", x + w - PANEL_PAD, kpiY + 26f, 1.8f, INK, true);
+        p.t(Fam.MONO, 10f, "PLACEABLE", x + w - PANEL_PAD, kpiY + 43f, 1.8f, MUTE, true);
+        p.hline(px, x + w - PANEL_PAD, kpiY + 70f, LINE);
+
+        // 4 条次级指标：在剩余高度内均匀分布，带底部分隔线
+        float rowsTop = kpiY + 70f + 4f;
+        float rowsBottom = y + h - PANEL_PAD - 12f - 14f;
+        float rowH = 38f;
+        float lastH = 37f;
+        float gap = (rowsBottom - rowsTop - 3f * rowH - lastH) / 3f;
+        float ry = rowsTop;
+        for (int i = 0; i < 4; i++) {
+            p.tm(Fam.MONO, 10f, SCAN_LABELS[i], px, ry + 12.5f, 1f, MUTE);
+            float barX = px + 106f;
+            float barW = 163f;
+            float barY = ry + 15f;
+            p.rect(barX, barY, barW, 7f, 0x1F111214);
+            float fill = barW * scanPct[i];
+            p.rect(barX, barY, Math.max(0f, fill - 6f), 7f, INK);
+            if (fill > 0f) p.rect(barX + Math.max(0f, fill - 6f), barY, Math.min(6f, fill), 7f, LIME);
+            p.t(Fam.MONO, 11f, scanValues[i], x + w - PANEL_PAD, ry + 12f, 0f, INK, true);
+            if (i < 3) p.hline(px, x + w - PANEL_PAD, ry + rowH - 1f, LINE2);
+            ry += rowH + gap;
+        }
+
+        // 底部刻度尺：28 根，每 5 根主刻度
+        float rulerY = y + h - PANEL_PAD - 12f;
+        for (int i = 0; i < 28; i++) {
+            boolean maj = i % 5 == 0;
+            p.rect(px + i * 12f, rulerY + (maj ? 1f : 7f), 1f, maj ? 11f : 5f, maj ? INK : RULER_MINOR);
         }
     }
 
@@ -502,205 +872,220 @@ public final class TerminalV3Screen extends Screen {
     }
 
     private void drawLayerFloat(P p) {
-        float x = layerX, y = layerY, w = RAIL_W;
-        p.rect(x + 2f, y + 3f, w, LAYER_H, SHADOW);
-        p.rect(x, y, w, LAYER_H, CARD);
-        p.outline(x, y, w, LAYER_H, INK);
-        p.rect(x, y, w, 30f, INK);
-        p.tm(Fam.MONO, 10f, "STRUCTURE // 结构层数", x + 12f, y + 9f, 1.8f, INVERSE, true);
-        p.t(Fam.MONO, 9f, "DRAG ⋮⋮", x + w - 12f, y + 10f, 0.9f, 0x80F2F0EB, true);
-        p.hit(x, y, w, 30f, () -> beginDrag("layer"));
+        float x = layerX;
+        float y = layerY;
+        float w = RAIL_W;
+        float h = LAYER_H;
+        p.rect(x, y, w, h, CARD);
+        p.outline(x, y, w, h, INK);
+        hardShadow(p, x, y, w, h);
+        p.rect(x + 1f, y + 1f, w - 2f, 30f, INK);
+        p.tm(Fam.MONO, 10f, "STRUCTURE // 结构层数", x + 13f, y + 10f, 1.8f, INVERSE, true);
+        p.t(Fam.MONO, 9f, "DRAG ⋮⋮", x + w - 13f, y + 10.5f, 0.9f, 0x80F2F0EB, true);
 
-        float cy = y + 44f;
-        stepButton(p, x + 83.5f, cy, "−", -1);
+        float cy = y + 45f;
+        stepButton(p, x + 83.5f, cy, "−", stepMinusHit);
         p.rect(x + 123.5f, cy, 64f, 30f, PAPER);
         p.outline(x + 123.5f, cy, 64f, 30f, INK);
-        p.t(Fam.MONO, 15f, String.valueOf(layer),
-                x + 123.5f + 32f - TerminalFonts.width(Fam.MONO, 15f, String.valueOf(layer)) / 2f,
-                cy + 7f, 0f, COBALT);
-        stepButton(p, x + 197.5f, cy, "+", 1);
-    }
-
-    private void stepButton(P p, float x, float y, String label, int delta) {
-        p.rect(x, y, 30f, 30f, PAPER);
-        p.outline(x, y, 30f, 30f, INK);
-        p.t(Fam.MONO, 16f, label, x + 15f - TerminalFonts.width(Fam.MONO, 16f, label) / 2f,
-                y + 6f, 0f, INK);
-        p.hit(x, y, 30f, 30f, () -> setLayer(layer + delta));
-    }
-
-    private void setLayer(int v) {
-        layer = Math.max(1, Math.min(648, v));
-        if (!preview && hand != null) {
-            GTLModularNetwork.CHANNEL.sendToServer(
-                    new UltimateTerminalConfigPacket(hand, Field.REPEAT, layer, ""));
+        if (layerFocused) p.rect(x + 123.5f, cy + 27f, 64f, 3f, LIME);
+        if (!layerText.isEmpty()) {
+            p.t(Fam.MONO, 15f, layerText,
+                    x + 123.5f + 32f - wt(Fam.MONO, 15f, layerText, 0f) / 2f, cy + 7f, 0f, COBALT);
         }
+        stepButton(p, x + 197.5f, cy, "+", stepPlusHit);
     }
 
-    /** 展开面板是否覆盖了指定逻辑坐标（含拖拽后的位置）。 */
+    private void stepButton(P p, float x, float y, String label, Hit hit) {
+        p.rect(x, y, 30f, 30f, hoverHit == hit ? LIME : PAPER);
+        p.outline(x, y, 30f, 30f, INK);
+        p.t(Fam.MONO, 16f, label, x + 15f - wt(Fam.MONO, 16f, label, 0f) / 2f, y + 5f, 0f, INK);
+    }
+
+    private void toggleReplace() {
+        if (replaceOpen) closeReplace();
+        else replaceOpen = true;
+    }
+
+    /** 原型 closeReplace：收起并把面板位置复位。 */
+    private void closeReplace() {
+        replaceOpen = false;
+        replaceX = REPLACE_X;
+        replaceY = REPLACE_Y;
+    }
+
+    private void toggleUpgrade() {
+        upgradeOpen = !upgradeOpen;
+        // 两个面板互斥：结构升级展开时收起替换面板，避免叠在一起。
+        if (upgradeOpen) closeReplace();
+    }
+
+    private void closeUpgrade() {
+        upgradeOpen = false;
+    }
+
     private boolean insideReplacePanel(float x, float y) {
         return x >= replaceX && x <= replaceX + REPLACE_W
-                && y >= replaceY && y <= replaceY + replacePanelHeight();
+                && y >= replaceY && y <= replaceY + replaceHeight;
     }
 
     private void drawReplacePanel(P p) {
-        float x = replaceX, y = replaceY;
-        float height = replacePanelHeight();
-        p.rect(x, y, REPLACE_W, height, CARD);
-        clipBorder(p, x, y, REPLACE_W, height, 14f, INK);
-        p.rect(x, y, REPLACE_W, 30f, INK);
-        p.tm(Fam.MONO, 10f, "REPLACE // 替换部件", x + 14f, y + 9f, 1.8f, INVERSE, true);
-        String close = "× 收起";
-        float cw = p.w(Fam.SANS, 12f, close, 0f) + 20f;
-        p.rect(x + REPLACE_W - 14f - cw, y + 6f, cw, 18f, INK);
-        p.outline(x + REPLACE_W - 14f - cw, y + 6f, cw, 18f, INVERSE);
-        p.tm(Fam.SANS, 12f, close, x + REPLACE_W - 14f - cw + 10f, y + 9f, 0f, INVERSE);
-        // 命中表逆序匹配：先登记标题条拖拽，后登记「× 收起」，否则按钮点不到。
-        p.hit(x, y, REPLACE_W, 30f, () -> beginDrag("replace"));
-        p.hit(x + REPLACE_W - 14f - cw, y + 6f, cw, 18f, () -> replaceOpen = false);
+        float x = replaceX;
+        float y = replaceY;
+        float h = replaceHeight;
+        p.rect(x, y, REPLACE_W, h, CARD);
+        p.outline(x, y, REPLACE_W, h, INK);
+        hardShadow(p, x, y, REPLACE_W, h);
+        p.rect(x + 1f, y + 1f, REPLACE_INNER_W, OHD_H, INK);
+        p.tm(Fam.MONO, 10f, "REPLACE // 替换部件", x + 15f, y + 15f, 1.8f, INVERSE, true);
+        float cx = x + 1f + REPLACE_INNER_W - 14f - closeWidth;
+        p.rect(cx, y + 10f, closeWidth, 22f, INK);
+        p.outline(cx, y + 10f, closeWidth, 22f, INVERSE);
+        p.tm(Fam.SANS, 12f, "× 收起", cx + 10f, y + 14f, 0f, INVERSE);
 
-        float cy = y + 44f;
+        float famX = x + REPLACE_GRID_X;
+        int at = 0;
         for (int f = 0; f < FAM_KEYS.length; f++) {
-            String key = FAM_KEYS[f];
-            int n = TerminalTierPanel.count(key);
-            p.tm(Fam.SANS, 11f, FAM_CN[f], x + CELL_GRID_X, cy, 0f, INK, true);
-            p.hline(x + CELL_GRID_X, x + REPLACE_W - 18f, cy + 16f, LINE);
-            float gy = cy + 23f;
-            List<String> names = TerminalTierPanel.names(key);
-            for (int i = 0; i < n; i++) {
-                int col = i % 6, row = i / 6;
-                float cx = x + CELL_GRID_X + col * (CELL_W + CELL_GAP);
-                float yy = gy + row * (CELL_H + CELL_GAP);
+            float fy = y + famTop[f];
+            p.tm(Fam.SANS, 11f, FAM_CN[f], famX, fy, 0f, INK, true);
+            p.hline(famX, famX + 697f, fy + 18f, LINE);
+            for (int i = 0; i < famCount[f]; i++) {
+                int col = i % 6;
+                int row = i / 6;
+                float cellX = famX + col * (CELL_W + CELL_GAP);
+                float cellY = fy + 26f + row * (CELL_H + CELL_GAP);
                 boolean sel = f == familyIndex && i == tierDisplayIndex;
-                p.rect(cx, yy, CELL_W, CELL_H, sel ? LIME16 : PAPER);
-                p.outline(cx, yy, CELL_W, CELL_H, sel ? LIME : LINE);
-                drawCube(p, cx + 7f, yy + 7f);
-                String label = i < names.size() ? names.get(i) : "?";
-                p.tm(Fam.SANS, 11f, TerminalFonts.clip(Fam.SANS, 11f, label, CELL_W - 26f),
-                        cx + 26f, yy + 7f, 0f, INK);
-                final int fam = f, tier = i;
-                p.hit(cx, yy, CELL_W, CELL_H, () -> pickTier(fam, tier));
+                boolean hov = hoverHit == cellHits[at];
+                p.rect(cellX, cellY, CELL_W, CELL_H, sel ? LIME16 : PAPER);
+                p.outline(cellX, cellY, CELL_W, CELL_H, sel ? LIME : (hov ? COBALT : LINE));
+                drawCube(p, cellX + 8f, cellY + 7f);
+                p.tm(Fam.SANS, 11f, cellLabels[at], cellX + 27f, cellY + 6f, 0f, INK);
+                at++;
             }
-            int rows = Math.max(1, (n + 5) / 6);
-            cy += 23f + rows * CELL_H + (rows - 1) * CELL_GAP + 12f;
         }
     }
 
-    private float replacePanelHeight() {
-        float total = 30f + 14f;
-        for (String key : FAM_KEYS) {
-            int n = TerminalTierPanel.count(key);
-            int rows = Math.max(1, (n + 5) / 6);
-            total += 23f + rows * CELL_H + (rows - 1) * CELL_GAP + 12f;
-        }
-        return total + 16f;
-    }
-
-    /** 设计稿 cell 里的 14×14 等距立方体（三面 + 深墨描边）。 */
+    /** 设计稿 cell 里的 14×14 等距立方体（三面 + 深墨描边），顶点用复用缓冲避免每帧分配。 */
     private void drawCube(P p, float x, float y) {
-        p.poly(new float[]{x + 7f, y, x + 14f, y + 4f, x + 7f, y + 8f, x, y + 4f}, INVERSE);
-        p.poly(new float[]{x, y + 4f, x + 7f, y + 8f, x + 7f, y + 14f, x, y + 10f}, FAINT);
-        p.poly(new float[]{x + 14f, y + 4f, x + 7f, y + 8f, x + 7f, y + 14f, x + 14f, y + 10f}, 0xFFA8A59F);
-        float[][] edges = {
-                {x + 7f, y, x + 14f, y + 4f}, {x + 14f, y + 4f, x + 7f, y + 8f},
-                {x + 7f, y + 8f, x, y + 4f}, {x, y + 4f, x + 7f, y},
-                {x, y + 4f, x + 7f, y + 8f}, {x + 7f, y + 8f, x + 7f, y + 14f},
-                {x + 7f, y + 8f, x + 14f, y + 4f}, {x + 14f, y + 4f, x + 14f, y + 10f},
-                {x + 14f, y + 10f, x + 7f, y + 14f}, {x + 7f, y + 14f, x, y + 10f},
-                {x, y + 10f, x, y + 4f},
-        };
-        for (float[] e : edges) p.line(e[0], e[1], e[2], e[3], 0.7f, INK);
+        float[] buf = polyBuf;
+        setPoly(buf, x, y, CUBE_TOP);
+        p.poly(buf, INVERSE);
+        setPoly(buf, x, y, CUBE_LEFT);
+        p.poly(buf, FAINT);
+        setPoly(buf, x, y, CUBE_RIGHT);
+        p.poly(buf, 0xFFA8A59F);
+        for (float[] e : CUBE_EDGES) {
+            lineBuf[0] = x + e[0];
+            lineBuf[1] = y + e[1];
+            lineBuf[2] = x + e[2];
+            lineBuf[3] = y + e[3];
+            p.line(lineBuf[0], lineBuf[1], lineBuf[2], lineBuf[3], 0.7f, INK);
+        }
     }
+
+    private static void setPoly(float[] buf, float x, float y, float[] src) {
+        for (int i = 0; i < src.length; i += 2) {
+            buf[i] = x + src[i];
+            buf[i + 1] = y + src[i + 1];
+        }
+    }
+
+    private static final float[] CUBE_TOP = {7f, 0f, 14f, 4f, 7f, 8f, 0f, 4f};
+    private static final float[] CUBE_LEFT = {0f, 4f, 7f, 8f, 7f, 14f, 0f, 10f};
+    private static final float[] CUBE_RIGHT = {14f, 4f, 7f, 8f, 7f, 14f, 14f, 10f};
+    private static final float[][] CUBE_EDGES = {
+            {7f, 0f, 14f, 4f}, {14f, 4f, 7f, 8f}, {7f, 8f, 0f, 4f}, {0f, 4f, 7f, 0f},
+            {0f, 4f, 7f, 8f}, {7f, 8f, 7f, 14f}, {7f, 8f, 14f, 4f}, {14f, 4f, 14f, 10f},
+            {14f, 10f, 7f, 14f}, {7f, 14f, 0f, 10f}, {0f, 10f, 0f, 4f},
+    };
+    private final float[] polyBuf = new float[8];
+    private final float[] lineBuf = new float[4];
 
     private void pickTier(int fam, int tier) {
         familyIndex = fam;
         tierDisplayIndex = tier;
-        replaceOpen = false;
-        if (!preview && hand != null) {
-            String key = FAM_KEYS[fam];
-            int raw = TerminalTierPanel.rawIndexForDisplay(key, tier);
-            GTLModularNetwork.CHANNEL.sendToServer(
-                    new UltimateTerminalConfigPacket(hand, Field.REPLACEMENT, raw, key));
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null) {
-                mc.player.displayClientMessage(Component.literal("§b[哦鲸鲸终端] 已选档位 · "
-                        + TerminalTierPanel.name(key, tier)), true);
-            }
-        }
+        if (preview || hand == null) return;
+        String key = FAM_KEYS[fam];
+        int raw = TerminalTierPanel.rawIndexForDisplay(key, tier);
+        GTLModularNetwork.CHANNEL.sendToServer(
+                new UltimateTerminalConfigPacket(hand, Field.REPLACEMENT, raw, key));
     }
 
     private void drawFooter(P p) {
-        p.a = reveal(R_FOOTER);
         p.hline(24f, W - 24f, FOOTER_Y, LINE);
-        float y = FOOTER_Y + 12f;
+        // 左侧 60 根刻度尺，底对齐
+        for (int i = 0; i < 60; i++) {
+            boolean maj = i % 5 == 0;
+            p.rect(24f + i * 12f, maj ? 1045f : 1051f, 1f, maj ? 11f : 5f, maj ? INK : RULER_MINOR);
+        }
+        float y = 1043f;
         float x = W - 24f;
-        String ready = "SYS READY";
-        x -= p.w(Fam.MONO, 10f, ready, 1f);
-        p.t(Fam.MONO, 10f, ready, x, y, 1f, MUTE);
-        x -= 12f + p.w(Fam.MONO, 10f, "//", 1f);
+        float readyW = wt(Fam.MONO, 10f, "SYS READY", 1f);
+        x -= readyW + 1f;
+        p.t(Fam.MONO, 10f, "SYS READY", x, y, 1f, MUTE);
+        x -= 12f + wt(Fam.MONO, 10f, "//", 1f) + 1f;
         p.t(Fam.MONO, 10f, "//", x, y, 1f, MUTE);
-        x -= 12f + p.w(Fam.MONO, 10f, "BOOT ONLINE", 1f);
+        x -= 12f + wt(Fam.MONO, 10f, "BOOT ONLINE", 1f) + 1f;
         p.t(Fam.MONO, 10f, "BOOT ONLINE", x, y, 1f, MUTE);
         x -= 12f + 8f;
-        p.rect(x, y + 1f, 8f, 8f, LIME);
-        p.outline(x, y + 1f, 8f, 8f, INK);
+        p.rect(x, 1045f, 8f, 8f, LIME);
+        p.outline(x, 1045f, 8f, 8f, INK);
     }
 
     // ────────────────────────────── 启动序列
 
     private void drawBoot(P p) {
         float s = seconds;
-        float wipe = s <= T_WIPE_START ? 0f
+        float raw = s <= T_WIPE_START ? 0f
                 : s >= T_WIPE_END ? 1f
                 : (s - T_WIPE_START) / (T_WIPE_END - T_WIPE_START);
+        float wipe = easeInOut(raw);
         float left = wipe * W;
 
-        // 暗幕（HTML clip-path: inset(0 0 0 p%)，即左边已揭开、右边仍是暗幕）
         p.a = 1f;
         if (left < W) {
-            p.rect(left, 0, W - left, H, VOID);
-            for (float x = ((int) left / 32 + 1) * 32f; x < W; x += 32f) {
-                p.vline(x, 0, H, VOID_GRID);
+            // 暗幕只保留切线右侧：scissor 用屏幕坐标（applyScissor 不乘 pose）
+            int sx1 = Math.round(originX + left * scale);
+            int sy1 = Math.round(originY);
+            int sx2 = Math.round(originX + W * scale);
+            int sy2 = Math.round(originY + H * scale);
+            p.g.enableScissor(sx1, sy1, sx2, sy2);
+            try {
+                p.rect(0, 0, W, H, VOID);
+                for (float x = 0; x < W; x += 32f) p.vline(x, 0, H, VOID_GRID);
+                for (float y = 0; y < H; y += 32f) p.hline(0, W, y, VOID_GRID);
+                for (float x = 0; x < W; x += 160f) p.vline(x, 0, H, VOID_GRID2);
+                for (float y = 0; y < H; y += 160f) p.hline(0, W, y, VOID_GRID2);
+
+                float cx = W * 0.5f;
+                p.tc(Fam.MONO, 11f, BOOT_KICK, cx, 371f, 2.64f, LIME);
+                p.tcb(Fam.DISPLAY, 38f, "哦鲸鲸终端", cx, 398f, -0.76f, INVERSE);
+                p.tc(Fam.MONO, 10f, bootSubText, cx, 460f, 1.8f, MUTE);
+                String phase = s < T_UNLOCK ? BOOT_PHASES[0]
+                        : s < T_ASSEMBLE ? BOOT_PHASES[1]
+                        : s < T_ASSEMBLE_END ? BOOT_PHASES[2]
+                        : BOOT_PHASES[3];
+                p.tc(Fam.MONO, 12f, phase, cx, 512f, 2.4f, LIME);
+                for (int i = 0; i < BAR_WIDTHS.length; i++) {
+                    float by = 560f + i * 9f;
+                    boolean lit = s >= 0.03f + i * 0.035f;
+                    p.rect(cx - BAR_WIDTHS[i] / 2f, by, BAR_WIDTHS[i], 3f, lit ? BAR_ON : BAR_OFF);
+                }
+                p.t(Fam.MONO, 9f, BOOT_FOOT, 24f, 1048f, 1.44f, MUTE);
+            } finally {
+                p.g.disableScissor();
             }
-            for (float y = 0; y < H; y += 32f) p.hline(Math.max(left, 0), W, y, VOID_GRID);
-            for (float x = ((int) left / 160 + 1) * 160f; x < W; x += 160f) {
-                p.vline(x, 0, H, VOID_GRID2);
-            }
-            for (float y = 0; y < H; y += 160f) p.hline(Math.max(left, 0), W, y, VOID_GRID2);
         }
 
-        // 光刃：-4% → 102%，双层 glow
+        // 光刃紧贴切线，带 9px 拖尾（在裁切区之外）
         if (s >= T_BLADE && s <= T_WIPE_END) {
-            float bx = -W * 0.04f + W * 1.06f * wipe;
-            p.rect(bx - 22f, 0, 46f, H, 0x1FB9E432);
-            p.rect(bx - 6f, 0, 14f, H, 0x66B9E432);
-            p.rect(bx - 1.5f, 0, 3f, H, LIME);
+            float bx = left - 3f;
+            p.rect(bx - 9f, 0f, 9f, H, BLADE_TRAIL);
+            p.rect(bx, 0f, 3f, H, LIME);
         }
+    }
 
-        // 中央厂牌 / 相位 / 条码墙（暗幕揭开过半即被裁掉）
-        float coreAlpha = Math.max(0f, 1f - wipe * 2.1f);
-        if (coreAlpha > 0.01f) {
-            p.a = coreAlpha;
-            float cx = W * 0.5f;
-            p.tc(Fam.MONO, 11f, "RHINE LAB // OBSIDIAN INVERSION", cx, H * 0.47f - 96f, 2.64f, LIME);
-            p.tm(Fam.DISPLAY, 38f, "哦鲸鲸终端",
-                    cx - p.w(Fam.DISPLAY, 38f, "哦鲸鲸终端", 0f) / 2f,
-                    H * 0.47f - 70f, 0f, INVERSE, true);
-            p.tc(Fam.MONO, 10f, "COLD BOOT SEQUENCE · SIGNATURE VERIFY · v0.3.532",
-                    cx, H * 0.47f - 20f, 1.8f, MUTE);
-            String phase = s < T_UNLOCK ? "SEALED // 0x00_VERIFY"
-                    : s < T_ASSEMBLE ? "SWEEP // 0x01_LIME_INVERT"
-                    : s < T_ASSEMBLE_END ? "UNFOLD // 0x02_ASSEMBLY_UI"
-                    : "READY // 0x03_LINK_ESTABLISHED";
-            p.tc(Fam.MONO, 12f, phase, cx, H * 0.47f + 20f, 2.4f, LIME);
-            for (int i = 0; i < BAR_WIDTHS.length; i++) {
-                float by = H * 0.47f + 60f + i * 9f;
-                boolean lit = s >= 0.03f + i * 0.035f;
-                p.rect(cx - BAR_WIDTHS[i] / 2f, by, BAR_WIDTHS[i], 3f, lit ? BAR_ON : BAR_OFF);
-            }
-        }
-        p.a = 1f;
-        p.t(Fam.MONO, 9f, "RHINE SYSTEMS // ENCRYPTED LINK ESTABLISHED", 24f, H - 22f, 1.44f, MUTE);
+    private static float easeInOut(float t) {
+        return t < 0.5f ? 2f * t * t : 1f - (float) Math.pow(-2f * t + 2f, 2) / 2f;
     }
 
     private void beginDrag(String what) {
@@ -709,6 +1094,12 @@ public final class TerminalV3Screen extends Screen {
         dragStartY = mouseY;
         dragBaseX = "replace".equals(what) ? replaceX : layerX;
         dragBaseY = "replace".equals(what) ? replaceY : layerY;
+    }
+
+    private void skipBoot() {
+        if (bootDone) return;
+        bootDone = true;
+        skipAt = seconds;
     }
 
     // ────────────────────────────── 输入
@@ -721,23 +1112,37 @@ public final class TerminalV3Screen extends Screen {
         if (!bootDone) {
             // 暗幕还没擦完时点击 = 跳过；擦完后不再吞点击，直接透传给本次命中的元素。
             boolean stillVeiled = seconds < T_WIPE_END;
-            bootDone = true;
+            skipBoot();
             if (stillVeiled) return true;
         }
         // HTML document click：点面板外（且不是展开入口）自动收起；命中元素自己的处理器照常执行。
         boolean closeOutside = replaceOpen && !insideReplacePanel(x, y)
                 && !(x >= RAIL_X && x <= RAIL_X + RAIL_W
                 && y >= RTRIGGER_Y && y <= RTRIGGER_Y + RTRIGGER_H);
-        for (int i = hits.size() - 1; i >= 0; i--) {
-            Hit h = hits.get(i);
-            if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) {
-                h.action.run();
-                if (closeOutside) replaceOpen = false;
-                return true;
-            }
+        // 结构升级面板同理：点面板外、且不是入口卡本身，就收起。
+        boolean closeUpgradeOutside = upgradeOpen && !insideUpgradePanel(x, y)
+                && !(x >= TerminalUpgradePanel.ENTRY_X
+                && x <= TerminalUpgradePanel.ENTRY_X + TerminalUpgradePanel.ENTRY_W
+                && y >= TerminalUpgradePanel.ENTRY_Y
+                && y <= TerminalUpgradePanel.ENTRY_Y + TerminalUpgradePanel.ENTRY_H);
+        Hit h = pick(x, y);
+        if (h != null) {
+            if (h != inputHit) layerFocused = false;
+            h.action().run();
+        } else {
+            layerFocused = false;
         }
-        if (closeOutside) replaceOpen = false;
-        return false;
+        if (closeOutside) closeReplace();
+        if (closeUpgradeOutside) closeUpgrade();
+        return h != null;
+    }
+
+    /** 展开的结构升级面板是否覆盖指定逻辑坐标。 */
+    private boolean insideUpgradePanel(float x, float y) {
+        if (upgradeState == null) return false;
+        float px = TerminalUpgradePanel.PANEL_X, py = TerminalUpgradePanel.PANEL_Y;
+        return x >= px && x <= px + TerminalUpgradePanel.PANEL_W
+                && y >= py && y <= py + TerminalUpgradePanel.panelHeight(upgradeState);
     }
 
     @Override
@@ -749,7 +1154,7 @@ public final class TerminalV3Screen extends Screen {
         float x = (float) ((mx - originX) / scale);
         float y = (float) ((my - originY) / scale);
         float w = "replace".equals(dragging) ? REPLACE_W : RAIL_W;
-        float h = "replace".equals(dragging) ? replacePanelHeight() : LAYER_H;
+        float h = "replace".equals(dragging) ? replaceHeight : LAYER_H;
         float nx = Math.max(0f, Math.min(W - w, dragBaseX + x - dragStartX));
         float ny = Math.max(0f, Math.min(H - h, dragBaseY + y - dragStartY));
         if ("replace".equals(dragging)) {
@@ -772,7 +1177,7 @@ public final class TerminalV3Screen extends Screen {
         if (replaceOpen) return false;
         float x = (float) ((mx - originX) / scale);
         float y = (float) ((my - originY) / scale);
-        if (x >= layerX + 123.5f && x <= layerX + 187.5f && y >= layerY + 44f && y <= layerY + 74f) {
+        if (x >= layerX + 123.5f && x <= layerX + 187.5f && y >= layerY + 45f && y <= layerY + 75f) {
             setLayer(layer + (delta > 0 ? 1 : -1));
             return true;
         }
@@ -780,15 +1185,39 @@ public final class TerminalV3Screen extends Screen {
     }
 
     @Override
+    public boolean charTyped(char c, int modifiers) {
+        if (layerFocused && c >= '0' && c <= '9') {
+            if (layerText.length() < 4) layerText += c;
+            if (!layerText.isEmpty()) {
+                int v = parseLayerText();
+                int clamped = clampLayer(v);
+                if (clamped != v) layerText = String.valueOf(clamped);
+                applyLayer(clamped);
+            }
+            return true;
+        }
+        return super.charTyped(c, modifiers);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!bootDone) {
-            boolean stillVeiled = seconds < T_WIPE_END;
-            bootDone = true;
-            if (stillVeiled) return true;
+        if (!bootDone && (keyCode == 256 || keyCode == 257)) {
+            // 原型只响应 Esc / Enter 跳过启动，且不触发其它按键逻辑
+            skipBoot();
+            return true;
+        }
+        if (keyCode == 259 && layerFocused) {
+            if (!layerText.isEmpty()) layerText = layerText.substring(0, layerText.length() - 1);
+            if (!layerText.isEmpty()) applyLayer(clampLayer(parseLayerText()));
+            return true;
         }
         if (keyCode == 256) {
+            if (upgradeOpen) {
+                closeUpgrade();
+                return true;
+            }
             if (replaceOpen) {
-                replaceOpen = false;
+                closeReplace();
                 return true;
             }
             onClose();
@@ -800,6 +1229,34 @@ public final class TerminalV3Screen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    private int parseLayerText() {
+        try {
+            return Integer.parseInt(layerText);
+        } catch (NumberFormatException ignored) {
+            return layer;
+        }
+    }
+
+    private static int clampLayer(int v) {
+        return Math.max(1, Math.min(648, v));
+    }
+
+    private void setLayer(int v) {
+        int c = clampLayer(v);
+        layerText = String.valueOf(c);
+        applyLayer(c);
+    }
+
+    private void applyLayer(int v) {
+        if (v == layer) return;
+        layer = v;
+        scanDirty = true;
+        if (!preview && hand != null) {
+            GTLModularNetwork.CHANNEL.sendToServer(
+                    new UltimateTerminalConfigPacket(hand, Field.REPEAT, layer, ""));
+        }
     }
 
     private void toggleFlag(int i) {
@@ -816,19 +1273,36 @@ public final class TerminalV3Screen extends Screen {
             default -> Field.MODULE_CHECK;
         };
         GTLModularNetwork.CHANNEL.sendToServer(new UltimateTerminalConfigPacket(hand, f, flags[i], ""));
-        if (i == 6) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null) {
-                mc.player.displayClientMessage(Component.literal(flags[i] == 1
-                        ? "§b[哦鲸鲸终端] 拆解模式已开启 · 请右击控制器拆除结构并回收方块"
-                        : "§b[哦鲸鲸终端] 拆解模式已关闭 · 右击控制器恢复普通施工"), true);
-            }
+    }
+
+    // ────────────────────────────── 宽度缓存
+
+    /** 纯 ASCII / drawTracked 路径的宽度（CJK 走 Fam.CN）。 */
+    private float wt(Fam fam, float size, String s, float tracking) {
+        return cached("t" + fam.ordinal() + '|' + size + '|' + tracking + '|' + s,
+                () -> TerminalFonts.trackedWidth(fam, size, s, tracking));
+    }
+
+    /** 混排路径的宽度（CJK 走 SANS）。 */
+    private float wm(Fam fam, float size, String s, float tracking) {
+        return cached("m" + fam.ordinal() + '|' + size + '|' + tracking + '|' + s,
+                () -> TerminalFonts.mixedWidth(fam, size, s, tracking, Fam.SANS));
+    }
+
+    private float cached(String key, java.util.function.Supplier<Float> calc) {
+        Float v = widthCache.get(key);
+        if (v == null) {
+            if (widthCache.size() > 1024) widthCache.clear();
+            v = calc.get();
+            widthCache.put(key, v);
         }
+        return v;
     }
 
     // ────────────────────────────── 通用图元（alpha 统一在此应用）
 
-    private final class P {
+    /** 通用图元（alpha 统一在此应用）。包内可见：{@link TerminalUpgradePanel} 复用同一套绘制。 */
+    final class P {
         GuiGraphics g;
         float a = 1f;
 
@@ -878,15 +1352,9 @@ public final class TerminalV3Screen extends Screen {
 
         void t(Fam fam, float size, String s, float x, float y, float tracking, int c, boolean right) {
             if (a <= 0f || s == null || s.isEmpty()) return;
-            float px = right ? x - TerminalFonts.trackedWidth(fam, size, s, tracking) : x;
+            // CSS 右对齐含尾部字距：字形起点 = 右边界 - 宽度 - tracking
+            float px = right ? x - wt(fam, size, s, tracking) - tracking : x;
             TerminalFonts.drawTracked(g, fam, size, s, px, y, tracking, col(c));
-        }
-
-        /** 以 cx 为水平中心绘制（启动幕 .boot-core text-align:center）。 */
-        void tc(Fam fam, float size, String s, float cx, float y, float tracking, int c) {
-            if (a <= 0f || s == null || s.isEmpty()) return;
-            float w = TerminalFonts.trackedWidth(fam, size, s, tracking);
-            TerminalFonts.drawTracked(g, fam, size, s, cx - w / 2f, y, tracking, col(c));
         }
 
         void tm(Fam fam, float size, String s, float x, float y, float tracking, int c) {
@@ -902,38 +1370,35 @@ public final class TerminalV3Screen extends Screen {
             }
         }
 
-        void th(Fam fam, float size, String s, float x, float y, int c) {
-            if (a <= 0f) return;
-            TerminalFonts.drawHeavy(g, fam, size, s, x, y, col(c));
+        /** 混排右对齐（含尾部字距补偿）。 */
+        void tmr(Fam fam, float size, String s, float right, float y, float tracking, int c, boolean bold) {
+            if (a <= 0f || s == null || s.isEmpty()) return;
+            float px = right - wm(fam, size, s, tracking) - tracking;
+            if (bold) {
+                TerminalFonts.drawMixedHeavy(g, fam, size, s, px, y, tracking, col(c), Fam.SANS);
+            } else {
+                TerminalFonts.drawMixed(g, fam, size, s, px, y, tracking, col(c), Fam.SANS);
+            }
         }
 
-        float w(Fam fam, float size, String s, float tracking) {
-            return TerminalFonts.mixedWidth(fam, size, s, tracking, Fam.SANS);
+        /** 粗体左对齐（.kickb / 大数字）。 */
+        void tb(Fam fam, float size, String s, float x, float y, float tracking, int c) {
+            if (a <= 0f || s == null || s.isEmpty()) return;
+            TerminalFonts.drawMixedHeavy(g, fam, size, s, x, y, tracking, col(c), Fam.SANS);
         }
 
-        void hit(float x, float y, float w, float h, Runnable action) {
-            if (a <= 0f) return;
-            hits.add(new Hit(x, y, w, h, action));
+        /** 以 cx 为水平中心绘制（CSS 居中含尾部字距）。 */
+        void tc(Fam fam, float size, String s, float cx, float y, float tracking, int c) {
+            if (a <= 0f || s == null || s.isEmpty()) return;
+            float px = cx - (wt(fam, size, s, tracking) + tracking) / 2f;
+            TerminalFonts.drawTracked(g, fam, size, s, px, y, tracking, col(c));
         }
-    }
 
-    /** CSS clip-path 切角：14px 0 / 100% 0 / 100% calc(100%-14px) / calc(100%-14px) 100% / 0 100% / 0 14px。 */
-    private static void clipBox(P p, float x, float y, float w, float h,
-                                int fill, int border) {
-        p.poly(new float[]{x + 14f, y, x + w, y, x + w, y + h - 14f,
-                x + w - 14f, y + h, x, y + h, x, y + 14f}, fill);
-        clipBorder(p, x, y, w, h, 14f, border);
-    }
-
-    private static void clipBorder(P p, float x, float y, float w, float h,
-                                   float cut, int border) {
-        float[][] pts = {
-                {x + cut, y}, {x + w, y}, {x + w, y + h - cut},
-                {x + w - cut, y + h}, {x, y + h}, {x, y + cut},
-        };
-        for (int i = 0; i < pts.length; i++) {
-            float[] a = pts[i], b = pts[(i + 1) % pts.length];
-            p.line(a[0], a[1], b[0], b[1], 1f, border);
+        /** 粗体居中。 */
+        void tcb(Fam fam, float size, String s, float cx, float y, float tracking, int c) {
+            if (a <= 0f || s == null || s.isEmpty()) return;
+            float px = cx - (wm(fam, size, s, tracking) + tracking) / 2f;
+            TerminalFonts.drawMixedHeavy(g, fam, size, s, px, y, tracking, col(c), Fam.SANS);
         }
     }
 }

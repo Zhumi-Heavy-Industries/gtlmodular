@@ -1,10 +1,12 @@
 package com.gtlmodular.client.gui.terminal.print;
 
 /**
- * 哦鲸鲸终端 v3 全屏版 —— 设计稿常量。
+ * 哦鲸鲸终端 v4 全屏版 —— 设计稿常量。
  *
- * <p>逐项取自 {@code whale-terminal-ui/whale_terminal_fullscreen_v3.html}：
- * 1920×1080 逻辑画布、暖灰纸底、荧光绿、危险条纹、48/12px 双层工程网格、零圆角切角面板。</p>
+ * <p>逐项取自 {@code whale-terminal-ui/whale_terminal_fullscreen_v4.html}：
+ * 1920×1080 逻辑画布、暖灰纸底、荧光绿、竖条危险条纹、48/160px 双层工程网格、零圆角 +
+ * 四角 bracket 面板。全部图形只用「矩形 + 轴向线 + 文字」，Java 端可直接落到
+ * {@code GuiGraphics.fill}。</p>
  */
 public final class TerminalV3Theme {
 
@@ -40,15 +42,24 @@ public final class TerminalV3Theme {
     public static final int LIME16 = 0x29B9E432;
     /** rgba(58,91,194,.05) */
     public static final int COBALT05 = 0x0D3A5BC2;
-    /** rgba(44,36,24,.2) */
-    public static final int SHADOW = 0x332C2418;
+
+    /** 48px 细网格 rgba(17,18,20,.08) */
+    public static final int GRID48 = 0x14111214;
+    /** 160px 粗网格 rgba(17,18,20,.10) */
+    public static final int GRID160 = 0x1A111214;
+    /** 硬边投影条 rgba(17,18,20,.16) */
+    public static final int SH = 0x29111214;
+    /** 刻度尺次刻度 rgba(17,18,20,.30) */
+    public static final int RULER_MINOR = 0x4D111214;
+    /** 光刃拖尾 rgba(185,228,50,.22) */
+    public static final int BLADE_TRAIL = 0x38B9E432;
 
     /** 启动暗幕 #0b0b0c */
     public static final int VOID = 0xFF0B0B0C;
     /** 暗幕细网格 rgba(242,240,235,.03) */
     public static final int VOID_GRID = 0x08F2F0EB;
-    /** 暗幕粗网格 rgba(242,240,235,.07) */
-    public static final int VOID_GRID2 = 0x12F2F0EB;
+    /** 暗幕粗网格 rgba(242,240,235,.06) */
+    public static final int VOID_GRID2 = 0x0FF2F0EB;
     /** 条码墙未点亮 rgba(242,240,235,.18) */
     public static final int BAR_OFF = 0x2EF2F0EB;
     /** 条码墙点亮后的荧光绿（不透明，防止洗白后发灰） */
@@ -74,6 +85,9 @@ public final class TerminalV3Theme {
             {"拆卸结构", "DISMANTLE", "0"},
             {"模块检查", "MODULE CHECK", "0"},
     };
+
+    /** 开关序号（设计稿 .idx，构造期算好避免每帧 String.format） */
+    public static final String[] SW_IDX = {"01", "02", "03", "04", "05", "06", "07", "08"};
 
     // ── CHAMBERS // 8 类舱室（中文、英文、必需/可选、色值、默认已放）
     public static final String[][] CH = {
@@ -101,7 +115,7 @@ public final class TerminalV3Theme {
     public static final int DEFAULT_FAMILY = 3;
     public static final int DEFAULT_TIER = 8;
 
-    // ── 启动序列时间轴（秒，HTML TRACK 常量逐项对应）
+    // ── 启动序列时间轴（秒，HTML T 常量逐项对应）
     public static final float T_UNLOCK = 0.18f;
     public static final float T_BLADE = 0.28f;
     public static final float T_WIPE_START = 0.28f;
