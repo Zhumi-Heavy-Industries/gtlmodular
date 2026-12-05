@@ -11,6 +11,8 @@
         "enhancedcore.AssemblyManagerTargetMixin",
         "eco.EcoCpuNameMixin",
         "gtlcore.MERecipePatternHelperMixin",
+        "kubejs.KjsRecipeOrderMixin",
+        "kubejs.KjsRecipeRewriteMixin",
         "gtceu.MixinRecipeOutputProvider",
         "gtceu.StellarForgePatternMixin",
         "gtceu.FactoryBlockPatternGainHatchQuotaMixin",

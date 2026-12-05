@@ -49,6 +49,10 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        // kubejs 是软依赖：没装时跳过，避免目标类缺失导致启动崩溃
+        if (mixinClassName != null && mixinClassName.contains(".kubejs.")) {
+            return net.minecraftforge.fml.loading.LoadingModList.get().getModFileById("kubejs") != null;
+        }
         // 只对 eco 包下的 mixin 做门控，本模组其它 mixin 不受“没装 eco”影响
         if (mixinClassName != null && mixinClassName.endsWith("EcoCpuNameMixin")) {
             return ecoPresent;
