@@ -586,9 +586,13 @@ public final class TerminalV3Screen extends Screen {
         for (float y = 0; y < H; y += 48f) p.hline(0, W, y, GRID48);
         for (float x = 0; x < W; x += 160f) p.vline(x, 0, H, GRID160);
         for (float y = 0; y < H; y += 160f) p.hline(0, W, y, GRID160);
+        // ★ 纸底与网格必须独立成批：drawManaged 把 gui(色块) 与 guiTextured(文字)
+        // 攒到批末统一出队，两套缓冲顺序不保证。底纸若与文字同批、晚于文字出队，
+        // 就会把整屏文字盖掉（色块/网格/进度条还在，只剩字全没）——历史
+        // 90233984 修过同类问题，这里照做：底纸落完立刻 flush。
+        painter.g.flush();
 
-        p.a = reveal(R_DANGER);
-        drawDanger(p);
+        // 顶栏红白危险条纹已按用户要求移除（不再绘制）。
         p.a = reveal(R_CORNER);
         drawCorners(p);
         p.a = reveal(R_BRAND);
@@ -634,11 +638,6 @@ public final class TerminalV3Screen extends Screen {
         if (seconds >= at) return 1f;
         if (skipAt >= 0f) return Math.max(0f, Math.min(1f, (seconds - skipAt) / REVEAL_FADE));
         return 0f;
-    }
-
-    private void drawDanger(P p) {
-        // 3px 高、10px 深红实心块 + 12px 空隙的竖条纹（矩形，不用斜线）
-        for (float x = 0; x < W; x += 22f) p.rect(x, 0f, 10f, 3f, CRIMSON);
     }
 
     private void drawCorners(P p) {
