@@ -23,6 +23,10 @@
         "gtceu.PredicatesExtendHatchMixin",
         "gtceu.MultiblockDefinitionExtendHatchMixin",
         "gtladditions.MutableRecipesLogicGainHatchMixin",
+        "gtladditions.AddThreadHatchMixin",
+        "MachineModeThreadDisplayMixin",
+        "ConfiguratorPanelAccessor",
+        "ConfiguratorPanelTabAccessor",
         "gtladditions.ExoticChemicalTierCoilMixin",
         "AdaptiveNetTerminalMixin",
         "AdaptiveBoostStatusPanelMixin",
@@ -33,7 +37,8 @@
     "client": [
         "gtceu.MixinWorkableProgressBar",
         "gtceu.MachineModeTooltipMixin",
-        "ConfiguratorPanelTabMixin"
+        "ConfiguratorPanelTabMixin",
+        "ConfiguratorPanelGateMixin"
     ],
     "injectors": {
         "defaultRequire": 0

@@ -68,7 +68,7 @@ public abstract class EnhancedcoreReplaceHatchMixin {
     }
 
     /**
-     * 往结构里追加两种仓。
+     * 往结构里追加三种仓。
      *
      * <p>整台机器各只追加一次：找一个「已经允许放仓」的格子，把仓加进它的 limited。
      * 若结构里已经有（结构作者自己写的），则跳过。
@@ -77,6 +77,7 @@ public abstract class EnhancedcoreReplaceHatchMixin {
         TraceabilityPredicate slot = null;
         boolean hasOverclock = false;
         boolean hasAccelerate = false;
+        boolean hasThread = false;
 
         for (TraceabilityPredicate[][] aisle : matches) {
             for (TraceabilityPredicate[] row : aisle) {
@@ -89,6 +90,9 @@ public abstract class EnhancedcoreReplaceHatchMixin {
                     }
                     if (ExtendHatchPredicate.containsAccelerate(cell)) {
                         hasAccelerate = true;
+                    }
+                    if (ExtendHatchPredicate.containsThread(cell)) {
+                        hasThread = true;
                     }
                     if (slot == null && !cell.limited.isEmpty()) {
                         // 优先挑已经有仓位谓词的格子（外壳上的仓室位）。
@@ -105,6 +109,9 @@ public abstract class EnhancedcoreReplaceHatchMixin {
         }
         if (!hasAccelerate) {
             ExtendHatchPredicate.attach(slot, ExtendHatchPredicate.ACCELERATE_ABILITY);
+        }
+        if (!hasThread) {
+            ExtendHatchPredicate.attach(slot, ExtendHatchPredicate.THREAD_HATCH_ABILITY);
         }
     }
 

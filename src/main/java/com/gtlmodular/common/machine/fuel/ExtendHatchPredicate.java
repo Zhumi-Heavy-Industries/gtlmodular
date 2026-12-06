@@ -190,15 +190,15 @@ public final class ExtendHatchPredicate {
     }
 
     /**
-     * 追加超频仓分支（限 1 台）。
+     * 追加增益仓分支（各限 1 台）。
      *
-     * <p>带上限，与结构作者自己写时的口径一致：超频仓不叠加，装多台没有额外收益，
+     * <p>带上限，与结构作者自己写时的口径一致：这些仓不叠加，装多台没有额外收益，
      * 反而会让玩家以为能堆。
      *
-     * <h2>为什么不放线程仓</h2>
-     * <p>增强版机器的线程数由它自己的模组决定，它不认识 {@link IThreadHatchPart} ——
-     * 线程仓装上去能成形，但不会增加任何线程，属于对玩家的误导。因此这里不放行；
-     * 本模组自己的机器另有结构谓词直接声明线程仓（那里才是真正生效的地方）。
+     * <h2>线程仓</h2>
+     * <p>增强版结构只保留原机的「仓室位」几何，原谓词里的线程仓能力会被换壳丢掉。
+     * 线程仓由本模组现读（{@code IThreadHatchPart#getThreads()}），装上去立即生效，
+     * 因此这里与超频/加速仓一样在结构定型后补回；增强版侧按线程仓现读线程数。
      */
     /**
      * <b>不在这里追加任何仓。</b>
@@ -230,6 +230,10 @@ public final class ExtendHatchPredicate {
     public static final com.gregtechceu.gtceu.api.machine.multiblock.PartAbility ACCELERATE_ABILITY =
             com.gtlmodular.common.data.fuel.AccelerateHatches.ACCELERATE_HATCH;
 
+    /** 线程仓能力（本模组 7 档线程仓共用）。 */
+    public static final com.gregtechceu.gtceu.api.machine.multiblock.PartAbility THREAD_HATCH_ABILITY =
+            com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH;
+
     /** 这台机器要不要在结构定型后追加增益仓。 */
     public static boolean shouldAttachFor(ResourceLocation id) {
         return isExtendMachine(id) && GTLModularConfig.isExtendHatchesEnabled();
@@ -243,6 +247,11 @@ public final class ExtendHatchPredicate {
     /** 这一格是否已经能放加速仓。 */
     public static boolean containsAccelerate(TraceabilityPredicate cell) {
         return containsAbility(cell, ACCELERATE_ABILITY);
+    }
+
+    /** 这一格是否已经能放线程仓。 */
+    public static boolean containsThread(TraceabilityPredicate cell) {
+        return containsAbility(cell, THREAD_HATCH_ABILITY);
     }
 
     private static boolean containsAbility(TraceabilityPredicate cell, com.gregtechceu.gtceu.api.machine.multiblock.PartAbility ability) {
