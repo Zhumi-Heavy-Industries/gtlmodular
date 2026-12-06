@@ -149,9 +149,9 @@ public final class ShanhaiUltimateTerminalBehavior implements IInteractionItem, 
             return result.success() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
 
-        if (serverPlayer.isCreative()
-                && !ShanhaiUltimateTerminalConfig.isOrderMode(terminal)
-                && !ShanhaiUltimateTerminalConfig.isReplaceMode(terminal)) {
+        // 创造模式优先于 AE 下单/替换流程：直接按计划施工，不备料。
+        // 曾因额外要求 !isOrderMode && !isReplaceMode 而失效（下单模式默认开启）。
+        if (serverPlayer.isCreative()) {
             if (rejectOutOfBuildHeight(serverPlayer, terminal, plan)) {
                 return InteractionResult.FAIL;
             }
