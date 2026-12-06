@@ -1732,5 +1732,10 @@
   "gtlmodular.adaptive_hatch.ui.unlinked": "§cUnlinked",
   "gtlmodular.adaptive_hatch.gui.title": "§bAdaptive Boost Tiers",
   "gtlmodular.adaptive_hatch.gui.accelerate": "Accel",
-  "gtlmodular.adaptive_hatch.gui.overclock": "Overclock"
+  "gtlmodular.adaptive_hatch.gui.overclock": "Overclock",
+  "gtlmodular.adaptive_hatch.gui.parallel": "Parallel",
+  "block.gtlmodular.adaptive_parallel_hatch": "§eAdaptive Parallel Hatch",
+  "gtlmodular.adaptive_hatch.tooltip.parallel.type": "Parallel",
+  "gtlmodular.adaptive_hatch.tooltip.parallel": "%s §7Tier §f%s§7 Parallel §f%s",
+  "gtlmodular.adaptive_hatch.ui.status.parallel": "Status: %s\nTier: %s / Parallel: %s"
 }

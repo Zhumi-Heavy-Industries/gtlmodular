@@ -3,11 +3,13 @@ package com.gtlmodular.common.data.fuel;
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.data.RotationState;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
+import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility;
 import com.gregtechceu.gtceu.client.renderer.machine.OverlayTieredMachineRenderer;
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.data.GTLModularMachines;
 import com.gtlmodular.common.machine.fuel.AdaptiveAccelerateHatchPartMachine;
 import com.gtlmodular.common.machine.fuel.AdaptiveOverclockHatchPartMachine;
+import com.gtlmodular.common.machine.fuel.AdaptiveParallelHatchPartMachine;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -30,6 +32,9 @@ public final class AdaptiveBoostHatches {
 
     /** 自适配超频仓（单件，档位由终端下发）。 */
     public static MachineDefinition ADAPTIVE_OVERCLOCK;
+
+    /** 自适配并行控制仓（单件，并行数由终端下发）。 */
+    public static MachineDefinition ADAPTIVE_PARALLEL;
 
     public static void register() {
         ADAPTIVE_ACCELERATE = GTLModularMachines.REGISTRATE
@@ -54,6 +59,18 @@ public final class AdaptiveBoostHatches {
                 .langValue("Adaptive Overclock Hatch")
                 .register();
 
-        GTLModular.LOGGER.info("[gtlmodular] 已注册自适配增益仓 2 种（加速 / 超频，档位由自适配电网终端下发）");
+        // ★ 自适配并行控制仓：直接挂标准 PartAbility.PARALLEL_HATCH，
+        //   现有结构谓词 / GTRecipeModifiers.PARALLEL_HATCH 无需改一行即可识别。
+        ADAPTIVE_PARALLEL = GTLModularMachines.REGISTRATE
+                .machine("adaptive_parallel_hatch", AdaptiveParallelHatchPartMachine::new)
+                .rotationState(RotationState.ALL)
+                .abilities(PartAbility.PARALLEL_HATCH)
+                .tier(GTValues.MAX)
+                .renderer(() -> new OverlayTieredMachineRenderer(GTValues.MAX,
+                        new ResourceLocation(GTLModular.MOD_ID, "block/machines/parallel_hatch_adaptive")))
+                .langValue("Adaptive Parallel Hatch")
+                .register();
+
+        GTLModular.LOGGER.info("[gtlmodular] 已注册自适配增益仓 3 种（加速 / 超频 / 并行，数值由自适配电网终端下发）");
     }
 }

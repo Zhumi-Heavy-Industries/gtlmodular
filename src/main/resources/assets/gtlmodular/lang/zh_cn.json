@@ -1734,5 +1734,10 @@
   "gtlmodular.adaptive_hatch.ui.unlinked": "§c未连接",
   "gtlmodular.adaptive_hatch.gui.title": "§b自适配增益档位",
   "gtlmodular.adaptive_hatch.gui.accelerate": "加速档",
-  "gtlmodular.adaptive_hatch.gui.overclock": "超频档"
+  "gtlmodular.adaptive_hatch.gui.overclock": "超频档",
+  "gtlmodular.adaptive_hatch.gui.parallel": "并行档",
+  "block.gtlmodular.adaptive_parallel_hatch": "§e自适配并行控制仓",
+  "gtlmodular.adaptive_hatch.tooltip.parallel.type": "并行",
+  "gtlmodular.adaptive_hatch.tooltip.parallel": "%s §7档位 §f%s§7 并行数 §f%s",
+  "gtlmodular.adaptive_hatch.ui.status.parallel": "状态：%s\n并行档位：%s / 并行数：%s"
 }
