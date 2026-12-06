@@ -18,11 +18,7 @@ import com.gtlmodular.common.machine.thread.IThreadHatchPart;
  */
 public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.machine.IThreadedRecipeMachine {
 
-    /**
-     * 同时并发跑几条配方（线程数）。
-     *
-     * <p>引擎实际并发条数 = {@code baseThreads() / SLOT_DIVISOR}（小于 1 按 1）。
-     */
+    /** 引擎实际并发条数 = {@code effectiveThreads()}；ADD 的 /2 折半已在本层取消。 */
     @Override
     int baseThreads();
 
@@ -68,10 +64,25 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
         return (int) total;
     }
 
-    /** 引擎实际使用的线程数：装线程仓时取 {@code max(机器自身, 仓)}；没装仓沿用机器自己的固定值。 */
+    /**
+     * 线程数上限（天花板）。默认无上限；炼矿模块按动力模块等级覆写为 4/16/32/64/256。
+     */
+    default int threadCap() {
+        return Integer.MAX_VALUE;
+    }
+
+    /**
+     * 引擎实际使用的线程数：没装线程仓时沿用机器自身固定值；装了线程仓时取
+     * {@code min(threadCap(), max(机器自身, 仓))}。
+     *
+     * <p>折半已取消：返回多少线程，ADD 引擎的并发槽位就是多少（见 gtlmodular 的
+     * {@code ThreadSlotNoHalvingMixin}）。
+     */
     default int effectiveThreads() {
         int hatch = threadHatchThreads();
-        return Math.max(1, hatch > 0 ? Math.max(hatch, baseThreads()) : baseThreads());
+        long value = hatch > 0 ? Math.max((long) hatch, baseThreads()) : Math.max(1L, baseThreads());
+        value = Math.min(value, Math.max(1L, threadCap()));
+        return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, value));
     }
 
     /** 线程仓「并行重复配方」：全部仓都允许才算允许；没装仓 ⇒ 允许（GTO 默认）。 */

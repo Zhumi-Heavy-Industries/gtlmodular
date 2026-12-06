@@ -27,6 +27,11 @@ import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
 import com.gtlmodular.common.machine.fuel.DualFluidTax;
 import com.gtlmodular.common.machine.thread.IThreadHatchPart;
+import com.gtlmodular.common.mode.AddModePanelGate;
+import com.gtladd.gtladditions.api.machine.IGTLAddMachine;
+import com.gtladd.gtladditions.api.machine.gui.GTLAddMultiRecipeMachineConfigurator;
+import com.gtladd.gtladditions.config.GTLAddMachineMode;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -65,7 +70,63 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         extends CoilWorkableElectricMultipleRecipesMachine
         implements IModularMachineModule<MoltenModuleHostMachine, M>, IMachineLife,
         // ★ 2026-11-25：并入跨配方线程引擎的机器侧契约 —— ADD 引擎 靠它读线程仓与并行倍率
-        IThreadedRecipeMachine {
+        IThreadedRecipeMachine, IGTLAddMachine {
+
+    /** ADD 三档机器模式（均分/极限/并发）；只有装线程仓时才显示配置页。 */
+    @Persisted
+    private int addModeOrdinal = GTLAddMachineMode.EQUALLY_DIVIDED_MODE.ordinal();
+
+    /** ADD 限制时长（秒），与 ADD 配置页同一字段。 */
+    @Persisted
+    private int addLimitedDuration = 5;
+
+    @Override
+    public GTLAddMachineMode getAddMode() {
+        GTLAddMachineMode[] modes = GTLAddMachineMode.values();
+        return modes[Math.floorMod(addModeOrdinal, modes.length)];
+    }
+
+    @Override
+    public void setAddMode(GTLAddMachineMode mode) {
+        if (mode != null) {
+            addModeOrdinal = mode.ordinal();
+        }
+    }
+
+    @Override
+    public boolean isMultipleMode() {
+        return getAddMode().isMultiple();
+    }
+
+    @Override
+    public void setMultipleMode(boolean multiple) {
+        setAddMode(multiple ? GTLAddMachineMode.EQUALLY_DIVIDED_MODE : GTLAddMachineMode.EXTREME_MODE);
+    }
+
+    @Override
+    public int getLimitedDuration() {
+        return addLimitedDuration;
+    }
+
+    @Override
+    public void setLimitedDuration(int duration) {
+        addLimitedDuration = Math.max(5, Math.min(200, duration));
+    }
+
+    /** 是否挂 ADD 三档配置页；天基炼矿单元保持无线程模式页。 */
+    @Override
+    public boolean useModes() {
+        return true;
+    }
+
+    @Override
+    public void attachConfigurators(com.gregtechceu.gtceu.api.gui.fancy.ConfiguratorPanel panel) {
+        super.attachConfigurators(panel);
+        if (useModes()) {
+            panel.attachConfigurators(new GTLAddMultiRecipeMachineConfigurator(this));
+            AddModePanelGate.attach(panel, this);
+        }
+    }
 
     /**
      * 3.3-fix15 没有 gtladditions 的 {@code IWirelessThreadModifierParallelMachine}（3.6 才有，

@@ -60,6 +60,10 @@ public final class ThreadHatchQuota {
         if (hatch <= 0) {
             return 0;
         }
-        return (int) Math.min(Integer.MAX_VALUE, Math.max((long) hatch, ownThreads(machine)));
+        long value = Math.max((long) hatch, ownThreads(machine));
+        if (machine instanceof com.gtlmodular.common.machine.engine.IThreadedRecipeMachine threaded) {
+            value = Math.min(value, Math.max(1L, threaded.threadCap()));
+        }
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, value));
     }
 }

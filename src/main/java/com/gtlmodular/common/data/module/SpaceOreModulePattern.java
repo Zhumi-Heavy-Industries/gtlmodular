@@ -161,13 +161,18 @@ public final class SpaceOreModulePattern {
     }
 
     /**
-     * 等级（1..7）→ 跨配方线程数：MK1 = 64，每升一级翻 4 倍
-     * （64 / 256 / 1024 / 4096 / 16384 / 65536 / 262144）。
+     * 等级（1..7）→ 动力模块线程上限：MK1 = 4、MK2 = 16、MK3 = 32、MK4 = 64、MK5 = 256；
+     * MK6 / MKΩ 维持 256 上限。线程仓数值不能突破当前动力模块的这一档。
      */
     public static int threadsForTier(int tier) {
         int t = Math.max(1, Math.min(MAX_POWER_TIER, tier));
-        long value = (long) 64 << (2 * (t - 1));
-        return (int) Math.min(Integer.MAX_VALUE, value);
+        return switch (t) {
+            case 1 -> 4;
+            case 2 -> 16;
+            case 3 -> 32;
+            case 4 -> 64;
+            default -> 256;
+        };
     }
 
     /** 太空电梯机械方块格：构建方再 {@code .or(ioUnlimited(true))} 放行输入/输出仓与并行仓。 */

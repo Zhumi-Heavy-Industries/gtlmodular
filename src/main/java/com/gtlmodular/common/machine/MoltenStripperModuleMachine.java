@@ -60,9 +60,8 @@ import java.util.function.BiPredicate;
  *       （右键即塞、潜行同样生效、物品被消耗、拆机掉落归还）。</li>
  *   <li><b>耗能倍率 600%（耗能 ×6，即原先的 6 倍）、耗时倍率 100%（耗时不变）</b>；
  *       耗电仍由主机集中供给（生态圈式），双流体税照旧。</li>
- *   <li><b>线程仓（0.3.291 起结构限装 1 个）</b>：本机没有独立的「跨配方线程」预算 —— 它本来就
- *       一次跑<b>全部</b>匹配配方，所以线程仓按「猪咪愤怒烧矿机」同一口径
- *       <b>总 = 基础并行 + 线程仓线程数</b> 折进并行（见 {@link #threadsFromThreadHatch()}）。</li>
+ *   <li><b>线程仓（0.3.291 起结构限装 1 个）</b>：改用 ADD 三档机器模式（均分/极限/并发），
+ *       线程数完全由线程仓提供；没装线程仓退回本机的「所有配方同并行合并」原逻辑。</li>
  * </ul>
  */
 public class MoltenStripperModuleMachine extends MoltenModuleMachineBase<MoltenStripperModuleMachine>
@@ -293,17 +292,13 @@ public class MoltenStripperModuleMachine extends MoltenModuleMachineBase<MoltenS
     }
 
     /**
-     * 实时并行数（<b>总并行</b>）= 基础并行 + 线程仓线程数。
+     * 实时并行数（<b>每条线程的并行</b>）= 本机基础并行公式。
      *
-     * <p>为什么是「加」而不是「乘」：本机配方逻辑（{@link StripperRecipeLogic}）一次跑<b>所有</b>
-     * 匹配配方、每条配方用同一个并行数，本身<b>没有跨配方线程预算</b>可加。队长口径与
-     * 猪咪愤怒烧矿机一致 —— <b>总 = 基础 + 线程仓</b>，所以把仓的线程数直接折成并行数。
-     *
-     * <p>温度和处理器主机倍率都只作用于<b>基础</b>部分（{@link #baseParallel()}），线程仓是纯增量。
-     * 温度取主机同步值（见 {@link #hostCoilTemperature()}），客户端显示与服务端一致。
+     * <p>线程数不再折进并行：装了线程仓后由 ADD 三档引擎按「线程 × 并行」调度；
+     * 没装线程仓时退回本机 {@link StripperRecipeLogic} 的合并口径。
      */
     public long getRealParallel() {
-        return baseParallel() + threadsFromThreadHatch();
+        return baseParallel();
     }
 
     /**
@@ -453,18 +448,17 @@ public class MoltenStripperModuleMachine extends MoltenModuleMachineBase<MoltenS
                             .withStyle(ChatFormatting.DARK_PURPLE))
                     .withStyle(ChatFormatting.GRAY));
         }
-        // 线程仓行：只在真装了仓时出现（与原来「没仓时界面完全不变」的口径一致）
+        // 线程行：装仓才显示；线程数由线程仓直接提供（并发档 = 并发槽位）。
         int hatchThreads = threadsFromThreadHatch();
         if (hatchThreads > 0) {
-            textList.add(Component.literal("线程仓: ")
-                    .append(Component.literal(hatchThreads + " 线程（已并入并行）")
-                            .withStyle(ChatFormatting.GOLD))
+            textList.add(Component.translatable("gtladditions.multiblock.threads",
+                    Component.literal(String.valueOf(effectiveThreads())).withStyle(ChatFormatting.GOLD))
                     .withStyle(ChatFormatting.GRAY));
+            textList.add(Component.translatable("gtceu.machine.multiple_recipe.gui."
+                            + (getAddMode() == com.gtladd.gtladditions.config.GTLAddMachineMode.EQUALLY_DIVIDED_MODE ? 0
+                            : getAddMode() == com.gtladd.gtladditions.config.GTLAddMachineMode.EXTREME_MODE ? 1 : 3))
+                    .withStyle(ChatFormatting.AQUA));
         }
-        textList.add(Component.translatable("gtladditions.multiblock.threads",
-                Component.translatable("gtladditions.multiblock.forge_of_the_antichrist.parallel")
-                        .withStyle(ChatFormatting.GOLD))
-                .withStyle(ChatFormatting.GRAY));
         textList.add(Component.translatable("gtlmodular.multiblock.installed_mainframes",
                 Component.literal(installedMainframeCount() + "/" + MAX_BOOST_COUNT)
                         .withStyle(ChatFormatting.GOLD))

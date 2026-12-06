@@ -30,8 +30,8 @@ import java.util.function.Supplier;
 /**
  * GTO「部件组装机」——基础机与大型机已合并为一台，靠结构升级切换形态：
  * <ul>
- *   <li>1 级：BASE 本体 7×5×5，4 线程，{@code CATier ≤ IV}；</li>
- *   <li>2 级：本体 + ASSEMBLY 扩展 29×6×13，8 线程，{@code CATier ≤ UV}，允许激光仓。</li>
+ *   <li>1 级：BASE 本体 7×5×5，2 线程，{@code CATier ≤ IV}；</li>
+ *   <li>2 级：本体 + ASSEMBLY 扩展 29×6×13，4 线程，{@code CATier ≤ UV}，允许激光仓。</li>
  * </ul>
  *
  * <p>线程仍走本模组的跨配方线程引擎 {@link AddThreadedRecipeLogic}；并行倍率固定 1，
@@ -158,9 +158,9 @@ public class ComponentAssemblerMachine extends WorkableElectricMultiblockMachine
 
     @Override
     public int baseThreads() {
-        // 没装线程仓时：1 级 = 4，2 级 = 8。装了线程仓时引擎统一读仓
+        // 没装线程仓时：1 级 = 2，2 级 = 4。装了线程仓时引擎统一读仓
         // （IThreadedRecipeMachine#effectiveThreads()），机器类不再做额外适配。
-        return upgraded() ? 8 : 4;
+        return upgraded() ? 4 : 2;
     }
 
     @Override

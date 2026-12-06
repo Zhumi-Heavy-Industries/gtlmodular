@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * ADD 机器的线程仓接入。
  *
  * <ul>
- *   <li>装了线程仓：线程数 = {@code max(机器自身, 仓)}；</li>
+ *   <li>装了线程仓：线程数 = {@code min(上限, max(机器自身, 仓))}；</li>
  *   <li>没装线程仓：不进入 ADD 线程引擎（{@code engineEngaged=false}），退回原生逻辑，
  *       并且不显示「GTLADD 机器配置」页。</li>
  * </ul>
@@ -27,9 +27,10 @@ public abstract class AddThreadHatchMixin {
 
     @Inject(method = "getThread", at = @At("RETURN"), cancellable = true)
     private void gtlmodular$threadHatchQuota(CallbackInfoReturnable<Integer> cir) {
-        int hatch = ThreadHatchQuota.total(this);
-        if (hatch > 0) {
-            cir.setReturnValue(Math.max(cir.getReturnValue(), hatch));
+        int effective = ThreadHatchQuota.effective(this);
+        if (effective > 0) {
+            // 含动力模块天花板（ThreadHatchQuota#effective 已 min(threadCap)）
+            cir.setReturnValue(Math.max(cir.getReturnValue(), effective));
         }
     }
 

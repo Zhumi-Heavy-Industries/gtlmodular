@@ -39,17 +39,13 @@ import java.util.List;
  * </ul>
  * 投影里的「太空电梯模块连接器」不算本机结构（它仍归主机那栋楼），图案里那格是 '.'。
  *
- * <p><b>太空电梯动力模块（可换级）</b>：跨配方线程数 = 结构里<b>最高等级</b>的动力模块
- * 决定 —— MK1 = {@value #GTLCORE_THREADS}，每升一级 <b>×4</b>
- * （64 / 256 / 1024 / 4096 / 16384 / 65536 / 262144，见
- * {@link SpaceOreModulePattern#threadsForTier(int)}）。
- * 换模块立即生效：判定时记下的槽位坐标在运行时实时回读，不需要拆结构。
+ * <p><b>太空电梯动力模块（可换级）</b>：它是线程仓的<b>硬上限</b>（天花板）——
+ * MK1 = 4、MK2 = 16、MK3 = 32、MK4 = 64、MK5~MKΩ = 256
+ * （见 {@link SpaceOreModulePattern#threadsForTier(int)}）。换模块立即生效：判定时记下的
+ * 槽位坐标在运行时实时回读，不需要拆结构。
  *
- * <p><b>线程仓（0.3.291 起结构限装 1 个）</b>：★ 2026-11-05 玩家口径 ——
- * <b>装了线程仓，跨配方线程引擎的线程数就完全等于仓的当前设定值</b>（仓设 4 = 4 条），
- * 不再叠加/压制动力模块线程。动力模块仍决定结构能否成形、以及
- * <b>没装线程仓时</b>旧合并路径的跨配方线程预算（MK1 = {@value #GTLCORE_THREADS}，每级 ×4）。
- * 旧口径（动力模块 + min(仓, 动力模块) 压制）只保留在没装仓的合并路径里。
+ * <p><b>线程仓（0.3.291 起结构限装 1 个）</b>：装了线程仓时线程数 =
+ * <b>min(仓的当前设定值, 当前动力模块上限)</b>；没装线程仓仍退回原生合并逻辑。
  *
  * <p><b>界面显示与「天基无尽集成矿石处理厂」大致一致</b>：
  * <ul>
@@ -303,33 +299,22 @@ public class MoltenSpaceOreModuleMachine extends MoltenBlastModuleMachine {
         return Math.min(hatch, powerModuleThreads());
     }
 
-    /**
-     * 额外线程数（gtladditions 的口径）：<b>外部 Jade/TOP 显示的「拥有 N 个跨配方线程」= 64 + 本方法</b>
-     * （见 gtladditions 的 {@code ParallelProviderMixin}）。所以这里返回
-     * 「动力模块线程数 − 64 + 线程仓（已按动力模块压制）」，让外面显示的数字与机器界面里的
-     * {@link #totalThreads()} 完全一致。
-     *
-     * <p>线程仓（0.3.291 起本机也可装）：有仓时<b>不走</b>基类那段（基类会原样返回仓的设定值，
-     * 不做动力模块压制）；没仓时仍沿用基类口径（天球分歧引擎，本机结构通常为 0）。
-     */
+    /** 是否挂 ADD 三档配置页：天基炼矿机仍按动力模块 + 线程仓口径，不开模式页。 */
     @Override
-    public int getAdditionalThread() {
-        boolean hasHatch = rawThreadHatchThreads() > 0;
-        int hatchThreads = hasHatch ? threadsFromHatchCappedByPowerModule() : super.getAdditionalThread();
-        long bonus = (long) powerModuleThreads() - GTLCORE_THREADS + Math.max(0, hatchThreads);
-        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, bonus));
+    public boolean useModes() {
+        return false;
     }
 
-    /**
-     * 本机跨配方线程 = 基础 64 + 额外线程 =
-     * <b>动力模块线程数 + 线程仓（min(仓值, 动力模块线程数)）</b>。
-     * 动力模块：MK1 64、每级 ×4（见 {@link SpaceOreModulePattern#threadsForTier(int)}）。
-     * 与模块A同口径折进 gtlcore 的合并预算：预算 = {@code getMaxParallel() × 64}。
-     */
+    /** 动力模块是线程仓的天花板：MK1 4 / MK2 16 / MK3 32 / MK4 64 / MK5+ 256。 */
     @Override
+    public int threadCap() {
+        return threadsForTier(powerModuleTier());
+    }
+
+    /** 当前生效的线程数：装仓 = min(仓, 动力模块上限)；没仓 = 动力模块对应线程数（原生路径）。 */
     public int totalThreads() {
-        // ★ 2026-11-02 队长口径：天基模块无论如何线程总数不超过 256。
-        return (int) Math.min(256, Math.min(Integer.MAX_VALUE, (long) GTLCORE_THREADS + getAdditionalThread()));
+        int hatch = rawThreadHatchThreads();
+        return hatch > 0 ? Math.min(hatch, powerModuleThreads()) : powerModuleThreads();
     }
 
     // ---------- 跨配方线程引擎（★ 2026-11-05）----------
@@ -381,7 +366,7 @@ public class MoltenSpaceOreModuleMachine extends MoltenBlastModuleMachine {
                 .withStyle(ChatFormatting.GRAY));
         appendFluidTaxTooltip(lines);
         lines.add(Component.translatable("gtlmodular.space.tooltip.power",
-                Component.literal(String.valueOf(GTLCORE_THREADS)).withStyle(ChatFormatting.GOLD),
+                Component.literal(String.valueOf(threadsForTier(1))).withStyle(ChatFormatting.GOLD),
                 Component.literal(String.valueOf(threadsForTier(SpaceOreModulePattern.MAX_POWER_TIER)))
                         .withStyle(ChatFormatting.GOLD))
                 .withStyle(ChatFormatting.GRAY));
@@ -419,18 +404,17 @@ public class MoltenSpaceOreModuleMachine extends MoltenBlastModuleMachine {
                 }
             }
         }
-        // 跨配方线程行：
-        //   · 装了线程仓 ⇒ 跨配方线程引擎的线程数就是仓的设定值（2026-11-05 玩家口径）；
-        //   · 没装线程仓 ⇒ 旧合并路径仍按「动力模块线程」走。
+        // 跨配方线程行：装仓 = min(仓值, 动力模块上限)；没仓 = 动力模块对应线程数（原生路径）。
         int hatchThreads = rawThreadHatchThreads();
-        int shownThreads = hatchThreads > 0 ? hatchThreads : totalThreads();
+        int shownThreads = totalThreads();
         textList.add(Component.translatable("gtladditions.multiblock.threads",
                 Component.literal(String.valueOf(shownThreads)).withStyle(ChatFormatting.GOLD))
                 .withStyle(ChatFormatting.GRAY));
-        // 线程仓行：只在真装了仓时出现（没装 ⇒ 界面与原来完全一致）
+        // 线程仓行：只在真装了仓时出现，数字同样受动力模块天花板压制。
         if (hatchThreads > 0) {
             textList.add(Component.literal("线程仓: ")
-                    .append(Component.literal(hatchThreads + " 线程（独立线程按此数）")
+                    .append(Component.literal(threadsFromHatchCappedByPowerModule() + " 线程（动力模块上限 "
+                            + powerModuleThreads() + "）")
                             .withStyle(ChatFormatting.GOLD))
                     .withStyle(ChatFormatting.GRAY));
         }

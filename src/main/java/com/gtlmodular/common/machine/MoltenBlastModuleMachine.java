@@ -35,12 +35,6 @@ import java.util.function.BiPredicate;
  */
 public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlastModuleMachine> {
 
-    /** gtlcore 多配方合并预算里的基础线程数（预算 = 并行 × 64）。 */
-    public static final int BASE_THREADS = 64;
-
-    /** 天球分歧引擎的线程倍率（本机口径：星阵基础线程再 ×20）。 */
-    public static final int THREAD_MULTIPLIER = 20;
-
     /** 结构里的天球分歧引擎仓（由 {@code addedToController} 回调塞进来）。 */
     private IAddThreadPart threadPart;
 
@@ -53,31 +47,12 @@ public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlas
     }
 
     /**
-     * 天球分歧引擎提供的额外线程：{@code 星阵数 × 64 × 20}。
-     *
-     * <p>仓自身的 {@code getThreadCount()} 已经乘过 gtladditions 的策略倍率（本机不在它的表里，
-     * 默认 ×2），所以先除掉策略倍率还原成「星阵数 × 64」，再按本机的 ×20 计。
+     * 天球分歧引擎提供的额外线程（3.3 下恒为 0）；线程数统一由线程仓提供，
+     * 不再叠加任何本机专属倍率。
      */
     @Override
     public int getAdditionalThread() {
-        // ★ 2026-11-02 队长口径（A：只取单仓）：优先读本模组线程仓（gtlmodular:thread_hatch_*），
-        //   结构里最多 1 个；有它就按它的当前设定值给线程，不再走 gtladditions 天球那套 ×20。
-        for (com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart part : getParts()) {
-            if (part instanceof com.gtlmodular.common.machine.thread.IThreadHatchPart hatch) {
-                return Math.max(0, hatch.getThreads());
-            }
-        }
-        if (threadPart == null) {
-            return 0;
-        }
-        // 3.3-fix15 没有 gtladditions 的 ThreadMultiplierStrategy（3.6 才有），
-        // 也没有会向这里塞仓的上游回调 ⇒ 该分支在 3.3 下恒为 0；保留读取口供双版本兼容。
-        return Math.max(0, threadPart.getThreadCount());
-    }
-
-    /** ★ 2026-11-02 队长口径：去掉基础 64，线程总数 = 线程仓当前设定值（没仓 = 0）。 */
-    public int totalThreads() {
-        return getAdditionalThread();
+        return 0;
     }
 
     // ---------- 跨配方线程引擎（★ 2026-11-05）----------
@@ -92,28 +67,15 @@ public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlas
         return Math.max(1, super.getMaxParallel());
     }
 
-    /**
-     * 界面里的「跨配方线程」行是否由本类画。
-     * 天基炼矿单元（模块C）覆写为 false —— 它自己画（它的线程由动力模块决定，
-     * 这样机器界面与外部 Jade 显示同一口径）。
-     */
+    /** 线程行只在装了线程仓时显示（数值 = 统一的 effectiveThreads()）。 */
     protected boolean showsThreadLine() {
-        return getAdditionalThread() > 0;
+        return threadHatchThreads() > 0;
     }
 
-    /**
-     * 把线程数折进 gtlcore 的合并预算（预算 = {@code getMaxParallel() × 64}）：
-     * 需要 {@code 并行仓值 × 线程总数} 的预算，所以这里返回 {@code 并行仓值 × 线程总数 / 64}。
-     */
+    /** 并行只看结构并行仓；线程数不再折进并行（线程由 ADD 引擎直接使用）。 */
     @Override
     public int getMaxParallel() {
-        int hatchParallel = super.getMaxParallel();
-        int threads = totalThreads();
-        if (threads <= 0) {
-            return hatchParallel;
-        }
-        long value = (long) hatchParallel * threads / BASE_THREADS;
-        return (int) Math.min(Integer.MAX_VALUE, value);
+        return super.getMaxParallel();
     }
 
     /**
@@ -163,9 +125,6 @@ public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlas
         lines.add(Component.translatable("gtlmodular.blast.tooltip.parallel_hatch")
                 .withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("gtlmodular.blast.tooltip.thread_hatch")
-                .withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("gtlmodular.blast.tooltip.thread_multiplier",
-                Component.literal(String.valueOf(THREAD_MULTIPLIER)).withStyle(ChatFormatting.GOLD))
                 .withStyle(ChatFormatting.GRAY));
     }
 
@@ -229,7 +188,7 @@ public class MoltenBlastModuleMachine extends MoltenModuleMachineBase<MoltenBlas
             // 装了天球分歧引擎才显示线程行（没装时界面与原来完全一致）；天基炼矿单元自己画
             if (showsThreadLine()) {
                 textList.add(Component.translatable("gtladditions.multiblock.threads",
-                        Component.literal(String.valueOf(totalThreads())).withStyle(ChatFormatting.GOLD))
+                        Component.literal(String.valueOf(effectiveThreads())).withStyle(ChatFormatting.GOLD))
                         .withStyle(ChatFormatting.GRAY));
             }
         }

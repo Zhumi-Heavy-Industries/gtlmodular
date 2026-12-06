@@ -24,6 +24,7 @@
         "gtceu.MultiblockDefinitionExtendHatchMixin",
         "gtladditions.MutableRecipesLogicGainHatchMixin",
         "gtladditions.AddThreadHatchMixin",
+        "ThreadSlotNoHalvingMixin",
         "MachineModeThreadDisplayMixin",
         "ConfiguratorPanelAccessor",
         "ConfiguratorPanelTabAccessor",

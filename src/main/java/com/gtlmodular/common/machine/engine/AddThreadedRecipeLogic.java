@@ -15,8 +15,9 @@ import java.util.UUID;
  * <ol>
  *   <li>构造器断言：ADD 的引擎会把 machine 强转为 {@link ParallelMachine} 与
  *       {@link com.gtladd.gtladditions.api.machine.IThreadedRecipeMachine}，提前给出清晰报错；</li>
- *   <li>三态落地：并发档 = ADD 原生多进度条（slots = 线程数/2）；
- *       均分/极限档 = 单进度条（slots = 1）但并行额度放大到 线程数×并行倍率，产能守恒；</li>
+ *   <li>三态落地：并发档 = ADD 原生多进度条（slots = 线程仓线程数，已取消 /2）；
+ *       均分档 = 单进度条、并行额度 = 线程数×并行倍率（产能守恒）；
+ *       极限档 = 单进度条、并行额度 = 并行倍率（不乘线程）；</li>
  *   <li>电网取电身份（放置者 UUID）的持久化 —— 供能源缓冲从无线电网扣电。</li>
  * </ol>
  *
@@ -80,30 +81,49 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
         }
     }
 
-    /** 并发档 = 原生多进度条；均分/极限档 = 单进度条。 */
+    /** 并发槽位 = 线程仓的线程数；ADD 的 /2 折半已由 ThreadSlotNoHalvingMixin 取消。 */
     @Override
     public int slotCount() {
         return concurrent() ? super.slotCount() : 1;
     }
 
+    /** ADD 引擎实际读取的线程数：与界面同一口径（min(上限, max(机器自身, 仓))）。 */
+    @Override
+    public int getThread() {
+        return Math.max(1, threadedMachine.effectiveThreads());
+    }
+
     /**
-     * 并行额度：并发档沿用 ADD；均分/极限档放大到 线程数×并行倍率，
-     * 保持「关独立线程 = 产能守恒」的口径（GTO Wiki：「最大并行数乘以线程数」）。
-     *
-     * <p>int 乘法改成 long 乘再钳到 int —— 高线程数 × 线圈倍率 2^n 会溢出成负数。
+     * 并行额度：
+     * <ul>
+     *   <li>并发：沿用 ADD；</li>
+     *   <li>均分（EQUALLY_DIVIDED）：线程数 × 并行倍率（产能守恒）；</li>
+     *   <li>极限（EXTREME）：只用并行倍率，不乘线程；</li>
+     *   <li>无 ADD 模式的旧机器：非并发档沿用「线程数 × 并行倍率」。</li>
+     * </ul>
      */
     @Override
     public int parallelBudget() {
         if (concurrent()) {
             return super.parallelBudget();
         }
-        int threads = Math.max(1, threadedMachine.baseThreads() / IThreadedRecipeMachine.SLOT_DIVISOR);
-        long merged = (long) threads * Math.max(1, threadedMachine.parallelMultiplier());
+        int threads = getThread();
+        long merged;
+        if (threadedMachine instanceof com.gtladd.gtladditions.api.machine.IGTLAddMachine addMode) {
+            if (addMode.getAddMode() == com.gtladd.gtladditions.config.GTLAddMachineMode.EXTREME_MODE) {
+                merged = Math.max(1, threadedMachine.parallelMultiplier());
+                return (int) Math.min(Integer.MAX_VALUE, merged);
+            }
+        }
+        merged = (long) threads * Math.max(1, threadedMachine.parallelMultiplier());
         return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, merged));
     }
 
-    /** 并发档 = 线程仓「独立线程」开。 */
+    /** 并发档：ADD 三档机器读机器模式，其它机器读线程仓「独立线程」开关。 */
     private boolean concurrent() {
+        if (threadedMachine instanceof com.gtladd.gtladditions.api.machine.IGTLAddMachine addMode) {
+            return addMode.getAddMode().isConcurrent();
+        }
         return threadedMachine.threadHatchIndependent();
     }
 

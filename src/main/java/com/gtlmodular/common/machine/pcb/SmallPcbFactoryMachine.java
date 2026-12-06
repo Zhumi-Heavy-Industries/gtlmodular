@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>结构 1:1 用 gtlcore 原始 PCB 工厂那版 17×10×15；机器逻辑按队长口径：
  *
  * <ul>
- *   <li><b>两条独立线程</b> —— 同一台机器同时推进 2 条<b>不同</b>配方，
+ *   <li><b>四条独立线程</b> —— 同一台机器同时推进 4 条<b>不同</b>配方，
  *       由本模组的跨配方线程引擎 {@link AddThreadedRecipeLogic} 调度；</li>
  *   <li><b>天生自带并行 1024</b> —— {@link #parallelMultiplier()} 固定 1024，
  *       且 {@link #usesParallelHatch()} 返回 {@code false} ⇒ 结构里即使放了并行仓也不乘；</li>
@@ -46,8 +46,8 @@ public class SmallPcbFactoryMachine extends WorkableElectricMultiblockMachine
     }
 
 
-    /** 两条独立线程（跨配方并行）。 */
-    public static final int THREADS = 2;
+    /** 四条独立线程（跨配方并行）。 */
+    public static final int THREADS = 4;
 
     /** 自带并行：不依赖并行仓。 */
     public static final int PARALLEL = 1024;
