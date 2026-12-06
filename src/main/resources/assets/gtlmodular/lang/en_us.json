@@ -21,6 +21,8 @@
   "gtlmodular.stripper.tooltip.embed": "§7Accepts: %s processor mainframes, total cap %s; parallel multiplier %s, raising the parallel of every recipe; returned when the machine is broken",
   "block.gtlmodular.molten_space_ore_module": "Zhu-Mi Biting Ore Processor",
   "block.gtlmodular.molten_space_ore_module.desc": "§7An upgraded tier of the Advanced Integrated Ore Processing Plant\n§7Cross-recipe parallel allowed\n§7Use a parallel control hatch to process several identical recipes at once",
+  "gtceu.star_core_stripper": "Star Core Stripper",
+  "gtceu.space_ore_processor": "Space Ore Processor",
   "gtlmodular.space.tooltip.power": "§7The §bSpace Elevator Power Module§7 in the structure can change tier: MK1 = %s cross-recipe threads, §6×4§7 per level (MK1~MK6, MKΩ = %s)",
   "gtlmodular.space.tooltip.power_slot": "§cThis cell must hold a Space Elevator Power Module (MK1~MK6, MKΩ interchangeable)",
   "gtlmodular.space.power.line": "§7Space elevator power module: %s",
