@@ -186,6 +186,59 @@ public final class TerminalV3Screen extends Screen {
     /** 当前机器的升级状态；每帧现读（服务端同步回来后界面立刻跟上）。 */
     private TerminalUpgradePanel.State upgradeState;
 
+    // ────────────────────────────── 完整报告页（聊天链接直接打开）
+    private static final float REPORT_X = 24f;
+    private static final float REPORT_Y = 150f;
+    private static final float REPORT_W = W - 48f;
+    private static final float REPORT_H = 834f;
+    private static final float REPORT_PAD = 17f;
+    private static final float REPORT_ROW_H = 34f;
+    private static final float REPORT_BTN_H = 34f;
+    private static final float REPORT_BTN_Y = REPORT_Y + REPORT_H - 46f;
+    private static final float REPORT_COPY_W = 150f;
+    private static final float REPORT_BOX_W = 170f;
+    private static final float REPORT_FILTER_W = 250f;
+    private static final float REPORT_CLOSE_W = 100f;
+    private static final float REPORT_HEADER_CLOSE_W = 96f;
+
+    /** 非空时整屏显示该报告；聊天链接走 {@link #TerminalV3Screen(ShanhaiTerminalReport)}。 */
+    private @Nullable ShanhaiTerminalReport reportPage;
+    private final List<ReportGroup> reportGroups = new ArrayList<>();
+    private final List<ReportGroup> reportVisible = new ArrayList<>();
+    private final List<String> reportCategories = new ArrayList<>();
+    private int reportFilter = -1;
+    private int reportScroll;
+    private boolean[] reportExpanded = new boolean[0];
+    private float reportListTop;
+    private float reportListBottom;
+    private String reportTitle = "";
+    private String reportCounts = "";
+    private String reportTarget = "";
+    private String reportSummary = "";
+    private String reportFilterText = "";
+    private String reportNotice = "";
+    private long reportNoticeUntil;
+
+    /** 同类别 + 同材料合并成一行；坐标在展开后逐条列出。 */
+    private static final class ReportGroup {
+        final int index;
+        final String category;
+        final String name;
+        final int color;
+        final List<BlockPos> coords = new ArrayList<>();
+        final ItemStack icon;
+        final String detail;
+
+        ReportGroup(int index, String category, String name, int color, ItemStack icon, String detail) {
+            this.index = index;
+            this.category = category;
+            this.name = name;
+            this.color = color;
+            this.icon = icon;
+            this.detail = detail;
+        }
+    }
+
     // ────────────────────────────── 命中表（构造期静态预分配）
     private final List<Hit> shellHits = new ArrayList<>();
     private final List<Hit> layerHits = new ArrayList<>();
@@ -227,9 +280,19 @@ public final class TerminalV3Screen extends Screen {
     private final P painter;
 
     public TerminalV3Screen(InteractionHand hand, boolean preview) {
+        this(hand, preview, null);
+    }
+
+    /** 聊天报告链接专用入口：新终端界面直接落在完整报告页，不再打开旧版三页终端。 */
+    public TerminalV3Screen(@Nullable ShanhaiTerminalReport report) {
+        this(null, false, report);
+    }
+
+    private TerminalV3Screen(InteractionHand hand, boolean preview, @Nullable ShanhaiTerminalReport report) {
         super(Component.literal("哦鲸鲸终端"));
         this.hand = hand;
         this.preview = preview;
+        this.reportPage = report;
         this.painter = new P(null);
         this.brandSeqTail = " SYS.VER " + modVersion();
         this.bootSubText = "SIGNATURE VERIFY · v" + modVersion();
@@ -462,7 +525,9 @@ public final class TerminalV3Screen extends Screen {
         // 窗口 resize 会再次走 init()：启动序列只播一次，不能因为改窗口大小重播。
         if (this.openedAt == 0L) {
             this.openedAt = System.nanoTime();
-            if (noBoot) {
+            if (noBoot || reportPage != null) {
+                // 报告链接直接展示内容，不播启动序列。
+                this.openedAt -= 2_000_000_000L;
                 bootDone = true;
                 skipAt = 0f;
             }
@@ -489,6 +554,11 @@ public final class TerminalV3Screen extends Screen {
         if (mc.player != null) {
             playerName = mc.player.getGameProfile().getName();
             operatorText = playerName + " · OPERATOR";
+        }
+        // 聊天链接报告：不依赖手持终端物品，直接把报告铺到新终端界面上。
+        if (reportPage != null) {
+            applyReport(reportPage);
+            buildReportGroups(reportPage);
         }
         if (preview) return;
         ItemStack stack = heldStack();
@@ -601,6 +671,350 @@ public final class TerminalV3Screen extends Screen {
                 boundAeText = boundAeText.substring(0, boundAeText.indexOf(' ') + 1) + coords;
             }
         }
+    }
+
+    // ────────────────────────────── 完整报告页
+
+    private void buildReportGroups(ShanhaiTerminalReport r) {
+        reportGroups.clear();
+        reportCategories.clear();
+        java.util.LinkedHashMap<Long, ReportGroup> grouped = new java.util.LinkedHashMap<>();
+        List<ShanhaiTerminalReport.Category> cats = r.categories();
+        List<Component> names = r.names();
+        List<List<net.minecraft.world.item.Item>> icons = r.icons();
+        List<Component> details = r.details();
+        for (ShanhaiTerminalReport.Line line : r.lines()) {
+            int ci = line.category();
+            int ni = line.name();
+            if (ci < 0 || ci >= cats.size() || ni < 0 || ni >= names.size()) continue;
+            long key = ((long) ci << 32) | (ni & 0xFFFFFFFFL);
+            ReportGroup group = grouped.get(key);
+            if (group == null) {
+                String category = stripColorCodes(cats.get(ci).label().getString());
+                String name = TerminalFonts.clip(Fam.SANS, 12f,
+                        stripColorCodes(names.get(ni).getString()), 610f);
+                ItemStack icon = ItemStack.EMPTY;
+                if (ni < icons.size() && !icons.get(ni).isEmpty()) {
+                    icon = new ItemStack(icons.get(ni).get(0));
+                }
+                String detail = ni < details.size()
+                        ? TerminalFonts.clip(Fam.SANS, 10f,
+                        stripColorCodes(details.get(ni).getString()), 980f)
+                        : "";
+                group = new ReportGroup(reportGroups.size(), category, name,
+                        cats.get(ci).color() & 0xFFFFFF, icon, detail);
+                grouped.put(key, group);
+                reportGroups.add(group);
+                if (!reportCategories.contains(category)) reportCategories.add(category);
+            }
+            group.coords.add(line.pos());
+        }
+        reportExpanded = new boolean[reportGroups.size()];
+        if (reportExpanded.length > 0) reportExpanded[0] = true;
+        reportFilter = -1;
+        reportScroll = 0;
+        String type = r.type().name().toLowerCase(java.util.Locale.ROOT);
+        reportTitle = Component.translatable(
+                "gui.gtlmodular.whale_terminal.report.title_" + type).getString();
+        int[] c = r.counts();
+        reportCounts = switch (r.type()) {
+            case SCAN -> Component.translatable("gui.gtlmodular.whale_terminal.report.counts_scan",
+                    at(c, 0), at(c, 1), at(c, 2), at(c, 3), at(c, 4)).getString();
+            case BUILD -> Component.translatable("gui.gtlmodular.whale_terminal.report.counts_build",
+                    at(c, 0), at(c, 1), at(c, 2)).getString();
+            case CRAFT -> Component.translatable("gui.gtlmodular.whale_terminal.report.counts_craft",
+                    at(c, 0), at(c, 1), at(c, 2), at(c, 3)).getString();
+            case MODULES -> Component.translatable("gui.gtlmodular.whale_terminal.report.counts_modules",
+                    at(c, 0)).getString();
+        };
+        reportTarget = r.target().equals(BlockPos.ZERO) ? ""
+                : Component.translatable("gui.gtlmodular.whale_terminal.report.target",
+                fmtPos(r.target())).getString();
+        reportSummary = TerminalFonts.clip(Fam.SANS, 11f,
+                stripColorCodes(r.summary().getString()), REPORT_W - 34f);
+        rebuildReportVisible();
+    }
+
+    private static int at(int[] values, int index) {
+        return index >= 0 && index < values.length ? Math.max(0, values[index]) : 0;
+    }
+
+    private void rebuildReportVisible() {
+        reportVisible.clear();
+        for (ReportGroup group : reportGroups) {
+            if (reportFilter < 0
+                    || (reportFilter < reportCategories.size()
+                    && reportCategories.get(reportFilter).equals(group.category))) {
+                reportVisible.add(group);
+            }
+        }
+        rebuildReportFilterText();
+        reportScroll = Math.max(0, Math.min(reportScroll, maxReportScroll()));
+    }
+
+    private void rebuildReportFilterText() {
+        if (reportFilter < 0 || reportFilter >= reportCategories.size()) {
+            reportFilterText = Component.translatable(
+                    "gui.gtlmodular.whale_terminal.report.filter_all",
+                    reportPage == null ? 0 : reportPage.lines().size()).getString();
+            return;
+        }
+        String category = reportCategories.get(reportFilter);
+        int count = 0;
+        for (ReportGroup group : reportGroups) {
+            if (category.equals(group.category)) count += group.coords.size();
+        }
+        reportFilterText = Component.translatable(
+                "gui.gtlmodular.whale_terminal.report.filter", category, count).getString();
+    }
+
+    private void cycleReportFilter() {
+        reportFilter = reportCategories.isEmpty() ? -1
+                : (reportFilter + 2) % (reportCategories.size() + 1) - 1;
+        rebuildReportVisible();
+    }
+
+    private float reportGroupHeight(ReportGroup group) {
+        float h = REPORT_ROW_H;
+        if (reportExpanded[group.index]) {
+            if (!group.detail.isEmpty()) h += 20f;
+            h += Math.min(group.coords.size(), 64) * 18f;
+        }
+        return h;
+    }
+
+    private int maxReportScroll() {
+        float total = 0f;
+        for (ReportGroup group : reportVisible) total += reportGroupHeight(group);
+        return Math.max(0, Math.round(total - (reportListBottom - reportListTop)));
+    }
+
+    private void drawReportPage(P p) {
+        p.rect(0f, 0f, W, H, 0x66111214);
+
+        float x = REPORT_X;
+        float y = REPORT_Y;
+        float w = REPORT_W;
+        float h = REPORT_H;
+        p.rect(x, y, w, h, CARD);
+        p.outline(x, y, w, h, INK);
+        cornerBrackets(p, x, y, w, h);
+
+        p.rect(x + 1f, y + 1f, w - 2f, 56f, INK);
+        p.tb(Fam.MONO, 10f, "REPORT // 完整报告", x + REPORT_PAD, y + 10f, 1.8f, LIME);
+        p.tm(Fam.SANS, 19f, reportTitle, x + REPORT_PAD, y + 26f, 0f, INVERSE, true);
+        reportButton(p, x + w - REPORT_PAD - REPORT_HEADER_CLOSE_W, y + 13f,
+                REPORT_HEADER_CLOSE_W, 30f, "× 关闭", true);
+
+        p.tm(Fam.SANS, 11f, reportCounts, x + REPORT_PAD, y + 66f, 0f, MUTE);
+        if (!reportTarget.isEmpty()) {
+            p.tm(Fam.MONO, 10f, reportTarget, x + REPORT_PAD, y + 84f, 0.6f, MUTE);
+        }
+        if (!reportSummary.isEmpty()) {
+            p.tm(Fam.SANS, 11f, reportSummary, x + REPORT_PAD, y + 101f, 0f, INK);
+        }
+
+        reportListTop = y + 126f;
+        reportListBottom = REPORT_BTN_Y - 12f;
+        p.hline(x + REPORT_PAD, x + w - REPORT_PAD, reportListTop - 20f, LINE);
+        p.t(Fam.MONO, 9f, "类别", x + 44f, reportListTop - 15f, 1.2f, MUTE);
+        p.t(Fam.MONO, 9f, "材料 / 说明", x + 200f, reportListTop - 15f, 1.2f, MUTE);
+        p.t(Fam.MONO, 9f, "数量", x + w - REPORT_PAD - 360f, reportListTop - 15f, 1.2f, MUTE);
+        p.t(Fam.MONO, 9f, "坐标", x + w - REPORT_PAD - 330f, reportListTop - 15f, 1.2f, MUTE);
+        p.hline(x + REPORT_PAD, x + w - REPORT_PAD, reportListTop - 2f, LINE);
+
+        int sx1 = Math.round(originX + (x + REPORT_PAD) * scale);
+        int sy1 = Math.round(originY + reportListTop * scale);
+        int sx2 = Math.round(originX + (x + w - REPORT_PAD) * scale);
+        int sy2 = Math.round(originY + reportListBottom * scale);
+        p.g.enableScissor(sx1, sy1, sx2, sy2);
+        float rowY = reportListTop - reportScroll;
+        for (ReportGroup group : reportVisible) {
+            float rowH = reportGroupHeight(group);
+            if (rowY + rowH >= reportListTop && rowY <= reportListBottom) {
+                drawReportRow(p, group, x, w, rowY);
+            }
+            rowY += rowH;
+        }
+        p.g.disableScissor();
+
+        if (reportPage != null && reportPage.omitted() > 0) {
+            p.tm(Fam.SANS, 10f, Component.translatable(
+                    "gui.gtlmodular.whale_terminal.report.omitted", reportPage.omitted()).getString(),
+                    x + REPORT_PAD, reportListBottom + 2f, 0f, MUTE);
+        }
+
+        float by = REPORT_BTN_Y;
+        float bx = x + REPORT_PAD;
+        reportButton(p, bx, by, REPORT_COPY_W, REPORT_BTN_H,
+                Component.translatable("gui.gtlmodular.whale_terminal.report.copy_all").getString(), false);
+        bx += REPORT_COPY_W + 10f;
+        reportButton(p, bx, by, REPORT_BOX_W, REPORT_BTN_H,
+                Component.translatable("gui.gtlmodular.whale_terminal.report.show_boxes").getString(), false);
+        bx += REPORT_BOX_W + 10f;
+        reportButton(p, bx, by, REPORT_FILTER_W, REPORT_BTN_H, reportFilterText, false);
+        reportButton(p, x + w - REPORT_PAD - REPORT_CLOSE_W, by, REPORT_CLOSE_W, REPORT_BTN_H,
+                Component.translatable("gui.gtlmodular.whale_terminal.close").getString(), true);
+
+        if (!reportNotice.isEmpty() && System.currentTimeMillis() < reportNoticeUntil) {
+            float nw = wm(Fam.SANS, 10f, reportNotice, 0f) + 20f;
+            p.rect(x + REPORT_PAD, by - 28f, nw, 20f, INK);
+            p.tm(Fam.SANS, 10f, reportNotice, x + REPORT_PAD + 10f, by - 23f, 0f, INVERSE);
+        }
+    }
+
+    private void drawReportRow(P p, ReportGroup group, float x, float w, float y) {
+        boolean hover = mouseX >= x + REPORT_PAD && mouseX < x + w - REPORT_PAD
+                && mouseY >= y && mouseY < y + REPORT_ROW_H;
+        if (hover) p.rect(x + REPORT_PAD, y, w - 2f * REPORT_PAD, REPORT_ROW_H, COBALT05);
+        p.rect(x + REPORT_PAD, y + 8f, 3f, 18f, 0xFF000000 | group.color);
+
+        boolean open = reportExpanded[group.index];
+        p.t(Fam.MONO, 11f, open ? "−" : "+", x + 25f, y + 10f, 0f, INK);
+        p.tm(Fam.SANS, 11f, group.category, x + 44f, y + 9f, 0f, MUTE);
+        drawItemIcon(p, group.icon, x + 176f, y + 9f, 16f);
+        p.tm(Fam.SANS, 12f, group.name, x + 200f, y + 8f, 0f, INK);
+        String count = "×" + group.coords.size();
+        p.tmr(Fam.MONO, 11f, count, x + w - REPORT_PAD - 360f, y + 9f, 0f, INK, true);
+        String coord = open && !group.coords.isEmpty() ? fmtPos(group.coords.get(0)) : "—";
+        p.t(Fam.MONO, 9f, coord, x + w - REPORT_PAD - 330f, y + 10f, 0.4f, MUTE);
+
+        float yy = y + REPORT_ROW_H;
+        if (open) {
+            if (!group.detail.isEmpty()) {
+                p.tm(Fam.SANS, 10f, group.detail, x + 200f, yy + 2f, 0f, MUTE);
+                yy += 20f;
+            }
+            for (int i = 0; i < group.coords.size() && i < 64; i++) {
+                p.hline(x + 200f, x + 206f, yy + 7f, LINE24);
+                p.vline(x + 200f, yy + 7f, yy + 14f, LINE24);
+                p.t(Fam.MONO, 9f, fmtPos(group.coords.get(i)), x + 212f, yy + 3f, 0.4f, MUTE);
+                yy += 18f;
+            }
+        }
+        p.hline(x + REPORT_PAD, x + w - REPORT_PAD, y + REPORT_ROW_H - 1f, LINE2);
+    }
+
+    private void reportButton(P p, float x, float y, float w, float h, String label, boolean fill) {
+        boolean hover = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+        if (fill) {
+            p.rect(x, y, w, h, INK);
+            p.outline(x, y, w, h, hover ? LIME : INK);
+        } else {
+            p.rect(x, y, w, h, hover ? LIME16 : PAPER);
+            p.outline(x, y, w, h, hover ? COBALT : INK);
+        }
+        p.tcb(Fam.SANS, 11f, label, x + w * 0.5f, y + (h - 13f) * 0.5f + 1f,
+                0f, fill ? INVERSE : INK);
+    }
+
+    private static String fmtPos(BlockPos pos) {
+        return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
+    }
+
+    private static String stripColorCodes(String s) {
+        if (s == null || s.indexOf('§') < 0) return s == null ? "" : s;
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '§' && i + 1 < s.length()) {
+                i++;
+                continue;
+            }
+            sb.append(ch);
+        }
+        return sb.toString();
+    }
+
+    private void setReportNotice(String text) {
+        reportNotice = text;
+        reportNoticeUntil = System.currentTimeMillis() + 2500L;
+    }
+
+    private void copyReport() {
+        StringBuilder sb = new StringBuilder();
+        int count = 0;
+        for (ReportGroup group : reportVisible) {
+            for (BlockPos pos : group.coords) {
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(fmtPos(pos));
+                count++;
+            }
+        }
+        Minecraft.getInstance().keyboardHandler.setClipboard(sb.toString());
+        setReportNotice(Component.translatable(
+                "gui.gtlmodular.whale_terminal.report.copied", count).getString());
+    }
+
+    private void showReportBoxes() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        List<com.gtlmodular.network.ShanhaiStructureHighlightPacket.Marker> markers = new ArrayList<>();
+        for (ReportGroup group : reportVisible) {
+            for (BlockPos pos : group.coords) {
+                if (markers.size() >= 4096) break;
+                if (pos.equals(BlockPos.ZERO)) continue;
+                markers.add(new com.gtlmodular.network.ShanhaiStructureHighlightPacket.Marker(
+                        pos, group.color));
+            }
+        }
+        if (markers.isEmpty()) {
+            setReportNotice(Component.translatable(
+                    "gui.gtlmodular.whale_terminal.report.boxes_none").getString());
+            return;
+        }
+        com.gtlmodular.client.ShanhaiStructureHighlightClient.highlightAsync(
+                mc.level.dimension(), System.currentTimeMillis() + 30_000L, markers);
+        setReportNotice(Component.translatable(
+                "gui.gtlmodular.whale_terminal.report.boxes_shown", markers.size(), 30).getString());
+    }
+
+    /** 报告页优先接管点击：整页是模态，不再落到下面的终端控件。 */
+    private void clickReport(float x, float y) {
+        if (inRect(x, y, REPORT_X + REPORT_W - REPORT_PAD - REPORT_HEADER_CLOSE_W,
+                REPORT_Y + 13f, REPORT_HEADER_CLOSE_W, 30f)) {
+            onClose();
+            return;
+        }
+        float by = REPORT_BTN_Y;
+        float bx = REPORT_X + REPORT_PAD;
+        if (inRect(x, y, bx, by, REPORT_COPY_W, REPORT_BTN_H)) {
+            copyReport();
+            return;
+        }
+        bx += REPORT_COPY_W + 10f;
+        if (inRect(x, y, bx, by, REPORT_BOX_W, REPORT_BTN_H)) {
+            showReportBoxes();
+            return;
+        }
+        bx += REPORT_BOX_W + 10f;
+        if (inRect(x, y, bx, by, REPORT_FILTER_W, REPORT_BTN_H)) {
+            cycleReportFilter();
+            return;
+        }
+        if (inRect(x, y, REPORT_X + REPORT_W - REPORT_PAD - REPORT_CLOSE_W,
+                by, REPORT_CLOSE_W, REPORT_BTN_H)) {
+            onClose();
+            return;
+        }
+        if (y < reportListTop || y >= reportListBottom
+                || x < REPORT_X + REPORT_PAD || x > REPORT_X + REPORT_W - REPORT_PAD) {
+            return;
+        }
+        float rowY = reportListTop - reportScroll;
+        for (ReportGroup group : reportVisible) {
+            float rowH = reportGroupHeight(group);
+            if (y >= rowY && y < rowY + REPORT_ROW_H) {
+                reportExpanded[group.index] = !reportExpanded[group.index];
+                reportScroll = Math.max(0, Math.min(reportScroll, maxReportScroll()));
+                return;
+            }
+            rowY += rowH;
+        }
+    }
+
+    private static boolean inRect(float x, float y, float rx, float ry, float rw, float rh) {
+        return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
     }
 
     // ────────────────────────────── 绘制
@@ -720,6 +1134,10 @@ public final class TerminalV3Screen extends Screen {
     private void drawOverlays() {
         P p = painter;
         p.a = 1f;
+        if (reportPage != null) {
+            drawReportPage(p);
+            return;
+        }
         if (replaceOpen) drawReplacePanel(p);
         if (upgradeOpen && upgradeState != null) {
             TerminalUpgradePanel.drawPanel(p, upgradeState);
@@ -1205,6 +1623,10 @@ public final class TerminalV3Screen extends Screen {
             skipBoot();
             if (stillVeiled) return true;
         }
+        if (reportPage != null) {
+            clickReport(x, y);
+            return true;
+        }
         // HTML document click：点面板外（且不是展开入口）自动收起；命中元素自己的处理器照常执行。
         boolean closeOutside = replaceOpen && !insideReplacePanel(x, y)
                 && !(x >= RAIL_X && x <= RAIL_X + RAIL_W
@@ -1270,6 +1692,11 @@ public final class TerminalV3Screen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
+        if (reportPage != null) {
+            reportScroll = (int) Math.max(0, Math.min(maxReportScroll(),
+                    reportScroll - delta * REPORT_ROW_H));
+            return true;
+        }
         if (replaceOpen) return false;
         float x = (float) ((mx - originX) / scale);
         float y = (float) ((my - originY) / scale);
@@ -1297,6 +1724,10 @@ public final class TerminalV3Screen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (reportPage != null && keyCode == 256) {
+            onClose();
+            return true;
+        }
         if (!bootDone && (keyCode == 256 || keyCode == 257)) {
             // 原型只响应 Esc / Enter 跳过启动，且不触发其它按键逻辑
             skipBoot();

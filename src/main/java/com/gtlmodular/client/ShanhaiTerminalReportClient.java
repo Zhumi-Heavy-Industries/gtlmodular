@@ -5,7 +5,7 @@ package com.gtlmodular.client;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import com.gtlmodular.client.gui.terminal.print.TerminalScreen;
+import com.gtlmodular.client.gui.terminal.print.TerminalV3Screen;
 import com.gtlmodular.common.item.terminal.ShanhaiTerminalReport;
 
 import net.minecraft.ChatFormatting;
@@ -32,7 +32,7 @@ public final class ShanhaiTerminalReportClient {
             }
             return;
         }
-        minecraft.setScreen(new TerminalScreen(report));
+        minecraft.setScreen(new TerminalV3Screen(report));
     }
 
     /** 最近一次结构扫描报告；终端预览按钮使用。 */
@@ -68,7 +68,7 @@ public final class ShanhaiTerminalReportClient {
             }
             return true;
         }
-        minecraft.setScreen(new TerminalScreen(report));
+        minecraft.setScreen(new TerminalV3Screen(report));
         return true;
     }
 
