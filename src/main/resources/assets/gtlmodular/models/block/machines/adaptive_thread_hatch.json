@@ -1,0 +1,7 @@
+{
+  "parent": "gtceu:block/overlay/front_emissive",
+  "textures": {
+    "overlay": "gtlmodular:block/machines/thread_hatch_adaptive/overlay_front_active",
+    "overlay_emissive": "gtlmodular:block/machines/thread_hatch_adaptive/overlay_front_active_emissive"
+  }
+}

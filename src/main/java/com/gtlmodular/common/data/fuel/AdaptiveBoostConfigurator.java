@@ -23,12 +23,14 @@ public final class AdaptiveBoostConfigurator implements IFancyConfigurator {
     private final ItemStackTransfer accelerateSlot;
     private final ItemStackTransfer overclockSlot;
     private final ItemStackTransfer parallelSlot;
+    private final ItemStackTransfer threadSlot;
 
     public AdaptiveBoostConfigurator(ItemStackTransfer accelerateSlot, ItemStackTransfer overclockSlot,
-                                     ItemStackTransfer parallelSlot) {
+                                     ItemStackTransfer parallelSlot, ItemStackTransfer threadSlot) {
         this.accelerateSlot = accelerateSlot;
         this.overclockSlot = overclockSlot;
         this.parallelSlot = parallelSlot;
+        this.threadSlot = threadSlot;
     }
 
     @Override
@@ -50,6 +52,8 @@ public final class AdaptiveBoostConfigurator implements IFancyConfigurator {
         group.addWidget(new SlotWidget(overclockSlot, 0, 46, 24, true, true));
         group.addWidget(new LabelWidget(9, 42, "gtlmodular.adaptive_hatch.gui.parallel"));
         group.addWidget(new SlotWidget(parallelSlot, 0, 8, 58, true, true));
+        group.addWidget(new LabelWidget(47, 42, "gtlmodular.adaptive_hatch.gui.thread"));
+        group.addWidget(new SlotWidget(threadSlot, 0, 46, 58, true, true));
         return group;
     }
 }

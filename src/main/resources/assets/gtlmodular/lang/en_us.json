@@ -1737,5 +1737,10 @@
   "block.gtlmodular.adaptive_parallel_hatch": "§eAdaptive Parallel Hatch",
   "gtlmodular.adaptive_hatch.tooltip.parallel.type": "Parallel",
   "gtlmodular.adaptive_hatch.tooltip.parallel": "%s §7Tier §f%s§7 Parallel §f%s",
-  "gtlmodular.adaptive_hatch.ui.status.parallel": "Status: %s\nTier: %s / Parallel: %s"
+  "gtlmodular.adaptive_hatch.ui.status.parallel": "Status: %s\nTier: %s / Parallel: %s",
+  "gtlmodular.adaptive_hatch.gui.thread": "Threads",
+  "block.gtlmodular.adaptive_thread_hatch": "§eAdaptive Thread Hatch",
+  "gtlmodular.adaptive_hatch.tooltip.thread.type": "Threads",
+  "gtlmodular.adaptive_hatch.tooltip.thread": "%s §7Tier §f%s§7 Threads §f%s",
+  "gtlmodular.adaptive_hatch.ui.status.thread": "Status: %s\nTier: %s / Threads: %s"
 }
