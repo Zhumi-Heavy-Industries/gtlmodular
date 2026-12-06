@@ -74,7 +74,21 @@ public final class GTLModular {
         modBus.addGenericListener(com.gregtechceu.gtceu.api.recipe.GTRecipeType.class,
                 com.gtlmodular.common.data.woodfactory.WoodFactoryRecipeTypes::onRecipeTypeRegisterEvent);
 
+        // ★ 2026-12-06：原初版 ADD（gtladditions-3.3-fix15）缺失的两张配方表
+        //   gtceu:star_core_stripper / gtceu:space_ore_processor —— 3.3.1Custom 才有。
+        //   缺表时本地注册等价 GTRecipeType（3.3.1Custom 的 IO 语义逐项照抄），
+        //   否则模块 B（猪咪黑奴挖矿机）/ 模块 C（猪咪撕咬炼矿机）会在 GTLModularMachines 里直接 return。
+        //   已存在（装了 3.3.1Custom）则原样沿用、不覆盖。
+        modBus.addGenericListener(com.gregtechceu.gtceu.api.recipe.GTRecipeType.class,
+                com.gtlmodular.common.compat.AddFallbackRecipeTypes::onRecipeTypeRegisterEvent);
+        //   星核剥离表若由本模组补建，则在 GT 动态数据包清空/填充之后（LOWEST）追加 3.3.1Custom 原有的
+        //   gtladditions:for_stargate 配方（原 SkyTearsAndGregHeart.init，按 enableSkyBlokeMode 开关）。
+        modBus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,
+                com.gtlmodular.common.compat.AddFallbackRecipeTypes::onAddPackFinders);
+
         // ★ 2026-10-01：**天基矿石处理厂（gtceu:space_ore_processor）配方镜像**（v2，第二轮）。
+        //   注意：本镜像只负责配方内容；上面 AddFallbackRecipeTypes 保证类型在 fix15 上存在，
+        //   否则 ServerStartedEvent 时会因「目标配方表未注册」而跳过。
         //   起因：gtladditions 分支 3.2.8Custom_SubSpace-fix2 自带的复制逻辑
         //   （RecipesModify.initSpaceOreProcessor() → INTEGRATED_ORE_PROCESSOR.onRecipeBuild{…copyFrom…}）
         //   与我们的 v1 复制逻辑（同样挂 onRecipeBuild）实机都是「挂载成功但回调一次未触发」：
