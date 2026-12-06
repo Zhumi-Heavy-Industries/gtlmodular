@@ -1,140 +1,664 @@
 package com.gtlmodular.client.gui.terminal.print;
 
+import java.io.File;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.lwjgl.stb.STBTTFontinfo;
+import org.lwjgl.stb.STBTruetype;
+
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.client.gui.terminal.print.TerminalTheme.Fam;
+import com.mojang.blaze3d.font.TrueTypeGlyphProvider;
+import com.mojang.blaze3d.platform.TextureUtil;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.font.FontSet;
+import net.minecraft.resources.ResourceLocation;
 
 /**
- * 终端文字管线：全部走 Minecraft 内置字体（{@link Font}）。
+ * 终端字体管线：把 TTF 直接烘成 {@link FontSet}（不经过资源包 font json），按「字体族 + 设计字号」缓存。
  *
- * <p>历史版本为了复刻网页设计稿的 STSong / Georgia / Consolas，用 AWT 把系统 TTF 烘成
- * ARGB 小贴图再逐 texel 1:1 blit。那条路在真实窗口缩放下会被二次采样，整屏发虚，
- * 而且贴图数量随字号/颜色/文本爆炸。
+ * <p>设计稿用的是浏览器里的一套字：中文落到 STSong（华文宋体）、拉丁衬线是 Georgia、等宽是 Consolas。
+ * Minecraft 没有字号参数，所以每个设计字号单独烘一个 FontSet —— 这也是 5/6px 微标能清晰的前提。
  *
- * <p>现在统一交给原版字体渲染（{@code GuiGraphics.drawString}），清晰度交给 ModernFix；
- * 设计字号按「原版 9px 行高 = 1em」换算：{@code scale = size / 9}。
- *
- * <p>约定：所有公开 API 的 {@code y} 都是<b>行顶</b>（原版 {@code drawString} 的 y 语义），
- * {@code size} 是设计稿 px 字号；宽度一律用 {@code Font.width(...) × scale}，
- * 绘制与度量同源，右对齐/居中不会再错位。
+ * <p>字体来源优先级：本机 Windows 字体（与设计稿像素级同源）→ 模组内置 OFL 子集 → 原版字体兜底。
  */
 public final class TerminalFonts {
 
     private TerminalFonts() {}
 
-    /** 原版字体的逻辑行高（1 倍缩放时的 em 高度）。 */
-    private static final float UNIT = 9f;
+    private static final Map<Long, Font> CACHE = new HashMap<>();
+    private static final Map<String, java.nio.ByteBuffer> TTF = new HashMap<>();
+    private static final Map<String, FontSet> SETS = new HashMap<>();
+    private static final Map<Font, FontSet> FONT_SETS = new java.util.IdentityHashMap<>();
+    private static boolean logged;
+
+    // ── AWT 直绘：MC 的 TTF 图集是单通道，某些渲染路径会把字形当黑色纹理，
+    //    导致白字/钴蓝字全变黑。这里直接用系统 TTF 烘成 ARGB 小贴图再 blit，
+    //    颜色、字形都与设计稿一致；按 (族,字号,颜色,文本) 缓存，LRU 512。
+    private record Key(Fam fam, int sizeQ, int color, String text, boolean bold) {}
+    private static final class Tex {
+        final ResourceLocation rl; final int w, h, tw, th;
+        /** 描边贴图四周的留白（设计像素）：blit 时要往回退这么多，调用方传的坐标才是字形盒左上。 */
+        final int pad;
+        Tex(ResourceLocation rl, int w, int h, int tw, int th) { this(rl, w, h, tw, th, 0); }
+        Tex(ResourceLocation rl, int w, int h, int tw, int th, int pad) {
+            this.rl = rl; this.w = w; this.h = h; this.tw = tw; this.th = th; this.pad = pad;
+        }
+    }
+    private static final Map<Key, Tex> TEX = new java.util.LinkedHashMap<>(128, 0.75f, true);
+    private static final Map<Fam, java.awt.Font> AWTF = new java.util.EnumMap<>(Fam.class);
+    private static final Map<Fam, java.awt.Font> AWTF_BOLD = new java.util.EnumMap<>(Fam.class);
+    private record OKey(Fam fam, int px, int color, String text, int strokeQ) {}
+    private static final Map<OKey, Tex> OTEX = new java.util.LinkedHashMap<>(64, 0.75f, true);
+    private static int texSeq;
+    private static java.awt.image.BufferedImage probeImg;
+    private static java.awt.Graphics2D probeG;
+    private record WKey(Fam fam, int px, String text, boolean bold) {}
+    private static final Map<WKey, Float> AW = new java.util.LinkedHashMap<>(256, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<WKey, Float> eldest) {
+            return size() > 4096;
+        }
+    };
 
     /**
      * 纸张当前的整体缩放（{@code TerminalScreen.scale}，最小窗口时 &lt; 1）。
-     * 现在只用于 {@link TerminalIcons} 的图标按物理像素烘焙；文字已不再依赖它。
+     *
+     * <p>文字最终落在屏幕上的物理尺寸 = 设计字号 × GUI 缩放 × 纸张缩放。
+     * 只按 GUI 缩放烘焙时，窗口不够大（纸张被缩到 0.8 左右）就会把已烘好的字形
+     * 再缩采样一次，整屏字看着发糊。这里把纸张缩放也算进超采样倍率，做到 1:1 上屏。</p>
      */
     private static float sheetScale = 1f;
 
-    /** 由渲染入口每帧同步；缺省 1。 */
+    /** 由 {@code TerminalScreen.render} 每帧同步；缺省 1 表示不额外超采样。 */
     public static void setSheetScale(float s) {
         sheetScale = (s > 0f && s < 8f) ? s : 1f;
     }
 
-    /** 每个设计像素对应的物理像素数（GUI 缩放 × 纸张缩放），供图标烘焙使用。 */
+    /** 每个设计像素对应的物理像素数（可能是小数：GUI 缩放 × 纸张缩放）。 */
     public static float deviceScale() {
         float gs = Math.max(1f, Math.min(4f, (float) Minecraft.getInstance().getWindow().getGuiScale()));
         return gs * sheetScale;
     }
 
-    private static Font mcFont() {
-        return Minecraft.getInstance().font;
+    private static java.awt.Font awtFont(Fam fam, int px) {
+        java.awt.Font base = AWTF.get(fam);
+        if (base == null) {
+            String file = pickFile(fam);
+            if (file == null) return null;
+            try {
+                base = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.File(file));
+            } catch (Throwable t) {
+                return null;
+            }
+            AWTF.put(fam, base);
+        }
+        return base.deriveFont((float) px);
     }
 
-    /** 设计字号 → 原版字体缩放（原版行高 9px = 1em）。 */
-    private static float scaleOf(float size) {
-        return Math.max(1f, size) / UNIT;
+    /**
+     * 加粗字重：STXIHEI 没有粗体面，{@code deriveFont(BOLD)} 会走 Java2D 的合成粗体
+     * （同一字形偏移叠印），11px 屏上就是「发虚 + 重影」。这里优先换一份真实粗体文件。
+     */
+    private static java.awt.Font awtBoldFont(Fam fam, int px) {
+        java.awt.Font base = AWTF_BOLD.get(fam);
+        if (base == null) {
+            String file = pickBoldFile(fam);
+            if (file != null) {
+                try {
+                    base = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.File(file));
+                    AWTF_BOLD.put(fam, base);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        if (base == null) {
+            java.awt.Font regular = awtFont(fam, px);
+            return regular == null ? null : regular.deriveFont(java.awt.Font.BOLD);
+        }
+        return base.deriveFont((float) px);
+    }
+
+    private static String pickBoldFile(Fam fam) {
+        String[] candidates = switch (fam) {
+            case SANS -> new String[]{"C:/Windows/Fonts/Dengb.ttf", "C:/Windows/Fonts/simhei.ttf"};
+            case MONO -> new String[]{"C:/Windows/Fonts/consolab.ttf", "C:/Windows/Fonts/courbd.ttf"};
+            case SERIF -> new String[]{"C:/Windows/Fonts/georgiab.ttf", "C:/Windows/Fonts/timesbd.ttf"};
+            case CN -> new String[]{"C:/Windows/Fonts/simsun.ttc"};
+            case DISPLAY -> TerminalTheme.DISPLAY_FONTS;
+            case DISPLAY_LIGHT -> new String[]{"C:/Windows/Fonts/Dengb.ttf", "C:/Windows/Fonts/simhei.ttf"};
+            case SERIF_IT -> new String[]{"C:/Windows/Fonts/georgiab.ttf", "C:/Windows/Fonts/timesbd.ttf"};
+        };
+        for (String path : candidates) {
+            if (!new File(path).isFile()) continue;
+            if (path.toLowerCase().endsWith(".ttc")) continue;
+            return path;
+        }
+        return null;
+    }
+
+    /** AWT 实际字宽（设计像素）；AWT 不可用时返回 -1。排版必须与绘制同源。 */
+    private static float awtWidth(Fam fam, float size, String text) {
+        return awtWidth(fam, size, text, false);
+    }
+
+    private static float awtWidth(Fam fam, float size, String text, boolean bold) {
+        if (text == null || text.isEmpty()) return 0f;
+        // 与 drawAwt 同源：按实际物理像素密度取整烘焙，再折回设计像素。
+        float e = deviceScale();
+        int px = Math.max(2, Math.round(size * e));
+        WKey wkey = new WKey(fam, px, text, bold);
+        Float cached = AW.get(wkey);
+        if (cached != null) return cached;
+        java.awt.Font af = bold ? awtBoldFont(fam, px) : awtFont(fam, px);
+        if (af == null) return -1f;
+        try {
+            if (probeG == null) {
+                probeImg = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                probeG = probeImg.createGraphics();
+            }
+            probeG.setFont(af);
+            float w = probeG.getFontMetrics().stringWidth(text) / e;
+            AW.put(wkey, w);
+            return w;
+        } catch (Throwable t) {
+            return -1f;
+        }
+    }
+
+    // 绕过 ModernUI：它的 mixin 接管了 Font.drawInBatch / StringSplitter。
+    // 这里直接反射调用原版私有的 renderText 与包私有的 getFontSet，用我们自己的 FontSet 绘制/量宽。
+    private static java.lang.reflect.Method RENDER_TEXT;
+    private static java.lang.reflect.Method GET_FONT_SET;
+
+    static {
+        for (java.lang.reflect.Method m : Font.class.getDeclaredMethods()) {
+            Class<?>[] p = m.getParameterTypes();
+            if (m.getReturnType() == float.class && p.length == 10
+                    && p[0] == String.class && p[5] == org.joml.Matrix4f.class
+                    && p[6] == net.minecraft.client.renderer.MultiBufferSource.class
+                    && p[7] == Font.DisplayMode.class) {
+                try {
+                    m.setAccessible(true);
+                    RENDER_TEXT = m;
+                } catch (Throwable ignored) {
+                }
+            }
+            if (p.length == 1 && p[0] == ResourceLocation.class
+                    && m.getReturnType() == FontSet.class) {
+                try {
+                    m.setAccessible(true);
+                    GET_FONT_SET = m;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    private static boolean colorWarned;
+    private static boolean awtLogged;
+    private static boolean awtFailed;
+
+    private static void rawDraw(GuiGraphics g, Fam fam, float size, String text, float x, float y, int color) {
+        rawDrawBold(g, fam, size, text, x, y, color, false);
+    }
+
+    /** bold=true 走真字重（AWT BOLD）单次绘制，不再叠印两遍。 */
+    private static void rawDrawBold(GuiGraphics g, Fam fam, float size, String text,
+                                    float x, float y, int color, boolean bold) {
+        if (text.isEmpty()) return;
+        // ★ 不再把墨色单独踢到 MC 字体路径。
+        //
+        // 旧逻辑是「0x1F2427 走 MC 字体省贴图」，但 MC 的 drawString 与 AWT 烘焙贴图
+        // 的垂直基准不同，同一条基线上会得出不同的字形位置：于是「配置 [0/8]」
+        // 「[00] 主界面」「复制全部」这些同行里，墨色字与钴蓝/灰字总是错开几个像素。
+        // 现在统一走 AWT（同一份 ascent+descent 贴图、同一个 y = 字形顶），从根上消除错位。
+        if (drawAwt(g, fam, size, text, x, y, color, bold)) return;
+        // 兜底：AWT 不可用时才走原版 Font
+        rawDrawMc(g, of(fam, size), text, x, y, size, color);
+    }
+
+    /** AWT 路径是否已经失败（用于黑底按钮的兜底配色）。 */
+    public static boolean awtFailed() {
+        return awtFailed;
     }
 
     private static boolean shaderWarned;
 
-    /**
-     * 其它渲染路径（AWT 图标烘焙等）可能残留非白 shaderColor，原版字体会被整体染色，
-     * 画字前复位一次。
-     */
     private static void ensureWhiteShaderColor() {
         float[] sc = com.mojang.blaze3d.systems.RenderSystem.getShaderColor();
         if (sc[0] < 0.99f || sc[1] < 0.99f || sc[2] < 0.99f || sc[3] < 0.99f) {
             if (!shaderWarned) {
                 shaderWarned = true;
-                GTLModular.LOGGER.warn("[TerminalFonts] 画字前残留 shaderColor={}, {}, {}, {}，已复位为白",
+                GTLModular.LOGGER.warn("[TerminalFonts] AWT 前残留 shaderColor={}, {}, {}, {}，已复位为白",
                         sc[0], sc[1], sc[2], sc[3]);
             }
             com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         }
     }
 
-    /**
-     * 原版字体单次绘制：{@code y} = 行顶，{@code size} = 设计字号。
-     *
-     * <p>加粗用「同串偏移 1 个字体像素再画一遍」，与原版 {@code §l} 的描红宽度一致；
-     * 不做额外顶点/光照偏移。
-     */
-    private static void drawVanilla(GuiGraphics g, String text, float x, float y,
-                                    float size, int color, boolean bold) {
-        if (text == null || text.isEmpty()) return;
-        Font font = mcFont();
-        if (font == null) return;
-        ensureWhiteShaderColor();
-        float s = scaleOf(size);
-        g.pose().pushPose();
+    /** 用 AWT 烘一张小贴图再 blit，彻底绕开 MC 图集的颜色问题。 */
+    private static boolean drawAwt(GuiGraphics g, Fam fam, float size, String text, float x, float y, int color) {
+        return drawAwt(g, fam, size, text, x, y, color, false);
+    }
+
+    private static boolean drawAwt(GuiGraphics g, Fam fam, float size, String text, float x, float y, int color, boolean bold) {
         try {
-            g.pose().translate(x, y, 0f);
-            g.pose().scale(s, s, 1f);
-            g.drawString(font, text, 0, 0, color, false);
-            if (bold) {
-                g.drawString(font, text, 1, 0, color, false);
+            ensureWhiteShaderColor();
+            // 按「实际物理像素密度」烘焙：deviceScale 可能是小数（如 1.33），
+            // 图集就按 1.33 倍直接生成，上屏时再逐 texel 1:1 画；不再先按整数倍烘、
+            // 再整体放大/缩小（那一步会二次采样，是整屏发虚的根）。
+            float e = deviceScale();
+            int px = Math.max(2, Math.round(size * e));
+            Key key = new Key(fam, px, color, text, bold);
+            Tex tex = TEX.get(key);
+            if (tex == null) {
+                java.awt.Font base = AWTF.get(fam);
+                if (base == null) {
+                    String file = pickFile(fam);
+                    if (file == null) {
+                        return false; // 该字族缺文件时只回退该族，不影响其它文字
+                    }
+                    base = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.File(file));
+                    AWTF.put(fam, base);
+                }
+                java.awt.Font af = bold ? awtBoldFont(fam, px) : base.deriveFont((float) px);
+                if (af == null) return false;
+                java.awt.image.BufferedImage probe = new java.awt.image.BufferedImage(1, 1,
+                        java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D pg = probe.createGraphics();
+                pg.setFont(af);
+                java.awt.FontMetrics fm = pg.getFontMetrics();
+                pg.dispose();
+
+                // 贴图尺寸直接就是物理像素尺寸，上屏 1 texel = 1 物理像素。
+                int finalW = Math.max(1, fm.stringWidth(text));
+                int finalH = Math.max(1, fm.getAscent() + fm.getDescent());
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(finalW, finalH,
+                        java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D g2 = img.createGraphics();
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                        java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS,
+                        java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+                g2.setFont(af);
+                g2.setColor(new java.awt.Color(color, true));
+                g2.drawString(text, 0, Math.round(fm.getAscent()));
+                g2.dispose();
+
+                com.mojang.blaze3d.platform.NativeImage ni =
+                        new com.mojang.blaze3d.platform.NativeImage(
+                                com.mojang.blaze3d.platform.NativeImage.Format.RGBA, finalW, finalH, false);
+                // 批量取 ARGB，避免逐像素 getRGB 的色彩模型转换（首帧主要开销之一）
+                int[] argbPixels = ((java.awt.image.DataBufferInt)
+                        img.getRaster().getDataBuffer()).getData();
+                int idx = 0;
+                for (int yy = 0; yy < finalH; yy++) {
+                    for (int xx = 0; xx < finalW; xx++) {
+                        int argb = argbPixels[idx++];
+                        int a = (argb >>> 24) & 0xFF;
+                        int r = (argb >>> 16) & 0xFF;
+                        int gg = (argb >>> 8) & 0xFF;
+                        int b = argb & 0xFF;
+                        ni.setPixelRGBA(xx, yy, (a << 24) | (b << 16) | (gg << 8) | r);
+                    }
+                }
+                net.minecraft.client.renderer.texture.DynamicTexture dyn =
+                        new net.minecraft.client.renderer.texture.DynamicTexture(ni);
+                // 必须关掉双线性：DynamicTexture 默认 blur=true，文字贴图被线性采样后
+                // 笔画边缘会被抹成半灰，1:1 上屏也发糊（这是"字体模糊"的主因）。
+                dyn.setFilter(false, false);
+                ResourceLocation rl = Minecraft.getInstance().getTextureManager()
+                        .register("gtl_term_" + (texSeq++), dyn);
+                tex = new Tex(rl, finalW, finalH, finalW, finalH);
+                if (TEX.size() > 2048) {
+                    var it = TEX.entrySet().iterator();
+                    if (it.hasNext()) {
+                        Tex old = it.next().getValue();
+                        it.remove();
+                        Minecraft.getInstance().getTextureManager().release(old.rl);
+                    }
+                }
+                TEX.put(key, tex);
+                if (!awtLogged) {
+                    awtLogged = true;
+                    GTLModular.LOGGER.info("[TerminalFonts] AWT 文字就绪：{} {}px texture {}x{}", fam, px, finalW, finalH);
+                }
             }
-        } finally {
-            g.pose().popPose();
+            // 1:1 上屏：把当前姿态切成「物理像素」单位再 blit。
+            // 纸张画布是 design px × scale（scale 常为小数），若直接在 design 坐标系里
+            // 用 tex.w/tex.h 拉伸贴图，非整数缩放必然把字形重采样 ⇒ 整屏发虚。
+            // 这里 push 一层 1/deviceScale 的姿态：外层 design→物理 = deviceScale，
+            // 内层再乘 1/deviceScale ⇒ 本地 1 单位 = 1 物理像素；贴图按自身 texel 尺寸
+            // 绘制就是逐像素 1:1，落点吸附到整数物理像素。
+            int dx = Math.round(x * e);
+            int dy = Math.round(y * e);
+            g.pose().pushPose();
+            g.pose().translate(dx / e, dy / e, 0f);
+            g.pose().scale(1f / e, 1f / e, 1f);
+            try {
+                g.blit(tex.rl, 0, 0, tex.tw, tex.th, 0f, 0f, tex.tw, tex.th, tex.tw, tex.th);
+            } finally {
+                g.pose().popPose();
+            }
+            return true;
+        } catch (Throwable t) {
+            awtFailed = true;
+            if (!colorWarned) {
+                colorWarned = true;
+                GTLModular.LOGGER.warn("[TerminalFonts] AWT 文字失败，回退 MC 字体: {}", t.toString());
+            }
+            return false;
+        }
+    }
+
+    /** 空心描边文字（SVG text stroke 的等价实现）：只用字形轮廓 + 描边，不填充。 */
+    public static void drawOutlined(GuiGraphics g, Fam fam, float size, String text,
+                                    float x, float y, int color, float stroke) {
+        if (text == null || text.isEmpty()) return;
+        try {
+            ensureWhiteShaderColor();
+            // 超大字号（镜像 N 900）只按 1x 烘：opacity 0.06 的水印，放大不影响观感，
+            // 但能把 729px 的轮廓贴图降到 243px，首帧少几十毫秒。
+            // 同 drawAwt：按实际物理像素密度烘焙，不再先取整倍率再放大。
+            float e = size >= 150f ? 1f : deviceScale();
+            int px = Math.max(2, Math.round(size * e));
+            int strokeQ = Math.max(1, Math.round(stroke * e * 10f));
+            OKey key = new OKey(fam, px, color, text, strokeQ);
+            Tex tex = OTEX.get(key);
+            if (tex == null) {
+                java.awt.Font af = awtFont(fam, px);
+                if (af == null) {
+                    drawAwt(g, fam, size, text, x, y, color);
+                    return;
+                }
+                java.awt.font.FontRenderContext frc =
+                        new java.awt.font.FontRenderContext(null, true, true);
+                java.awt.font.GlyphVector gv = af.createGlyphVector(frc, text);
+                java.awt.Shape shape = gv.getOutline();
+                java.awt.geom.Rectangle2D b = shape.getBounds2D();
+                float sw = Math.max(0.6f, stroke * e);
+                int pad = (int) Math.ceil(sw) + 2;
+                int finalW = Math.max(1, (int) Math.ceil(b.getWidth()) + pad * 2);
+                int finalH = Math.max(1, (int) Math.ceil(b.getHeight()) + pad * 2);
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(finalW, finalH,
+                        java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D g2 = img.createGraphics();
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                        java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.translate(pad - b.getX(), pad - b.getY());
+                g2.setColor(new java.awt.Color(color, true));
+                g2.setStroke(new java.awt.BasicStroke(sw));
+                g2.draw(shape);
+                g2.dispose();
+                int[] argb = ((java.awt.image.DataBufferInt) img.getRaster().getDataBuffer()).getData();
+                com.mojang.blaze3d.platform.NativeImage ni =
+                        new com.mojang.blaze3d.platform.NativeImage(
+                                com.mojang.blaze3d.platform.NativeImage.Format.RGBA, finalW, finalH, false);
+                int idx = 0;
+                // 必须按贴图真实尺寸 finalW×finalH 遍历：图像是按 finalW 定宽分配的行序。
+                for (int yy = 0; yy < finalH; yy++) {
+                    for (int xx = 0; xx < finalW; xx++) {
+                        int c = argb[idx++];
+                        int a = (c >>> 24) & 0xFF, r = (c >>> 16) & 0xFF, gg = (c >>> 8) & 0xFF, bb = c & 0xFF;
+                        ni.setPixelRGBA(xx, yy, (a << 24) | (bb << 16) | (gg << 8) | r);
+                    }
+                }
+                net.minecraft.client.renderer.texture.DynamicTexture dyn =
+                        new net.minecraft.client.renderer.texture.DynamicTexture(ni);
+                dyn.setFilter(false, false); // 同 drawAwt：描边更要保持硬边，否则轮廓糊成一团
+                ResourceLocation rl = Minecraft.getInstance().getTextureManager()
+                        .register("gtl_term_outline_" + (texSeq++), dyn);
+                // pad 以「物理像素」记，上屏时直接按物理像素回退字形盒左上。
+                tex = new Tex(rl, finalW, finalH, finalW, finalH, pad);
+                OTEX.put(key, tex);
+            }
+            // 同 drawAwt：切到物理像素单位再 1:1 贴图，避免非整数缩放把描边重采样。
+            float oe = deviceScale();
+            int odx = Math.round(x * oe) - tex.pad;
+            int ody = Math.round(y * oe) - tex.pad;
+            g.pose().pushPose();
+            g.pose().translate(odx / oe, ody / oe, 0f);
+            g.pose().scale(1f / oe, 1f / oe, 1f);
+            try {
+                g.blit(tex.rl, 0, 0, tex.tw, tex.th, 0f, 0f, tex.tw, tex.th, tex.tw, tex.th);
+            } finally {
+                g.pose().popPose();
+            }
+        } catch (Throwable t) {
+            drawAwt(g, fam, size, text, x, y, color);
+        }
+    }
+
+    /**
+     * 原反射路径：仅在 AWT 不可用时兜底。
+     *
+     * <p>不再做基线补偿。{@code drawString} 的 {@code y} 是基线，字形本来就画在基线以上，
+     * 而本项目语义是「{@code y} = 字形顶」；两条路径不可能完全一致，
+     * 所以正常渲染一律走 AWT，这里只是「字不能丢」的最后一道防线。</p>
+     */
+    private static void rawDrawMc(GuiGraphics g, Font font, String text, float x, float y, float size, int color) {
+        if (text.isEmpty()) return;
+        float[] sc = com.mojang.blaze3d.systems.RenderSystem.getShaderColor();
+        if (sc[0] < 0.99f || sc[1] < 0.99f || sc[2] < 0.99f || sc[3] < 0.99f) {
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        }
+        if (RENDER_TEXT != null) {
+            try {
+                RENDER_TEXT.invoke(font, text, x, y, color, false,
+                        g.pose().last().pose(), g.bufferSource(), Font.DisplayMode.NORMAL, 0xF000F0, 0);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        g.drawString(font, text, x, y, color, false);
+    }
+
+    private static FontSet setOf(Font font) {
+        if (font == null) return null;
+        FontSet cached = FONT_SETS.get(font);
+        if (cached != null) return cached;
+        if (GET_FONT_SET != null) {
+            try {
+                Object set = GET_FONT_SET.invoke(font, new ResourceLocation("minecraft", "default"));
+                if (set instanceof FontSet fs) {
+                    FONT_SETS.put(font, fs);
+                    return fs;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    /** 字宽：优先走自己 FontSet 的字形 advance，绕开 ModernUI 的 StringSplitter。 */
+    private static float advance(Font font, String text) {
+        FontSet set = setOf(font);
+        if (set != null) {
+            float w = 0;
+            int i = 0;
+            while (i < text.length()) {
+                int cp = text.codePointAt(i);
+                var info = set.getGlyphInfo(cp, false);
+                if (info != null) w += info.getAdvance();
+                i += Character.charCount(cp);
+            }
+            return w;
+        }
+        return font.width(text);
+    }
+
+    /** 设计稿字号 → STBTT 字号（1.0 = 1 设计像素）。 */
+    private static long cacheKey(Fam fam, float size) {
+        return ((long) fam.ordinal() << 32) | (Float.floatToIntBits(size) & 0xFFFFFFFFL);
+    }
+
+    public static Font of(Fam fam, float size) {
+        long key = cacheKey(fam, size);
+        Font cached = CACHE.get(key);
+        if (cached != null) return cached;
+        Font font = load(fam, size, fam.name() + "|" + size);
+        CACHE.put(key, font);
+        return font;
+    }
+
+    /** 单码点 advance（不创建字符串，绕开 ModernUI 的 StringSplitter）。 */
+    private static float advanceOf(Font font, int cp) {
+        FontSet set = setOf(font);
+        if (set != null) {
+            var info = set.getGlyphInfo(cp, false);
+            return info == null ? 0f : info.getAdvance();
+        }
+        return font.width(new String(Character.toChars(cp)));
+    }
+
+    private static Font load(Fam fam, float size, String key) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getTextureManager() == null) return null;
+        Font fallback = mc.font;
+        try {
+            String file = pickFile(fam);
+            if (file == null) {
+                warnOnce("找不到 " + fam + " 字体文件，回退原版字体");
+                return fallback;
+            }
+            ByteBuffer data = TTF.get(file);
+            if (data == null) {
+                data = read(file);
+                if (data != null) TTF.put(file, data);
+            }
+            if (data == null) {
+                warnOnce("读取 " + file + " 失败，回退原版字体");
+                return fallback;
+            }
+            STBTTFontinfo info = STBTTFontinfo.malloc();
+            if (!STBTruetype.stbtt_InitFont(info, data)) {
+                warnOnce(file + " 不是有效 TTF，回退原版字体");
+                return fallback;
+            }
+            float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
+            float oversample = Math.max(1f, Math.min(4f, gs));
+            TrueTypeGlyphProvider provider =
+                    new TrueTypeGlyphProvider(data, info, size, oversample, 0f, 0f, "");
+            ResourceLocation id = new ResourceLocation(GTLModular.MOD_ID,
+                    "terminal/" + fam.name().toLowerCase() + "_" + key.replace('.', '_').replace('|', '_'));
+            FontSet set = new FontSet(mc.getTextureManager(), id);
+            set.reload(java.util.List.of(provider));
+            SETS.put(key, set);
+            Font font = new Font(name -> set, false);
+            return font;
+        } catch (Throwable t) {
+            warnOnce("字体烘焙失败（" + fam + "@" + size + "）：" + t);
+            return fallback;
+        }
+    }
+
+    private static void warnOnce(String message) {
+        if (logged) return;
+        logged = true;
+        org.slf4j.LoggerFactory.getLogger("gtlmodular-terminal-ui").warn("[哦鲸鲸终端] {}", message);
+    }
+
+    /** 本机字体优先；没有就用模组内置字体。 */
+    private static String pickFile(Fam fam) {
+        String[] candidates = switch (fam) {
+            case CN -> TerminalTheme.CN_FONTS;
+            case SERIF -> TerminalTheme.SERIF_FONTS;
+            case SERIF_IT -> TerminalTheme.SERIF_IT_FONTS;
+            case MONO -> TerminalTheme.MONO_FONTS;
+            case SANS -> TerminalTheme.SANS_FONTS;
+            case DISPLAY -> TerminalTheme.DISPLAY_FONTS;
+            case DISPLAY_LIGHT -> TerminalTheme.DISPLAY_LIGHT_FONTS;
+        };
+        for (String path : candidates) {
+            if (!new File(path).isFile()) continue;
+            // TTC（simsun.ttc）STBTT 不认，跳过
+            if (path.toLowerCase().endsWith(".ttc")) continue;
+            return path;
+        }
+        return null;
+    }
+
+    private static ByteBuffer read(String path) {
+        try (InputStream in = new java.io.FileInputStream(path)) {
+            ByteBuffer buf = TextureUtil.readResource(in);
+            buf.flip();
+            return buf;
+        } catch (Exception e) {
+            return null;
         }
     }
 
     // ────────────────────────────── 文本绘制
 
-    /** 普通绘制；{@code y} 就是设计稿里的文字行顶。 */
-    public static void draw(GuiGraphics g, Fam fam, float size, String text, float x, float y, int color) {
-        drawVanilla(g, text, x, y, size, color, false);
-    }
-
-    /** 墨色文字：原版字体路径，与 {@link #draw} 同一条管线（保留方法名给旧调用点）。 */
+    /** 墨色文字走 MC 字体：省掉大量 AWT 小贴图（环上铭文每帧上百个字），颜色本来就是深墨。 */
     public static void drawInkMc(GuiGraphics g, Fam fam, float size, String text,
                                  float x, float y, int color) {
-        drawVanilla(g, text, x, y, size, color, false);
+        Font font = of(fam, size);
+        if (font != null) rawDrawMc(g, font, text, x, y, size, color);
     }
 
-    /** 带字距绘制（设计稿 63 处 letter-spacing）：逐字 advance 后追加字距。 */
+    public static float width(Fam fam, float size, String text) {
+        float aw = awtWidth(fam, size, text);
+        if (aw >= 0) return aw;
+        Font font = of(fam, size);
+        return font == null ? 0f : advance(font, text);
+    }
+
+    public static float trackedWidth(Fam fam, float size, String text, float tracking) {
+        Font font = of(fam, size);
+        if (font == null) return 0f;
+        Font cn = null;
+        float w = 0f;
+        int i = 0;
+        while (i < text.length()) {
+            int cp = text.codePointAt(i);
+            int n = Character.charCount(cp);
+            String one = new String(Character.toChars(cp));
+            // 与 drawTracked 保持一致：CJK 字符绘制时会被换成 CN 字族，
+            // 量宽必须用同一字族；否则中文标签的底色条会比实际文字窄一半
+            // （实机截图里「显示方块」蓝底只盖住了「显示方」）。
+            Fam use = isCjk(cp) ? Fam.CN : fam;
+            if (use == Fam.CN && cn == null) cn = of(Fam.CN, size);
+            Font f = (use == Fam.CN && cn != null) ? cn : font;
+            float aw = awtWidth(use, size, one);
+            w += (aw >= 0 ? aw : advance(f, one)) + tracking;
+            i += n;
+        }
+        return w - tracking;
+    }
+
+    /** 普通绘制；{@code y} 就是设计稿里的文字 top。 */
+    public static void draw(GuiGraphics g, Fam fam, float size, String text, float x, float y, int color) {
+        Font font = of(fam, size);
+        if (font == null) return;
+        rawDraw(g, fam, size, text, x, y, color);
+    }
+
+    /** 带字距绘制（设计稿 63 处 letter-spacing）。 */
     public static void drawTracked(GuiGraphics g, Fam fam, float size, String text,
                                    float x, float y, float tracking, int color) {
-        drawTrackedRun(g, size, text, x, y, tracking, color, false);
+        drawTrackedRun(g, fam, size, text, x, y, tracking, color, false);
     }
 
-    private static void drawTrackedRun(GuiGraphics g, float size, String text,
+    private static void drawTrackedRun(GuiGraphics g, Fam fam, float size, String text,
                                        float x, float y, float tracking, int color, boolean bold) {
-        if (text == null || text.isEmpty()) return;
-        Font font = mcFont();
+        Font font = of(fam, size);
         if (font == null) return;
-        if (tracking == 0f) {
-            // 无字距时整串一次提交，省掉逐字 pushPose/popPose。
-            drawVanilla(g, text, x, y, size, color, bold);
-            return;
-        }
-        float s = scaleOf(size);
         float cx = x;
         int i = 0;
         while (i < text.length()) {
             int cp = text.codePointAt(i);
             String ch = new String(Character.toChars(cp));
-            drawVanilla(g, ch, cx, y, size, color, bold);
-            cx += font.width(ch) * s + tracking;
+            Fam use = isCjk(cp) ? Fam.CN : fam;
+            rawDrawBold(g, use, size, ch, cx, y, color, bold);
+            float aw = awtWidth(use, size, ch, bold);
+            cx += (aw >= 0 ? aw : advanceOf(font, cp)) + tracking;
             i += Character.charCount(cp);
         }
     }
@@ -145,7 +669,7 @@ public final class TerminalFonts {
         draw(g, fam, size, text, centerX - width(fam, size, text) / 2f, y, color);
     }
 
-    /** 混排居中（原版字体自带 CJK 回退，混排与单字体同路径）。 */
+    /** 混排居中（按钮中文用）。 */
     public static void drawCenteredMixed(GuiGraphics g, Fam fam, float size, String text,
                                          float centerX, float y, int color) {
         drawMixed(g, fam, size, text, centerX - mixedWidth(fam, size, text, 0f) / 2f, y, 0f, color);
@@ -166,43 +690,24 @@ public final class TerminalFonts {
     /** 竖排（writing-mode: vertical-rl），逐字下移。 */
     public static void drawVertical(GuiGraphics g, Fam fam, float size, String text,
                                     float x, float y, float tracking, int color) {
-        if (text == null || text.isEmpty()) return;
-        Font font = mcFont();
+        Font font = of(fam, size);
         if (font == null) return;
-        float s = scaleOf(size);
         float cy = y;
         int i = 0;
         while (i < text.length()) {
             int cp = text.codePointAt(i);
             String ch = new String(Character.toChars(cp));
-            drawVanilla(g, ch, x, cy, size, color, false);
-            cy += font.width(ch) * s + tracking;
+            rawDraw(g, fam, size, ch, x, cy, color);
+            cy += advanceOf(font, cp) + tracking;
             i += Character.charCount(cp);
         }
     }
 
-    /** 套印式加粗：同一行偏移 0.45px 再画一遍（设计稿的双打/600 字重的等价做法）。 */
+    /** 套印式加粗：同一行偏移 0.4px 再画一遍（设计稿的双打/600 字重的等价做法）。 */
     public static void drawHeavy(GuiGraphics g, Fam fam, float size, String text,
                                  float x, float y, int color) {
         draw(g, fam, size, text, x, y, color);
         draw(g, fam, size, text, x + 0.45f, y, color);
-    }
-
-    /**
-     * 空心描边文字（SVG text stroke 的等价实现）。
-     *
-     * <p>原版字体没有轮廓 API，这里用四向偏移 + 正文叠出略粗的描边观感；
-     * 终端里的用例都是低透明度水印，重点是可读而非精确空心。
-     */
-    public static void drawOutlined(GuiGraphics g, Fam fam, float size, String text,
-                                    float x, float y, int color, float stroke) {
-        if (text == null || text.isEmpty()) return;
-        float s = Math.max(0.6f, stroke);
-        drawVanilla(g, text, x - s, y, size, color, false);
-        drawVanilla(g, text, x + s, y, size, color, false);
-        drawVanilla(g, text, x, y - s, size, color, false);
-        drawVanilla(g, text, x, y + s, size, color, false);
-        drawVanilla(g, text, x, y, size, color, false);
     }
 
     public static boolean isCjk(int cp) {
@@ -213,83 +718,130 @@ public final class TerminalFonts {
     }
 
     /**
-     * 混排绘制：原版字体本身就会把 CJK 回退到内置中文页，{@code fam} 只用于保持调用方签名。
+     * 混排绘制：ASCII 用请求的字体族（等宽/衬线），CJK 用中文衬线。
+     * 对应浏览器里 {@code --mono} 对中文的回退行为。
      */
     public static void drawMixed(GuiGraphics g, Fam fam, float size, String text,
                                  float x, float y, float tracking, int color) {
-        drawMixedRun(g, size, text, x, y, tracking, color, false);
+        drawMixedRun(g, fam, size, text, x, y, tracking, color, false, Fam.CN);
     }
 
-    /** v3 全屏终端用：保留 CJK 回退族参数（原版字体自动回退，忽略）。 */
+    /** v3 全屏终端用：混排时指定 CJK 回退族（设计稿是无衬线，不是旧版的宋体）。 */
     public static void drawMixed(GuiGraphics g, Fam fam, float size, String text,
                                  float x, float y, float tracking, int color, Fam cjkFam) {
-        drawMixedRun(g, size, text, x, y, tracking, color, false);
+        drawMixedRun(g, fam, size, text, x, y, tracking, color, false, cjkFam);
     }
 
-    private static void drawMixedRun(GuiGraphics g, float size, String text,
-                                     float x, float y, float tracking, int color, boolean bold) {
-        drawTrackedRun(g, size, text, x, y, tracking, color, bold);
+    private static void drawMixedRun(GuiGraphics g, Fam fam, float size, String text,
+                                     float x, float y, float tracking, int color, boolean bold,
+                                     Fam cjkFam) {
+        if (fam == Fam.CN) {
+            drawTrackedRun(g, Fam.CN, size, text, x, y, tracking, color, bold);
+            return;
+        }
+        Font latin = of(fam, size);
+        if (latin == null) return;
+        Font cn = null;
+        float cx = x;
+        int i = 0;
+        int n = text.length();
+        while (i < n) {
+            boolean cjk = isCjk(text.codePointAt(i));
+            int j = i;
+            StringBuilder run = new StringBuilder();
+            int count = 0;
+            while (j < n && isCjk(text.codePointAt(j)) == cjk) {
+                int cp = text.codePointAt(j);
+                run.appendCodePoint(cp);
+                j += Character.charCount(cp);
+                count++;
+            }
+            Font f = latin;
+            Fam runFam = fam;
+            if (cjk) {
+                if (cn == null) cn = of(cjkFam, size);
+                if (cn != null) f = cn;
+                runFam = cjkFam;
+            }
+            String runText = run.toString();
+            float aw = awtWidth(runFam, size, runText, bold);
+            float w = 0f;
+            if (aw < 0) {
+                for (int k = i; k < j; ) {
+                    int cp = text.codePointAt(k);
+                    w += advanceOf(f, cp);
+                    k += Character.charCount(cp);
+                }
+            } else {
+                w = aw;
+            }
+            rawDrawBold(g, runFam, size, runText, cx, y, color, bold);
+            cx += w + tracking * count;
+            i = j;
+        }
     }
 
     public static float mixedWidth(Fam fam, float size, String text, float tracking) {
-        return trackedWidth(fam, size, text, tracking);
+        return mixedWidth(fam, size, text, tracking, Fam.CN);
     }
 
-    /** v3 全屏终端用：CJK 回退族参数已忽略（原版字体单字体回退）。 */
+    /** v3 全屏终端用：混排宽度计算，CJK 回退族可指定。 */
     public static float mixedWidth(Fam fam, float size, String text, float tracking, Fam cjkFam) {
-        return trackedWidth(fam, size, text, tracking);
-    }
-
-    /**
-     * 混排 + 加粗：原版字体路径用「同串偏移 1 字体像素再画一遍」实现。
-     */
-    public static void drawMixedHeavy(GuiGraphics g, Fam fam, float size, String text,
-                                      float x, float y, float tracking, int color) {
-        drawMixedRun(g, size, text, x, y, tracking, color, true);
-    }
-
-    /** v3 全屏终端用：加粗混排 + 指定 CJK 回退族（忽略回退族）。 */
-    public static void drawMixedHeavy(GuiGraphics g, Fam fam, float size, String text,
-                                      float x, float y, float tracking, int color, Fam cjkFam) {
-        drawMixedRun(g, size, text, x, y, tracking, color, true);
-    }
-
-    // ────────────────────────────── 度量
-
-    public static float width(Fam fam, float size, String text) {
-        if (text == null || text.isEmpty()) return 0f;
-        Font font = mcFont();
-        return font == null ? 0f : font.width(text) * scaleOf(size);
-    }
-
-    public static float trackedWidth(Fam fam, float size, String text, float tracking) {
-        if (text == null || text.isEmpty()) return 0f;
-        Font font = mcFont();
-        if (font == null) return 0f;
-        float s = scaleOf(size);
+        if (fam == Fam.CN) return trackedWidth(Fam.CN, size, text, tracking);
+        Font latin = of(fam, size);
+        if (latin == null) return 0f;
         float w = 0f;
         int i = 0;
         while (i < text.length()) {
             int cp = text.codePointAt(i);
-            w += font.width(new String(Character.toChars(cp))) * s + tracking;
+            Font f = latin;
+            if (isCjk(cp)) {
+                Font cn = of(cjkFam, size);
+                if (cn != null) f = cn;
+            }
+            String one = new String(Character.toChars(cp));
+            float aw = awtWidth(f == null ? fam : (isCjk(cp) ? cjkFam : fam), size, one);
+            w += (aw >= 0 ? aw : advanceOf(f, cp)) + tracking;
             i += Character.charCount(cp);
         }
         return w - tracking;
     }
 
-    /** 按宽度截断（超出加 …），单次扫描。 */
+    /**
+     * 混排 + 加粗：用 AWT 真字重（{@link java.awt.Font#BOLD}）单次绘制。
+     *
+     * <p>原来是「同一串字画两遍、第二遍右移 0.4px」硬凑粗体，小字号（如 echo 行的 6.5px 数字）
+     * 两遍几乎完全重叠，直接糊成一个黑团，数字完全读不出来。改真字重后笔画清晰、宽度也可量。</p>
+     */
+    public static void drawMixedHeavy(GuiGraphics g, Fam fam, float size, String text,
+                                      float x, float y, float tracking, int color) {
+        drawMixedRun(g, fam, size, text, x, y, tracking, color, true, Fam.CN);
+    }
+
+    /** v3 全屏终端用：加粗混排 + 指定 CJK 回退族。 */
+    public static void drawMixedHeavy(GuiGraphics g, Fam fam, float size, String text,
+                                      float x, float y, float tracking, int color, Fam cjkFam) {
+        drawMixedRun(g, fam, size, text, x, y, tracking, color, true, cjkFam);
+    }
+
+    /** 按宽度截断（超出加 …），单次 advance 扫描，避免长材料名截断的 O(n²) 路径。 */
     public static String clip(Fam fam, float size, String text, float maxWidth) {
         if (text == null || text.isEmpty()) return "";
-        Font font = mcFont();
-        if (font == null) return text;
-        float s = scaleOf(size);
-        float ellipsisWidth = font.width("…") * s;
+        Font latin = of(fam, size);
+        if (latin == null) return text;
+        Font cn = fam == Fam.CN ? latin : null;
+        float ellipsisWidth = advanceOf(latin, '…');
         StringBuilder out = new StringBuilder(Math.min(text.length(), 64));
         float used = 0f;
         boolean clipped = false;
         for (int i = 0; i < text.length();) {
             int cp = text.codePointAt(i);
-            float advance = font.width(new String(Character.toChars(cp))) * s;
+            Font f = latin;
+            if (fam != Fam.CN && isCjk(cp)) {
+                if (cn == null) cn = of(Fam.CN, size);
+                if (cn != null) f = cn;
+            }
+            float advance = advanceOf(f, cp);
             if (used + advance + ellipsisWidth > maxWidth) {
                 clipped = true;
                 break;
@@ -300,17 +852,5 @@ public final class TerminalFonts {
         }
         if (!clipped) return text;
         return out.append('…').toString();
-    }
-
-    // ────────────────────────────── 兼容入口
-
-    /** 现在只有一个原版字体，{@code fam} / {@code size} 不再参与选择。 */
-    public static Font of(Fam fam, float size) {
-        return mcFont();
-    }
-
-    /** AWT 路径已移除，文字永远走原版字体，不再需要黑底按钮的兜底配色。 */
-    public static boolean awtFailed() {
-        return false;
     }
 }
