@@ -5,6 +5,7 @@ import com.gregtechceu.gtceu.api.data.RotationState;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility;
 import com.gregtechceu.gtceu.client.renderer.machine.OverlayTieredMachineRenderer;
+import com.gregtechceu.gtceu.client.renderer.machine.WorkableTieredHullMachineRenderer;
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.data.GTLModularMachines;
 import com.gtlmodular.common.data.thread.ThreadHatchMachines;
@@ -79,14 +80,16 @@ public final class AdaptiveBoostHatches {
         // ★ 自适配线程仓：挂线程仓同一条 PartAbility（THREAD_HATCH），
         //   现有结构谓词 / IThreadHatchPart 读取路径无需改一行即可识别。
         //   回退档位取 UV（与制造配方中间的 thread_hatch_uv 对齐），联网后由终端下发线程数。
+        //   外观：外壳与「自适配加速仓」一致（MAX 机壳），正面用线程仓自己的 front 贴图
+        //   （WorkableTieredHullMachineRenderer 的第二个参数是贴图基路径，不是模型路径）。
         ADAPTIVE_THREAD = GTLModularMachines.REGISTRATE
                 .machine("adaptive_thread_hatch",
                         holder -> new AdaptiveThreadHatchPartMachine(holder, GTValues.UV))
                 .rotationState(RotationState.ALL)
                 .abilities(ThreadHatchMachines.THREAD_HATCH)
-                .tier(GTValues.UV)
-                .renderer(() -> new OverlayTieredMachineRenderer(GTValues.UV,
-                        new ResourceLocation(GTLModular.MOD_ID, "block/machines/adaptive_thread_hatch")))
+                .tier(GTValues.MAX)
+                .renderer(() -> new WorkableTieredHullMachineRenderer(GTValues.MAX,
+                        new ResourceLocation(GTLModular.MOD_ID, "block/machines/thread_hatch/thread_hatch_mk1")))
                 .langValue("Adaptive Thread Hatch")
                 .register();
 
