@@ -68,10 +68,10 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
         return (int) total;
     }
 
-    /** 引擎实际使用的线程数：装线程仓就完全按仓，没装才用机器自己的固定值。 */
+    /** 引擎实际使用的线程数：装线程仓时取 {@code max(机器自身, 仓)}；没装仓沿用机器自己的固定值。 */
     default int effectiveThreads() {
         int hatch = threadHatchThreads();
-        return Math.max(1, hatch > 0 ? hatch : baseThreads());
+        return Math.max(1, hatch > 0 ? Math.max(hatch, baseThreads()) : baseThreads());
     }
 
     /** 线程仓「并行重复配方」：全部仓都允许才算允许；没装仓 ⇒ 允许（GTO 默认）。 */

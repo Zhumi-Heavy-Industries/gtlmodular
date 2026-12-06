@@ -1,0 +1,65 @@
+package com.gtlmodular.common.machine.thread;
+
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
+import org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic;
+
+/**
+ * 「机器自身线程数」与「线程仓线程数」的统一口径。
+ *
+ * <ul>
+ *   <li>没装线程仓 ⇒ <b>0</b>：没有本模组这套线程机制，机器按原生逻辑跑；</li>
+ *   <li>装了线程仓 ⇒ {@code max(机器自身线程数, 线程仓当前值之和)}。</li>
+ * </ul>
+ *
+ * <p>机器自身线程数：ADD 的 {@code MultipleRecipesMachine} 取它自己的 {@code getThread()}
+ * （默认 128）；gtlcore 的原生多配方机器取 64；其它机器没有自有基准，直接取仓值。
+ */
+public final class ThreadHatchQuota {
+
+    private ThreadHatchQuota() {
+    }
+
+    /** 结构里所有线程仓的当前设定值之和；没装 / 未成形 ⇒ 0。 */
+    public static int total(Object machine) {
+        if (!(machine instanceof IMultiController controller) || !controller.isFormed()) {
+            return 0;
+        }
+        long sum = 0L;
+        for (IMultiPart part : controller.getParts()) {
+            if (part instanceof IThreadHatchPart hatch) {
+                sum += Math.max(0, hatch.getThreads());
+                if (sum >= Integer.MAX_VALUE) {
+                    return Integer.MAX_VALUE;
+                }
+            }
+        }
+        return (int) sum;
+    }
+
+    /** 机器自身的线程数（不含线程仓）；没有自有基准时返回 0。 */
+    public static int ownThreads(Object machine) {
+        if (machine instanceof com.gtladd.gtladditions.api.machine.MultipleRecipesMachine multiple) {
+            return Math.max(0, multiple.getThread());
+        }
+        if (machine instanceof IRecipeLogicMachine logicMachine
+                && logicMachine.getRecipeLogic() instanceof MultipleRecipesLogic) {
+            return 64;
+        }
+        return 0;
+    }
+
+    /**
+     * 界面 / 引擎使用的线程数。
+     *
+     * @return 没装线程仓 ⇒ 0；否则 {@code max(机器自身, 线程仓)}
+     */
+    public static int effective(Object machine) {
+        int hatch = total(machine);
+        if (hatch <= 0) {
+            return 0;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, Math.max((long) hatch, ownThreads(machine)));
+    }
+}
