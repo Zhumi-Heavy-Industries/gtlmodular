@@ -26,6 +26,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,18 @@ public final class TerminalOrderService {
     /** 提交后临时样板要留到作业结束（GRAPH 的 replan 仍会查样板）；按 link/CPU/超时释放。 */
     private static final Map<UUID, HeldPattern> HELD = new ConcurrentHashMap<>();
     private static final long MAX_HOLD_TICKS = 12000L;
+
+    /**
+     * ECO（neoecoae）CPU 实现类的候选名：20.5.11 起挪进了 grid.crafting.execution.cpu，
+     * 旧版仍在 crafting.execution；{@code api.me.ECOCraftingCPU} 是两个版本都有的稳定基类。
+     */
+    private static final String[] ECO_CPU_CLASS_NAMES = {
+            "cn.dancingsnow.neoecoae.api.me.ECOCraftingCPU",
+            "cn.dancingsnow.neoecoae.grid.crafting.execution.cpu.ECOCraftingCPU",
+            "cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPU"
+    };
+    /** 惰性解析结果；空列表表示运行时没有 ECO。 */
+    private static volatile List<Class<?>> ecoCpuTypes;
 
     private static final class Session {
         final ServerPlayer player;
@@ -385,7 +398,7 @@ public final class TerminalOrderService {
             if (name.startsWith("appeng.me.cluster.implementations.CraftingCPUCluster")) {
                 // 标准 CPU：空闲的优先，忙的作为最后选择（submitJob 会报 CPU_BUSY）。
                 if (ae == null || (ae.isBusy() && !cpu.isBusy())) ae = cpu;
-            } else if (name.startsWith("cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPU")) {
+            } else if (isEcoCpu(cpu)) {
                 // ECO CPU：先排除 fake/占位 CPU，再按空闲优先挑。
                 if (!isDirectlySubmittable(cpu)) continue;
                 if (eco == null || (eco.isBusy() && !cpu.isBusy())) eco = cpu;
@@ -399,7 +412,7 @@ public final class TerminalOrderService {
         if (cpu == null) return false;
         String name = cpu.getClass().getName();
         if (name.startsWith("appeng.me.cluster.implementations.CraftingCPUCluster")) return true;
-        if (!name.startsWith("cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPU")) return false;
+        if (!isEcoCpu(cpu)) return false;
         // ECO 的 fake CPU 与网络已满载时用同一个“没在跑任务”的空壳；两者都不该被指定。
         // 真 CPU 在空闲时也会 isBusy()==false，所以改用底层 cluster 是否登记了它来判断。
         try {
@@ -412,6 +425,44 @@ public final class TerminalOrderService {
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return false;
         }
+    }
+
+    /** 判断一个 CPU 是否属于 ECO（neoecoae），兼容旧/新两个包路径。 */
+    private static boolean isEcoCpu(ICraftingCPU cpu) {
+        if (cpu == null) return false;
+        for (Class<?> type : ecoCpuTypes()) {
+            if (type.isInstance(cpu)) return true;
+        }
+        return false;
+    }
+
+    /** 惰性解析 ECO CPU 候选类；解析结果为空说明运行时没装 ECO。 */
+    private static List<Class<?>> ecoCpuTypes() {
+        List<Class<?>> cached = ecoCpuTypes;
+        if (cached != null) return cached;
+        synchronized (TerminalOrderService.class) {
+            if (ecoCpuTypes != null) return ecoCpuTypes;
+            ClassLoader cl = TerminalOrderService.class.getClassLoader();
+            List<Class<?>> resolved = new ArrayList<>(ECO_CPU_CLASS_NAMES.length);
+            for (String name : ECO_CPU_CLASS_NAMES) {
+                try {
+                    resolved.add(Class.forName(name, false, cl));
+                } catch (ClassNotFoundException | LinkageError ignored) {
+                    // 该 ECO 版本没有这个类名，继续尝试其它候选
+                }
+            }
+            if (resolved.isEmpty() && isNeoEcoAeLoaded()) {
+                // 只在装了 ECO 却认不出 CPU 时告警一次，避免刷屏；没装则安静跳过。
+                GTLModular.LOGGER.warn("[哦鲸鲸终端] 检测到 neoecoae 但未找到 ECOCraftingCPU 实现（尝试了 {}），ECO CPU 将无法识别",
+                        String.join(", ", ECO_CPU_CLASS_NAMES));
+            }
+            ecoCpuTypes = resolved;
+            return resolved;
+        }
+    }
+
+    private static boolean isNeoEcoAeLoaded() {
+        return net.minecraftforge.fml.ModList.get().isLoaded("neoecoae");
     }
 
     private static Component describeMissing(ICraftingPlan plan) {

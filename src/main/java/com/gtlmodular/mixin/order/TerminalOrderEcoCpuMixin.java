@@ -18,7 +18,11 @@ import java.util.Set;
  * ECO CPU 版订单收尾：ECO 使用自己的 ECOCraftingCPULogic，不会走标准
  * CraftingCpuLogic 的收尾逻辑；这里在 tick 末尾做同样的伪订单完成处理。
  */
-@Mixin(targets = "cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPULogic", remap = false)
+@Mixin(targets = {
+        // 20.5.11 起 Logic 随 CPU 一起挪进了 grid.crafting.execution.cpu；旧版仍在 crafting.execution。
+        "cn.dancingsnow.neoecoae.grid.crafting.execution.cpu.ECOCraftingCPULogic",
+        "cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPULogic"
+}, remap = false)
 public abstract class TerminalOrderEcoCpuMixin {
 
     @Shadow(remap = false)

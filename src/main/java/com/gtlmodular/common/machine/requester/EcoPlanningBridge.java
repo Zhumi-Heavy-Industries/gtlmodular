@@ -11,6 +11,7 @@ import net.minecraft.world.level.Level;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Method;
 import java.util.concurrent.Future;
 
 /**
@@ -87,24 +88,62 @@ final class EcoPlanningBridge {
         }
     }
 
+    /** ECOPlanningService 的类名候选：20.5.11 起挪进了 grid.crafting.planner，旧版在 crafting.planner。 */
+    private static final String[] PLANNER_CLASS_NAMES = {
+            "cn.dancingsnow.neoecoae.grid.crafting.planner.ECOPlanningService",
+            "cn.dancingsnow.neoecoae.crafting.planner.ECOPlanningService"
+    };
+
     /** 反射解析 ECO 的入口；类不存在则标记为不可用。 */
     private static boolean resolve() {
         if (available != null) return available;
+        ClassLoader cl = EcoPlanningBridge.class.getClassLoader();
+
+        Class<?> settingsClass;
+        Class<?> optionsClass;
         try {
-            ClassLoader cl = EcoPlanningBridge.class.getClassLoader();
-
-            Class<?> settingsClass = Class.forName(
+            settingsClass = Class.forName(
                     "cn.dancingsnow.neoecoae.api.me.network.ECOCraftingNetworkSettings", false, cl);
-            Class<?> optionsClass = Class.forName(
+            optionsClass = Class.forName(
                     "cn.dancingsnow.neoecoae.api.me.planning.ECOPlannerOptions", false, cl);
-            Class<?> plannerClass = Class.forName(
-                    "cn.dancingsnow.neoecoae.crafting.planner.ECOPlanningService", false, cl);
-            // begin(...) 声明的返回类型是 ECOPlanningService$Request，不是 Future；
-            // MethodHandle 查找对**声明类型**敏感，必须用真实类型，否则 NoSuchMethodException。
-            Class<?> requestClass = Class.forName(
-                    "cn.dancingsnow.neoecoae.crafting.planner.ECOPlanningService$Request", false, cl);
+        } catch (ClassNotFoundException | LinkageError e) {
+            available = false;
+            GTLModular.LOGGER.debug("[ME库存补充仓] 未检测到 ECO（neoecoae），使用 AE2 原生合成规划");
+            return false;
+        }
 
+        Class<?> plannerClass = null;
+        for (String name : PLANNER_CLASS_NAMES) {
+            try {
+                plannerClass = Class.forName(name, false, cl);
+                break;
+            } catch (ClassNotFoundException | LinkageError ignored) {
+                // 继续尝试下一个候选包路径
+            }
+        }
+        if (plannerClass == null) {
+            available = false;
+            if (ecoModLoaded()) {
+                GTLModular.LOGGER.warn("[ME库存补充仓] 检测到 neoecoae 但未找到 ECOPlanningService（尝试了 {}），规划走 AE2 原生",
+                        String.join(", ", PLANNER_CLASS_NAMES));
+            } else {
+                GTLModular.LOGGER.debug("[ME库存补充仓] 未检测到 ECO（neoecoae），使用 AE2 原生合成规划");
+            }
+            return false;
+        }
+
+        try {
             MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+
+            // begin(...) 的返回类型随 ECO 版本变化（旧版 Future，新版 Request），不能写死；
+            // 先按参数表取到真实 Method，再 unreflect + asType 统一成 Future 形状。
+            Method begin = findBegin(plannerClass, optionsClass);
+            if (begin == null) {
+                available = false;
+                GTLModular.LOGGER.warn("[ME库存补充仓] {} 缺少 begin(Level, IGrid, IActionSource, AEKey, long, CalculationStrategy, ECOPlannerOptions)，规划走 AE2 原生",
+                        plannerClass.getName());
+                return false;
+            }
 
             settingsOf = lookup.findStatic(settingsClass, "of",
                     MethodType.methodType(settingsClass, IGrid.class));
@@ -114,11 +153,7 @@ final class EcoPlanningBridge {
                     MethodType.methodType(boolean.class, IActionSource.class));
             optionsFrom = lookup.findStatic(optionsClass, "from",
                     MethodType.methodType(optionsClass, settingsClass));
-            planningBegin = lookup.findStatic(plannerClass, "begin",
-                    MethodType.methodType(requestClass,
-                            Level.class, IGrid.class, IActionSource.class,
-                            AEKey.class, long.class, CalculationStrategy.class, optionsClass))
-                    // 统一成 Future 形状，调用方不用关心 ECO 的 Request 类型。
+            planningBegin = lookup.unreflect(begin)
                     .asType(MethodType.methodType(Future.class,
                             Level.class, IGrid.class, IActionSource.class,
                             AEKey.class, long.class, CalculationStrategy.class, optionsClass));
@@ -127,8 +162,23 @@ final class EcoPlanningBridge {
             GTLModular.LOGGER.info("[ME库存补充仓] 已接入 ECO（neoecoae）计算子系统：规划与下单都走计算集群");
         } catch (Throwable t) {
             available = false;
-            GTLModular.LOGGER.debug("[ME库存补充仓] 未检测到 ECO（neoecoae），使用 AE2 原生合成规划");
+            GTLModular.LOGGER.warn("[ME库存补充仓] ECO（neoecoae）规划入口解析失败，退回 AE2 原生规划", t);
         }
         return available;
+    }
+
+    /** 按参数表找 begin，返回类型不参与匹配（不同 ECO 版本返回 Future 或 Request）。 */
+    private static Method findBegin(Class<?> plannerClass, Class<?> optionsClass) {
+        try {
+            return plannerClass.getMethod("begin",
+                    Level.class, IGrid.class, IActionSource.class,
+                    AEKey.class, long.class, CalculationStrategy.class, optionsClass);
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
+    private static boolean ecoModLoaded() {
+        return net.minecraftforge.fml.ModList.get().isLoaded("neoecoae");
     }
 }
