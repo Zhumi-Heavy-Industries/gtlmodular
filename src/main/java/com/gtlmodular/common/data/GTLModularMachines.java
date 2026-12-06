@@ -24,7 +24,6 @@ import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.api.registry.registrate.GTRegistrate;
-import com.gregtechceu.gtceu.common.data.GTCreativeModeTabs;
 import com.gregtechceu.gtceu.common.data.GTBlocks;
 import com.gregtechceu.gtceu.common.data.GTRecipeModifiers;
 import com.gregtechceu.gtceu.common.data.GTRecipeTypes;
@@ -76,8 +75,8 @@ public final class GTLModularMachines {
         // REGISTRATE.creativeModeTab(tab)（把 currentTab 设为本标签页）时才会填充。
         // 因此建完标签页后必须立刻把它设为“当前标签页”，后续机器条目才会出现在创造/JEI。
         CREATIVE_TAB = REGISTRATE.defaultCreativeTab(GTLModular.MOD_ID, builder -> {
-            builder.displayItems(
-                    new GTCreativeModeTabs.RegistrateDisplayItemsGenerator(GTLModular.MOD_ID, REGISTRATE));
+            // 机器页只收机器方块；普通物品 / 多方块舱室分到另外两个标签页。
+            builder.displayItems(GTLModularCreativeTabs::acceptMachines);
             builder.title(REGISTRATE.addLang("itemGroup",
                     new ResourceLocation(GTLModular.MOD_ID, "creative_tab"),
                     "更多实用设备-机器"));
