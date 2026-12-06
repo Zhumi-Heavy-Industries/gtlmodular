@@ -3,9 +3,15 @@ package com.gtlmodular.common.compat;
 import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
+import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
+import com.gregtechceu.gtceu.api.capability.recipe.RecipeCapability;
+import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
+import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.gui.GuiTextures;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeSerializer;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
+import com.gregtechceu.gtceu.api.recipe.content.Content;
+import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
 import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
 import com.gregtechceu.gtceu.common.data.GTSoundEntries;
@@ -13,15 +19,24 @@ import com.gregtechceu.gtceu.data.pack.GTDynamicDataPack;
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
 import com.gtlmodular.GTLModular;
 import com.lowdragmc.lowdraglib.gui.texture.ProgressTexture;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * 原初版 ADD（{@code gtladditions-3.3-fix15}）缺失的两张配方表的本地等价注册。
@@ -78,9 +93,29 @@ public final class AddFallbackRecipeTypes {
 
     private static final String GROUP_MULTIBLOCK = "multiblock";
 
+    /** 星核剥离多条配方的来源表：gtlcore 的「碎片世界收集」。 */
+    private static final ResourceLocation FRAGMENT_WORLD_COLLECTION_ID =
+            new ResourceLocation("gtceu", "fragment_world_collection");
+
+    /** 3.3.1Custom 星核剥离复制逻辑里的目标钻头 / 奇迹水晶 / 世界碎片物品 id。 */
+    private static final ResourceLocation TARGET_DRILL_ID =
+            new ResourceLocation("kubejs", "machine_casing_grinding_head");
+    private static final ResourceLocation MIRACLE_CRYSTAL_ID =
+            new ResourceLocation("gtlcore", "miracle_crystal");
+
+    /** 与 3.3.1Custom 一致：星核剥离配方统一 UHV 电压。 */
+    private static final long STAR_CORE_EUT = GTValues.VA[GTValues.UHV];
+
     private static boolean initialized;
     private static boolean createdStarCore;
     private static GTRecipeType starCoreStripper;
+    private static boolean fragmentHookInstalled;
+
+    private static Set<Item> exceptDrills;
+    private static Set<Item> worldFragments;
+    private static Item targetDrillItem;
+    private static Item miracleCrystalItem;
+    private static ContentModifier starCoreItemModifier;
 
     private AddFallbackRecipeTypes() {
     }
@@ -142,6 +177,194 @@ public final class AddFallbackRecipeTypes {
         GTRegistries.register(net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER,
                 type.registryName, new GTRecipeSerializer());
         GTRegistries.RECIPE_TYPES.register(type.registryName, type);
+    }
+
+    /**
+     * 在 GT 动态数据包清空 / 重填之前（{@code AddPackFindersEvent} HIGHEST）挂上星核剥离的
+     * 「多配方复制」回调。
+     *
+     * <p>3.3.1Custom 的 {@code SkyTearsAndGregHeart.init()}（无参）只做一件事：
+     * 给 {@code gtceu:fragment_world_collection} 挂 {@code onRecipeBuild}，把每条碎片世界收集配方
+     * 复制成一条星核剥离配方（电压 UHV、产物倍率 / 概率按上游口径改写）。fix15 删掉了整个
+     * {@code common/modify} 包，所以这条链没了，星核剥离表只剩下面 {@code for_stargate} 一条。
+     *
+     * <p>必须早于 GTCEu {@code CommonProxy#registerPackFinders} 里的
+     * {@code GTRecipes.recipeAddition(...)}（默认优先级）——否则 gtlcore 的碎片配方已经构建完，
+     * 回调收不到。故本监听器用 HIGHEST；{@code for_stargate} 仍由 LOWEST 的
+     * {@link #onAddPackFinders} 追加。
+     */
+    public static void onAddPackFindersHigh(AddPackFindersEvent event) {
+        if (fragmentHookInstalled || !createdStarCore || starCoreStripper == null) {
+            return;
+        }
+        if (event.getPackType() != PackType.SERVER_DATA) {
+            return;
+        }
+        fragmentHookInstalled = true;
+        GTRecipeType fragment = GTRegistries.RECIPE_TYPES.get(FRAGMENT_WORLD_COLLECTION_ID);
+        if (fragment == null) {
+            GTLModular.LOGGER.warn("[gtlmodular] 星核剥离多配方恢复跳过：配方表 {} 未注册"
+                    + "（星核剥离表仍保留 for_stargate 一条）。", FRAGMENT_WORLD_COLLECTION_ID);
+            return;
+        }
+        prepareStarCoreMirror();
+        fragment.onRecipeBuild(AddFallbackRecipeTypes::copyFragmentRecipeToStarCore);
+        GTLModular.LOGGER.info("[gtlmodular] 星核剥离多配方已恢复：{} 的每条配方将按 3.3.1Custom 语义"
+                + "复制到 {}（UHV，产物倍率 {}x）。", FRAGMENT_WORLD_COLLECTION_ID, STAR_CORE_STRIPPER_ID,
+                starCoreItemModifier.getMultiplier());
+    }
+
+    /**
+     * 逐条复刻 3.3.1Custom {@code SkyTearsAndGregHeart.init$lambda$4}：
+     * 跳过黑名单钻头；目标钻头配方走 {@link #copyTargetDrillRecipe}；其余复制后改写产物。
+     */
+    private static void copyFragmentRecipeToStarCore(GTRecipeBuilder source,
+                                                     Consumer<FinishedRecipe> provider) {
+        try {
+            List<Content> inputs = source.input.get(ItemRecipeCapability.CAP);
+            if (inputs != null) {
+                for (Content content : inputs) {
+                    ItemStack first = firstStack(content);
+                    if (first.isEmpty()) {
+                        continue;
+                    }
+                    if (exceptDrills.contains(first.getItem())) {
+                        return;
+                    }
+                    if (first.getItem() == targetDrillItem) {
+                        copyTargetDrillRecipe(source, provider);
+                        return;
+                    }
+                }
+            }
+            GTRecipeBuilder copy = starCoreStripper.copyFrom(source);
+            copy.EUt(STAR_CORE_EUT);
+            rewriteOutputs(copy, false);
+            copy.save(provider);
+        } catch (Throwable t) {
+            GTLModular.LOGGER.warn("[gtlmodular] 星核剥离配方复制失败（已跳过该条，不影响游戏）：{}", t.toString());
+        }
+    }
+
+    /**
+     * 3.3.1Custom {@code genTargetDrillRecipe}：去掉配方里原有的目标钻头输入，
+     * 换成 1 个目标钻头（chancedInput 1），产物按倍率放大、概率拉满。
+     */
+    private static void copyTargetDrillRecipe(GTRecipeBuilder source,
+                                              Consumer<FinishedRecipe> provider) {
+        GTRecipeBuilder copy = starCoreStripper.copyFrom(source);
+        copy.EUt(STAR_CORE_EUT);
+        List<Content> inputs = copy.input.get(ItemRecipeCapability.CAP);
+        if (inputs != null) {
+            List<Content> filtered = new ObjectArrayList<>(inputs.size());
+            for (Content content : inputs) {
+                ItemStack first = firstStack(content);
+                if (first.isEmpty() || first.getItem() != targetDrillItem) {
+                    filtered.add(content);
+                }
+            }
+            copy.input.put(ItemRecipeCapability.CAP, filtered);
+        }
+        if (targetDrillItem != null) {
+            copy.chancedInput(new ItemStack(targetDrillItem), 1, 0);
+        }
+        rewriteOutputs(copy, true);
+        copy.save(provider);
+    }
+
+    /**
+     * 复刻上游产物改写：
+     * <ul>
+     *   <li>物品产物：奇迹水晶原样保留；100% 且非世界碎片的产物按倍率放大；
+     *       其余概率拉满（{@code *100}，封顶 maxChance）；</li>
+     *   <li>非物品产物（流体等）：未满概率的拉满；</li>
+     *   <li>目标钻头特例额外把物品产物概率再 {@code *200}。</li>
+     * </ul>
+     */
+    private static void rewriteOutputs(GTRecipeBuilder copy, boolean targetDrillRecipe) {
+        for (RecipeCapability<?> cap : new ObjectArrayList<>(copy.output.keySet())) {
+            List<Content> source = copy.output.get(cap);
+            if (source == null) {
+                continue;
+            }
+            List<Content> rewritten = new ObjectArrayList<>(source.size());
+            if (cap == ItemRecipeCapability.CAP) {
+                for (Content content : source) {
+                    ItemStack first = firstStack(content);
+                    boolean miracle = !first.isEmpty() && first.getItem() == miracleCrystalItem;
+                    boolean guaranteed = content.chance >= content.maxChance;
+                    boolean worldFragment = !first.isEmpty() && worldFragments.contains(first.getItem());
+                    if (miracle || (guaranteed && worldFragment)) {
+                        rewritten.add(content.copy(cap, null));
+                    } else if (guaranteed) {
+                        rewritten.add(content.copy(cap, starCoreItemModifier));
+                    } else {
+                        Content copied = content.copy(cap, null);
+                        int factor = targetDrillRecipe ? 200 : 100;
+                        copied.chance = Math.min(copied.maxChance, copied.chance * factor);
+                        rewritten.add(copied);
+                    }
+                }
+            } else {
+                for (Content content : source) {
+                    if (content.chance >= content.maxChance) {
+                        rewritten.add(content);
+                    } else {
+                        Content copied = content.copy(cap, null);
+                        copied.chance = copied.maxChance;
+                        rewritten.add(copied);
+                    }
+                }
+            }
+            copy.output.put(cap, rewritten);
+        }
+    }
+
+    /** 取一条 {@code Content} 的第一个物品；空则表示不是物品内容。 */
+    private static ItemStack firstStack(Content content) {
+        Ingredient ingredient = ItemRecipeCapability.CAP.of(content.content);
+        ItemStack[] stacks = ingredient.getItems();
+        return stacks.length == 0 ? ItemStack.EMPTY : stacks[0];
+    }
+
+    /** 懒初始化黑名单钻头 / 世界碎片 / 奇迹水晶 / 产物倍率（与 3.3.1Custom 逐项对齐）。 */
+    private static void prepareStarCoreMirror() {
+        if (starCoreItemModifier != null) {
+            return;
+        }
+        exceptDrills = new HashSet<>();
+        exceptDrills.add(ChemicalHelper.get(TagPrefix.toolHeadDrill, GTMaterials.Steel).getItem());
+        exceptDrills.add(ChemicalHelper.get(TagPrefix.toolHeadDrill, GTMaterials.Titanium).getItem());
+        exceptDrills.add(ChemicalHelper.get(TagPrefix.toolHeadDrill, GTMaterials.NaquadahAlloy).getItem());
+        exceptDrills.add(ChemicalHelper.get(TagPrefix.toolHeadDrill, GTMaterials.Neutronium).getItem());
+
+        worldFragments = new HashSet<>();
+        for (ResourceLocation key : ForgeRegistries.ITEMS.getKeys()) {
+            if ("gtlcore".equals(key.getNamespace()) && key.getPath().startsWith("world_fragments_")) {
+                Item item = ForgeRegistries.ITEMS.getValue(key);
+                if (item != null) {
+                    worldFragments.add(item);
+                }
+            }
+        }
+        targetDrillItem = ForgeRegistries.ITEMS.getValue(TARGET_DRILL_ID);
+        miracleCrystalItem = ForgeRegistries.ITEMS.getValue(MIRACLE_CRYSTAL_ID);
+
+        // 上游：multiplier(min(4 / max(1, durationMultiplier), 4096))
+        double durationMultiplier = gtlCoreDurationMultiplier();
+        double factor = Math.min(4.0d / Math.max(1.0d, durationMultiplier), 4096.0d);
+        starCoreItemModifier = ContentModifier.multiplier(factor);
+    }
+
+    /** 反射读 gtlcore 的 {@code durationMultiplier}；读不到按 1.0（叶子仍为 4x）。 */
+    private static double gtlCoreDurationMultiplier() {
+        try {
+            Class<?> holder = Class.forName("org.gtlcore.gtlcore.config.ConfigHolder");
+            Object instance = holder.getField("INSTANCE").get(null);
+            return holder.getField("durationMultiplier").getDouble(instance);
+        } catch (Throwable ignored) {
+            return 1.0d;
+        }
     }
 
     /**

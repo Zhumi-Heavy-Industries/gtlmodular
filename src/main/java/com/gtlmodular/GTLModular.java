@@ -81,8 +81,13 @@ public final class GTLModular {
         //   已存在（装了 3.3.1Custom）则原样沿用、不覆盖。
         modBus.addGenericListener(com.gregtechceu.gtceu.api.recipe.GTRecipeType.class,
                 com.gtlmodular.common.compat.AddFallbackRecipeTypes::onRecipeTypeRegisterEvent);
-        //   星核剥离表若由本模组补建，则在 GT 动态数据包清空/填充之后（LOWEST）追加 3.3.1Custom 原有的
-        //   gtladditions:for_stargate 配方（原 SkyTearsAndGregHeart.init，按 enableSkyBlokeMode 开关）。
+        //   星核剥离表若由本模组补建，则在 GT 动态数据包清空/填充之前（HIGHEST）给
+        //   gtceu:fragment_world_collection 挂 onRecipeBuild，把每条碎片世界收集配方按 3.3.1Custom
+        //   语义复制成星核剥离配方（fix15 删掉了原来做这件事的 SkyTearsAndGregHeart.init()）。
+        modBus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST,
+                com.gtlmodular.common.compat.AddFallbackRecipeTypes::onAddPackFindersHigh);
+        //   之后（LOWEST）再追加 3.3.1Custom 原有的 gtladditions:for_stargate 配方
+        //   （原 SkyTearsAndGregHeart.init(Consumer)，按 enableSkyBlokeMode 开关）。
         modBus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,
                 com.gtlmodular.common.compat.AddFallbackRecipeTypes::onAddPackFinders);
 

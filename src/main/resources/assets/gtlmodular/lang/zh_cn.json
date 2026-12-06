@@ -19,6 +19,8 @@
   "gtlmodular.stripper.tooltip.embed": "§7允许嵌入：%s个处理器主机，总量封顶 %s；并行倍率 %s，提高每个配方的并行倍率，拆机掉落归还",
   "block.gtlmodular.molten_space_ore_module": "猪咪撕咬炼矿机",
   "block.gtlmodular.molten_space_ore_module.desc": "§7进阶集成矿石处理厂的上位\n§7允许跨配方并行\n§7通过并行控制仓让机器同时处理多个相同配方",
+  "gtceu.star_core_stripper": "星核剥离",
+  "gtceu.space_ore_processor": "天基矿石处理",
   "gtlmodular.space.tooltip.power": "§7结构里的§b太空电梯动力模块§7可换级：MK1 = %s 跨配方线程，每升一级 §6×4§7（MK1~MK6、MKΩ = %s）",
   "gtlmodular.space.tooltip.power_slot": "§c该格必须放太空电梯动力模块（MK1~MK6、MKΩ 可互换）",
   "gtlmodular.space.power.line": "§7太空电梯动力模块: %s",
