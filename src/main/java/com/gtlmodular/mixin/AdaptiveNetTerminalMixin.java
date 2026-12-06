@@ -8,6 +8,7 @@ import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.trait.NotifiableItemStackHandler;
 import com.gtlmodular.common.data.fuel.AdaptiveBoostConfigurator;
+import com.gtlmodular.common.machine.fuel.AdaptiveParallelHatchPartMachine;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
 import net.minecraft.nbt.CompoundTag;
@@ -38,6 +39,8 @@ public abstract class AdaptiveNetTerminalMixin {
     private NotifiableItemStackHandler gtlmodularAccelerateSlot;
     @Persisted
     private NotifiableItemStackHandler gtlmodularOverclockSlot;
+    @Persisted
+    private NotifiableItemStackHandler gtlmodularParallelSlot;
     @DescSynced
     private int gtlmodularAccelerateStat;
     @DescSynced
@@ -50,6 +53,8 @@ public abstract class AdaptiveNetTerminalMixin {
                 .setFilter(stack -> isSample(stack, ACC_PREFIX));
         gtlmodularOverclockSlot = new NotifiableItemStackHandler(self, 1, IO.BOTH, IO.NONE)
                 .setFilter(stack -> isSample(stack, OC_PREFIX));
+        gtlmodularParallelSlot = new NotifiableItemStackHandler(self, 1, IO.BOTH, IO.NONE)
+                .setFilter(AdaptiveNetTerminalMixin::isParallelSample);
     }
 
     @Inject(method = "getData", at = @At("RETURN"), cancellable = true, remap = false)
@@ -59,6 +64,10 @@ public abstract class AdaptiveNetTerminalMixin {
         tag.putInt("accelerateTier", accTier);
         tag.putInt("acceleratePercent", accTier > 0 ? Math.max(1, 52 - 2 * accTier) : 0);
         tag.putInt("overclockTier", tierOf(gtlmodularOverclockSlot.storage.getStackInSlot(0), OC_PREFIX));
+        ItemStack parallelSample = gtlmodularParallelSlot.storage.getStackInSlot(0);
+        int parallelTier = AdaptiveParallelHatchPartMachine.tierOfParallelSample(parallelSample);
+        tag.putInt("parallelTier", Math.max(0, parallelTier));
+        tag.putInt("parallel", AdaptiveParallelHatchPartMachine.parallelForSample(parallelSample));
         cir.setReturnValue(() -> tag);
     }
 
@@ -67,8 +76,14 @@ public abstract class AdaptiveNetTerminalMixin {
         panel.attachConfigurators(new IFancyConfigurator[]{
                 new AdaptiveBoostConfigurator(
                         gtlmodularAccelerateSlot.storage,
-                        gtlmodularOverclockSlot.storage)
+                        gtlmodularOverclockSlot.storage,
+                        gtlmodularParallelSlot.storage)
         });
+    }
+
+    /** 并行仓样品：{@code *_parallel_hatch}（含 {@code super_parallel_hatch}）。 */
+    public static boolean isParallelSample(ItemStack stack) {
+        return AdaptiveParallelHatchPartMachine.tierOfParallelSample(stack) >= 0;
     }
 
     /** 只认普通仓样品（{@code accelerate_hatch_*}），不认自适配舱自身。 */
