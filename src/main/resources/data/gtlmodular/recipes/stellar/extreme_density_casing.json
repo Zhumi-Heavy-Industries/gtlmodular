@@ -61,9 +61,9 @@
       {
         "content": {
           "type": "gtceu:sized",
-          "count": 4,
+          "count": 36,
           "ingredient": {
-            "item": "gtceu:dense_naquadriatictaranium_plate"
+            "item": "gtceu:naquadriatictaranium_ingot"
           }
         }
       },
