@@ -3,8 +3,10 @@ package com.gtlmodular.common.mode;
 import com.gregtechceu.gtceu.api.gui.fancy.ConfiguratorPanel;
 import com.gregtechceu.gtceu.api.gui.fancy.FancyMachineUIWidget;
 import com.gregtechceu.gtceu.api.gui.fancy.IFancyConfigurator;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gtladd.gtladditions.api.machine.IGTLAddMachine;
 import com.gtladd.gtladditions.api.machine.gui.GTLAddMultiRecipeMachineConfigurator;
+import com.gtlmodular.common.machine.thread.ThreadHatchQuota;
 import com.gtlmodular.mixin.ConfiguratorPanelAccessor;
 import com.gtlmodular.mixin.ConfiguratorPanelTabAccessor;
 import com.lowdragmc.lowdraglib.gui.widget.Widget;
@@ -16,15 +18,18 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * 「GTLADD 机器配置」页的挂载与锁定。
+ * 「GTLADD 机器配置」页的显隐闸门。
  *
+ * <p>按「本机本身是否已有 ADD 模式」分两类：
  * <ul>
- *   <li><b>本身已有 ADD 模式</b>：不碰页签，始终显示，线程仓只提供线程数；</li>
- *   <li><b>本身没有 ADD 模式</b>（本模组机器、增强版复合机器等）：页签<b>始终占位</b>；
- *       没装线程仓 / 结构未成形时置灰、不可点开，并给出提示；装仓并成形后自动解锁。</li>
+ *   <li><b>本身已有 ADD 模式</b>：不碰页签，始终显示；线程仓只提供线程数；</li>
+ *   <li><b>本身没有 ADD 模式</b>（本模组机器、增强版复合机器等）：
+ *       只有<b>装了线程仓且结构成形</b>才挂上这一页（标签页从 3 个变成 4 个），
+ *       线程数以仓为准；没装仓时页签不存在，也不留占位或空白。</li>
  * </ul>
  *
- * <p>页签不再摘除，避免配置栏出现空洞；锁定状态由 {@link AddModePanelLock} 每帧实时计算。
+ * <p>挂载判定不能只在打开界面时做一次：面板每帧绘制前都会再同步，
+ * 所以界面开着时拆/装线程仓、结构失效都会立即生效。
  */
 public final class AddModePanelGate {
 
@@ -39,16 +44,19 @@ public final class AddModePanelGate {
     private AddModePanelGate() {
     }
 
-    /** 补上缺失的 ADD 模式页签并从锁定状态里恢复展开；只在客户端界面绘制时调用。 */
+    /** 按当前部件表实时同步页签显隐；只在客户端界面绘制时调用。 */
     public static void sync(ConfiguratorPanel panel) {
         Object machine = resolveMachine(panel);
         if (machine == null || !AddModeOwnership.gated(machine)) {
             // 本身已有 ADD 模式的机器：页签归它自己管，一个字节都不动。
             return;
         }
+        boolean formed = machine instanceof IMultiController controller && controller.isFormed();
+        boolean required = formed && ThreadHatchQuota.total(machine) > 0;
+
         List<ConfiguratorPanel.Tab> tabs = ((ConfiguratorPanelAccessor) (Object) panel).gtlmodular$tabs();
         int index = indexOf(tabs);
-        if (index < 0) {
+        if (required && index < 0) {
             if (machine instanceof IGTLAddMachine addMachine) {
                 try {
                     panel.attachConfigurators(new GTLAddMultiRecipeMachineConfigurator(addMachine));
@@ -56,11 +64,14 @@ public final class AddModePanelGate {
                     // 页面建不出来不能影响机器界面本身
                 }
             }
-            return;
-        }
-        if (AddModePanelLock.locked(machine)
-                && ((ConfiguratorPanelAccessor) (Object) panel).gtlmodular$expanded() == tabs.get(index)) {
-            panel.collapseTab();
+        } else if (!required && index >= 0) {
+            ConfiguratorPanel.Tab tab = tabs.get(index);
+            ConfiguratorPanelAccessor accessor = (ConfiguratorPanelAccessor) (Object) panel;
+            if (accessor.gtlmodular$expanded() == tab) {
+                panel.collapseTab();
+            }
+            tabs.remove(index);
+            panel.removeWidget(tab);
         }
     }
 
@@ -98,8 +109,7 @@ public final class AddModePanelGate {
         return configurator != null && CONFIGURATOR.equals(configurator.getClass().getName());
     }
 
-    /** 配置栏里 ADD 模式页签的下标；没有则 -1。 */
-    public static int indexOf(List<ConfiguratorPanel.Tab> tabs) {
+    private static int indexOf(List<ConfiguratorPanel.Tab> tabs) {
         for (int i = 0; i < tabs.size(); i++) {
             IFancyConfigurator configurator =
                     ((ConfiguratorPanelTabAccessor) (Object) tabs.get(i)).gtlmodular$configurator();
