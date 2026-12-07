@@ -1746,5 +1746,6 @@
   "block.gtlmodular.adaptive_thread_hatch": "§eAdaptive Thread Hatch",
   "gtlmodular.adaptive_hatch.tooltip.thread.type": "Threads",
   "gtlmodular.adaptive_hatch.tooltip.thread": "%s §7Tier §f%s§7 Threads §f%s",
-  "gtlmodular.adaptive_hatch.ui.status.thread": "Status: %s\nTier: %s / Threads: %s"
+  "gtlmodular.adaptive_hatch.ui.status.thread": "Status: %s\nTier: %s / Threads: %s",
+  "gtlmodular.add_mode.locked": "Install a Thread Hatch and form the structure to enable (threads and modes come from the hatch)"
 }

@@ -1748,5 +1748,6 @@
   "block.gtlmodular.adaptive_thread_hatch": "§e自适配线程仓",
   "gtlmodular.adaptive_hatch.tooltip.thread.type": "线程",
   "gtlmodular.adaptive_hatch.tooltip.thread": "%s §7档位 §f%s§7 线程数 §f%s",
-  "gtlmodular.adaptive_hatch.ui.status.thread": "状态：%s\n线程档位：%s / 线程数：%s"
+  "gtlmodular.adaptive_hatch.ui.status.thread": "状态：%s\n线程档位：%s / 线程数：%s",
+  "gtlmodular.add_mode.locked": "装上线程仓并成型后可用（线程数与三档由线程仓提供）"
 }

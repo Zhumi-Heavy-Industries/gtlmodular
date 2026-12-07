@@ -37,6 +37,7 @@
         "gtceu.MachineModeTooltipMixin",
         "ConfiguratorPanelTabMixin",
         "ConfiguratorPanelGateMixin",
+        "ConfiguratorPanelTabLockMixin",
         "ConfiguratorPanelAccessor",
         "ConfiguratorPanelTabAccessor"
     ],
