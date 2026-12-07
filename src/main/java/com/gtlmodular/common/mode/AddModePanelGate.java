@@ -2,6 +2,9 @@ package com.gtlmodular.common.mode;
 
 import com.gregtechceu.gtceu.api.gui.fancy.ConfiguratorPanel;
 import com.gregtechceu.gtceu.api.gui.fancy.IFancyConfigurator;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gtlmodular.GTLModular;
 import com.gtlmodular.mixin.ConfiguratorPanelAccessor;
 import com.gtlmodular.mixin.ConfiguratorPanelTabAccessor;
 import com.gtlmodular.common.machine.thread.ThreadHatchQuota;
@@ -12,6 +15,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 「GTLADD 机器配置」页的显隐闸门。
@@ -33,6 +37,9 @@ public final class AddModePanelGate {
     private static final Map<ConfiguratorPanel, Object> OWNERS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
+    /** 每台机器只记录一次显隐变化，便于实机核对 total() 读到的值。 */
+    private static final Map<String, Boolean> LOGGED_STATE = new ConcurrentHashMap<>();
+
     private AddModePanelGate() {
     }
 
@@ -51,7 +58,9 @@ public final class AddModePanelGate {
         if (machine == null) {
             return;
         }
-        boolean required = ThreadHatchQuota.total(machine) > 0;
+        int threads = ThreadHatchQuota.total(machine);
+        boolean required = threads > 0;
+        logState(machine, threads, required);
         List<ConfiguratorPanel.Tab> tabs = ((ConfiguratorPanelAccessor) panel).gtlmodular$tabs();
         int index = indexOf(tabs);
         if (required && index < 0) {
@@ -69,6 +78,21 @@ public final class AddModePanelGate {
             tabs.remove(index);
             panel.removeWidget(tab);
         }
+    }
+
+    private static void logState(Object machine, int threads, boolean required) {
+        if (!(machine instanceof MetaMachine meta)) {
+            return;
+        }
+        String id = meta.getDefinition().getId().toString();
+        Boolean previous = LOGGED_STATE.put(id, required);
+        if (previous != null && previous == required) {
+            return;
+        }
+        int parts = machine instanceof IMultiController controller ? controller.getParts().size() : -1;
+        boolean formed = machine instanceof IMultiController controller && controller.isFormed();
+        GTLModular.LOGGER.info("[gtlmodular] ADD 模式页{} | {} | formed={} parts={} total={}",
+                required ? "显示" : "隐藏", id, formed, parts, threads);
     }
 
     private static int indexOf(List<ConfiguratorPanel.Tab> tabs) {

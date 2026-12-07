@@ -1,6 +1,7 @@
 package com.gtlmodular.common.machine.fuel;
 
 import com.gregtechceu.gtceu.api.pattern.BlockPattern;
+import com.gregtechceu.gtceu.api.pattern.MultiblockState;
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.pattern.predicates.PredicateBlocks;
 import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
@@ -63,15 +64,18 @@ public final class HatchQuotaRepair {
     }
 
     private static boolean isAccelerate(SimplePredicate simple) {
-        return isSubsetOf(simple, Set.copyOf(AccelerateHatches.ACCELERATE_HATCH.getAllBlocks()));
+        // getBlockRange 是实时视图；getAllBlocks() 会在注册前被首次调用时永久缓存空表。
+        return isSubsetOf(simple,
+                Set.copyOf(AccelerateHatches.ACCELERATE_HATCH.getBlockRange(0, Integer.MAX_VALUE)));
     }
 
     private static boolean isOverclock(SimplePredicate simple) {
-        return isSubsetOf(simple, Set.copyOf(OverclockHatches.OVERCLOCK_HATCH.getAllBlocks()));
+        return isSubsetOf(simple,
+                Set.copyOf(OverclockHatches.OVERCLOCK_HATCH.getBlockRange(0, Integer.MAX_VALUE)));
     }
 
     private static boolean isThread(SimplePredicate simple) {
-        return isSubsetOf(simple, Set.copyOf(ThreadHatchMachines.THREAD_HATCH.getAllBlocks()));
+        return isSubsetOf(simple, ThreadHatchMachines.blocksLive());
     }
 
     private static boolean isGainHatch(SimplePredicate simple) {
@@ -146,6 +150,25 @@ public final class HatchQuotaRepair {
     private static void relaxMinimum(SimplePredicate simple) {
         simple.minCount = -1;
         simple.minLayerCount = -1;
+    }
+
+    /**
+     * 线程仓分支：<b>惰性</b>解析方块表。
+     *
+     * <p>不能在这里调用 {@code Predicates.abilities(THREAD_HATCH)} —— 那会在结构构建期
+     * 就读取并缓存方块表；结构构建可能早于线程仓注册，缓存会永久为空，导致所有线程仓
+     * 都放不进结构（ADD 机器模式页随之因 {@code total()==0} 被全局摘掉）。
+     * 这里把匹配与预览都延迟到实际判定/绘制时，届时注册一定已完成。
+     */
+    private static TraceabilityPredicate threadHatchBranch() {
+        SimplePredicate simple = new SimplePredicate(
+                (MultiblockState state) -> ThreadHatchMachines.blocksLive()
+                        .contains(state.getBlockState().getBlock()),
+                ThreadHatchMachines::blockInfosLive);
+        simple.maxCount = 1;
+        TraceabilityPredicate branch = new TraceabilityPredicate();
+        branch.limited.add(simple);
+        return branch;
     }
 
     /** 就地追加一份增益仓分支（不新建/替换谓词对象）。 */
@@ -255,9 +278,7 @@ public final class HatchQuotaRepair {
         // 线程仓是 ADD 三档机器模式与跨配方线程的唯一来源：即使加速仓被配置关掉，
         // 也必须给结构留出可放位，否则 ADD 机器的「GTLADD 机器配置」页会被门控永久摘掉。
         if (!hasThread) {
-            attachGainHatch(slot,
-                    com.gregtechceu.gtceu.api.pattern.Predicates.abilities(ThreadHatchMachines.THREAD_HATCH)
-                            .setMaxGlobalLimited(1));
+            attachGainHatch(slot, threadHatchBranch());
         }
 
         if (!addAccelerate) {

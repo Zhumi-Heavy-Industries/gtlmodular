@@ -8,11 +8,14 @@ import com.gregtechceu.gtceu.client.renderer.machine.WorkableTieredHullMachineRe
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.data.GTLModularMachines;
 import com.gtlmodular.common.machine.thread.ThreadHatchPartMachine;
+import com.lowdragmc.lowdraglib.utils.BlockInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * ★ 2026-11-01（0.3.281）<b>线程仓 7 档</b>的注册。
@@ -76,6 +79,24 @@ public final class ThreadHatchMachines {
 
     /** 已注册的 7 台（key = 电压档位），供其它代码查询（结构/测试/提示）。 */
     public static final Map<Integer, MachineDefinition> THREAD_HATCHES = new LinkedHashMap<>();
+
+    /**
+     * 实时方块表（<b>不走</b> {@link PartAbility#getAllBlocks()} 的 memoize 缓存）。
+     *
+     * <p>{@code getAllBlocks()} 会在第一次调用时把结果永久缓存；若结构构建早于
+     * {@link #register()}（加载顺序不确定），缓存就会是空表，之后所有线程仓都放不进结构。
+     * 结构收尾/判定一律用这个实时视图。
+     */
+    public static Set<Block> blocksLive() {
+        return Set.copyOf(THREAD_HATCH.getBlockRange(0, Integer.MAX_VALUE));
+    }
+
+    /** 结构预览用的实时候选表，同上，不能走 memoize。 */
+    public static BlockInfo[] blockInfosLive() {
+        return THREAD_HATCH.getBlockRange(0, Integer.MAX_VALUE).stream()
+                .map(block -> BlockInfo.fromBlockState(block.defaultBlockState()))
+                .toArray(BlockInfo[]::new);
+    }
 
     /**
      * 注册 7 台线程仓 —— <b>必须在奈亚拉托提普之触之前调用</b>（原因见类注释）。
