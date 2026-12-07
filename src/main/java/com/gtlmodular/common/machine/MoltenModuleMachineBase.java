@@ -27,7 +27,6 @@ import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
 import com.gtlmodular.common.machine.fuel.DualFluidTax;
 import com.gtlmodular.common.machine.thread.IThreadHatchPart;
-import com.gtlmodular.common.mode.AddModePanelGate;
 import com.gtladd.gtladditions.api.machine.IGTLAddMachine;
 import com.gtladd.gtladditions.api.machine.gui.GTLAddMultiRecipeMachineConfigurator;
 import com.gtladd.gtladditions.config.GTLAddMachineMode;
@@ -124,7 +123,6 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         super.attachConfigurators(panel);
         if (useModes()) {
             panel.attachConfigurators(new GTLAddMultiRecipeMachineConfigurator(this));
-            AddModePanelGate.attach(panel, this);
         }
     }
 

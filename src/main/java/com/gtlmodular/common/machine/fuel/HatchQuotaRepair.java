@@ -120,6 +120,21 @@ public final class HatchQuotaRepair {
         return false;
     }
 
+    /** 这一格是否没有任何「至少 N 个」的硬性数量约束（补位只能落在这里）。 */
+    private static boolean hasNoRequiredMinimum(TraceabilityPredicate predicate) {
+        for (SimplePredicate simple : predicate.common) {
+            if (simple.minCount >= 0 || simple.minLayerCount >= 0) {
+                return false;
+            }
+        }
+        for (SimplePredicate simple : predicate.limited) {
+            if (simple.minCount >= 0 || simple.minLayerCount >= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** 这一格是否含增益仓分支。 */
     private static boolean containsGainHatch(TraceabilityPredicate predicate) {
         if (predicate == null) {
@@ -194,17 +209,16 @@ public final class HatchQuotaRepair {
             return;
         }
 
-        // 同一符号的多格共享同一批 SimplePredicate ⇒ 先按对象身份去重收集。
+        // 同一格的同种仓可能被声明多次（autoAbilities 会为每种能力各调一次
+        // abilities(...)），会产生多个互相独立的 SimplePredicate；同格内只保留
+        // 一个上限 1，其余归零即可。
         //
-        // 但「共有几个对象」并不等于「能放几台」的答案：同一个仓可能在结构里
-        // 被声明了多次（autoAbilities 会为每种能力各调一次 abilities(...)），
-        // 产生 N 个互相独立的 SimplePredicate，各自 maxCount=1 ⇒ 整机仍能放 N 台。
-        // 所以这里按仓的类型分组：每种仓只保留<b>一个</b>对象的上限 1，
-        // 其余全部归零（保留对象本身，供 gtladditions 按内容匹配）。
-        Set<SimplePredicate> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        List<SimplePredicate> accelerate = new ArrayList<>();
-        List<SimplePredicate> overclock = new ArrayList<>();
-        List<SimplePredicate> thread = new ArrayList<>();
+        // ★ 必须按「格」而不是按「整机」去重：结构作者会在不同段落（例如部件组装机
+        //   的 BASE 位 'a' 与扩展段 'Q'）各声明一份可放位，整机去重会把另一段的
+        //   maxCount 归零 —— 玩家在那一格装仓就判定失败，结构无法成形。
+        boolean hasAccelerate = false;
+        boolean hasOverclock = false;
+        boolean hasThread = false;
 
         for (TraceabilityPredicate[][] aisle : matches) {
             for (TraceabilityPredicate[] row : aisle) {
@@ -212,6 +226,11 @@ public final class HatchQuotaRepair {
                     if (cell == null) {
                         continue;
                     }
+                    Set<SimplePredicate> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+                    List<SimplePredicate> accelerate = new ArrayList<>();
+                    List<SimplePredicate> overclock = new ArrayList<>();
+                    List<SimplePredicate> thread = new ArrayList<>();
+
                     for (SimplePredicate simple : cell.limited) {
                         if (!isGainHatch(simple) || !seen.add(simple)) {
                             continue;
@@ -238,14 +257,13 @@ public final class HatchQuotaRepair {
                             thread.add(simple);
                         }
                     }
+
+                    hasAccelerate |= keepOnlyOne(accelerate);
+                    hasOverclock |= keepOnlyOne(overclock);
+                    hasThread |= keepOnlyOne(thread);
                 }
             }
         }
-
-        // 三种仓统一口径：每种整机最多 1 台、非必需。
-        boolean hasAccelerate = keepOnlyOne(accelerate);
-        boolean hasOverclock = keepOnlyOne(overclock);
-        boolean hasThread = keepOnlyOne(thread);
 
         // 兜底：结构作者一处都没写某种仓时，补一个位置（整机只补一格）。
         //
@@ -298,12 +316,17 @@ public final class HatchQuotaRepair {
         return null;
     }
 
-    /** 找第一个没有任何增益仓的可放格（避免和别的仓抢位置）。 */
+    /**
+     * 找第一个没有任何增益仓、且<strong>没有最少数量约束</strong>的可放格。
+     *
+     * <p>补位不能挑「结构要求至少 N 个」的机壳格：把其中一个换成仓后，
+     * 原机壳计数会掉到 minCount 以下，整台机器直接判定不成形。
+     */
     private static TraceabilityPredicate firstUsableWithoutAnyGainHatch(TraceabilityPredicate[][][] matches) {
         for (TraceabilityPredicate[][] aisle : matches) {
             for (TraceabilityPredicate[] row : aisle) {
                 for (TraceabilityPredicate cell : row) {
-                    if (usableSlot(cell) && !containsGainHatch(cell)) {
+                    if (usableSlot(cell) && !containsGainHatch(cell) && hasNoRequiredMinimum(cell)) {
                         return cell;
                     }
                 }

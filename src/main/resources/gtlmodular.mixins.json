@@ -26,8 +26,6 @@
         "gtladditions.AddThreadHatchMixin",
         "ThreadSlotNoHalvingMixin",
         "MachineModeThreadDisplayMixin",
-        "ConfiguratorPanelAccessor",
-        "ConfiguratorPanelTabAccessor",
         "gtladditions.ExoticChemicalTierCoilMixin",
         "AdaptiveNetTerminalMixin",
         "AdaptiveBoostStatusPanelMixin",
@@ -38,8 +36,7 @@
     "client": [
         "gtceu.MixinWorkableProgressBar",
         "gtceu.MachineModeTooltipMixin",
-        "ConfiguratorPanelTabMixin",
-        "ConfiguratorPanelGateMixin"
+        "ConfiguratorPanelTabMixin"
     ],
     "injectors": {
         "defaultRequire": 0
