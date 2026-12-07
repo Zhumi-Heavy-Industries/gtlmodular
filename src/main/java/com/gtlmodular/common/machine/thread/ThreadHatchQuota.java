@@ -13,7 +13,8 @@ import org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic;
  *   <li>装了线程仓 ⇒ {@code max(机器自身线程数, 线程仓当前值之和)}。</li>
  * </ul>
  *
- * <p>机器自身线程数：ADD 的 {@code MultipleRecipesMachine} 取它折算后的 {@code getThreads()}
+ * <p>机器自身线程数：本模组 {@code IThreadedRecipeMachine} 直接取 {@code effectiveThreads()}
+ * （装了仓以仓为准）；ADD 的 {@code MultipleRecipesMachine} 取它折算后的 {@code getThreads()}
  * （默认 128；并发档已按上游 {@code /2} 折算，机器侧的反向补偿在 {@code AddThreadHatchMixin}）；
  * gtlcore 的原生多配方机器取 64；其它机器没有自有基准，直接取仓值。
  */
@@ -41,6 +42,10 @@ public final class ThreadHatchQuota {
 
     /** 机器自身的线程数（不含线程仓）；没有自有基准时返回 0。 */
     public static int ownThreads(Object machine) {
+        if (machine instanceof com.gtlmodular.common.machine.engine.IThreadedRecipeMachine threaded) {
+            // 本模组的机器：界面口径就是 effectiveThreads（装了仓以仓为准、含天花板）。
+            return Math.max(0, threaded.effectiveThreads());
+        }
         if (machine instanceof com.gtladd.gtladditions.api.machine.MultipleRecipesMachine multiple) {
             // 并发档下 getThread() 已被 AddThreadHatchMixin 反向补偿成 2 × 实际线程，
             // 这里必须读折算后的 getThreads()，否则界面会二次翻倍。

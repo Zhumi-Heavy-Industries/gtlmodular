@@ -1,6 +1,7 @@
 package com.gtlmodular.common.machine.engine;
 
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
+import com.gtladd.gtladditions.config.GTLAddMachineMode;
 import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
 import net.minecraft.nbt.CompoundTag;
 import org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine;
@@ -30,6 +31,12 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
     /** 电网取电身份（放置者 UUID）。 */
     private UUID gridUser;
     private static final String TAG_GRID_USER = "gtlmodular_grid_user";
+
+    /** 本模组为「本身没有 ADD 模式」的机器补上的机器模式（默认均分）。 */
+    private GTLAddMachineMode addMode = GTLAddMachineMode.EQUALLY_DIVIDED_MODE;
+    private int limitedDuration = 5;
+    private static final String TAG_ADD_MODE = "gtlmodular_add_mode";
+    private static final String TAG_LIMITED_DURATION = "gtlmodular_limited_duration";
 
     public AddThreadedRecipeLogic(IRecipeLogicMachine machine) {
         super(machine);
@@ -66,6 +73,8 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
         if (gridUser != null) {
             tag.putString(TAG_GRID_USER, gridUser.toString());
         }
+        tag.putString(TAG_ADD_MODE, addMode.name());
+        tag.putInt(TAG_LIMITED_DURATION, limitedDuration);
     }
 
     @Override
@@ -78,6 +87,50 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
             }
         } catch (Throwable ignored) {
             // 坏 UUID 只丢电网身份，不影响机器
+        }
+        try {
+            String mode = tag.getString(TAG_ADD_MODE);
+            if (!mode.isEmpty()) {
+                addMode = GTLAddMachineMode.valueOf(mode);
+            }
+            if (tag.contains(TAG_LIMITED_DURATION)) {
+                limitedDuration = Math.max(1, tag.getInt(TAG_LIMITED_DURATION));
+            }
+        } catch (Throwable ignored) {
+            // 坏模式只回落到默认均分，不影响机器
+        }
+    }
+
+    // ============ 由 IThreadedRecipeMachine 默认实现转发的 ADD 模式 ============
+
+    public GTLAddMachineMode getAddMode() {
+        return addMode;
+    }
+
+    public void setAddMode(GTLAddMachineMode mode) {
+        if (mode != null && mode != addMode) {
+            addMode = mode;
+            try {
+                machine.self().markDirty();
+            } catch (Throwable ignored) {
+                // 标记失败只影响下次立即落盘
+            }
+        }
+    }
+
+    public int getLimitedDuration() {
+        return limitedDuration;
+    }
+
+    public void setLimitedDuration(int duration) {
+        int value = Math.max(1, duration);
+        if (value != limitedDuration) {
+            limitedDuration = value;
+            try {
+                machine.self().markDirty();
+            } catch (Throwable ignored) {
+                // 同上
+            }
         }
     }
 
@@ -116,23 +169,16 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
             return super.parallelBudget();
         }
         int threads = getThread();
-        long merged;
-        if (threadedMachine instanceof com.gtladd.gtladditions.api.machine.IGTLAddMachine addMode) {
-            if (addMode.getAddMode() == com.gtladd.gtladditions.config.GTLAddMachineMode.EXTREME_MODE) {
-                merged = Math.max(1, threadedMachine.parallelMultiplier());
-                return (int) Math.min(Integer.MAX_VALUE, merged);
-            }
+        if (getAddMode() == GTLAddMachineMode.EXTREME_MODE) {
+            return (int) Math.min(Integer.MAX_VALUE, Math.max(1, threadedMachine.parallelMultiplier()));
         }
-        merged = (long) threads * Math.max(1, threadedMachine.parallelMultiplier());
+        long merged = (long) threads * Math.max(1, threadedMachine.parallelMultiplier());
         return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, merged));
     }
 
-    /** 并发档：ADD 三档机器读机器模式，其它机器读线程仓「独立线程」开关。 */
+    /** 并发档：读 ADD 机器模式（本接口已继承 {@code IGTLAddMachine}，模式落在本逻辑里）。 */
     private boolean concurrent() {
-        if (threadedMachine instanceof com.gtladd.gtladditions.api.machine.IGTLAddMachine addMode) {
-            return addMode.getAddMode().isConcurrent();
-        }
-        return threadedMachine.threadHatchIndependent();
+        return getAddMode().isConcurrent();
     }
 
     // ============ 面板 / Jade / 状态同步的兼容读数 ============

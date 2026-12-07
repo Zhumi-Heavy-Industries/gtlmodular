@@ -35,7 +35,10 @@
     "client": [
         "gtceu.MixinWorkableProgressBar",
         "gtceu.MachineModeTooltipMixin",
-        "ConfiguratorPanelTabMixin"
+        "ConfiguratorPanelTabMixin",
+        "ConfiguratorPanelGateMixin",
+        "ConfiguratorPanelAccessor",
+        "ConfiguratorPanelTabAccessor"
     ],
     "injectors": {
         "defaultRequire": 0
