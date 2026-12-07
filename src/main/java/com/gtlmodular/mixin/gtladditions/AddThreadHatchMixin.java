@@ -27,7 +27,8 @@ public abstract class AddThreadHatchMixin {
 
     @Inject(method = "getThread", at = @At("RETURN"), cancellable = true)
     private void gtlmodular$threadHatchQuota(CallbackInfoReturnable<Integer> cir) {
-        int effective = ThreadHatchQuota.effective(this);
+        // 传入原始返回值，避免 ThreadHatchQuota 再回调 getThread() 造成无限递归。
+        int effective = ThreadHatchQuota.effective(this, cir.getReturnValue());
         if (effective > 0) {
             // 含动力模块天花板（ThreadHatchQuota#effective 已 min(threadCap)）
             cir.setReturnValue(Math.max(cir.getReturnValue(), effective));

@@ -94,9 +94,9 @@ public final class HatchQuotaRepair {
         return true;
     }
 
-    /** 这一格能不能作为仓的可放位（空气格与 any 格都不行）。 */
+    /** 这一格能不能作为仓的可放位（空气格、any 格与控制器格都不行）。 */
     private static boolean usableSlot(TraceabilityPredicate predicate) {
-        return predicate != null && !predicate.isAir() && !predicate.isAny();
+        return predicate != null && !predicate.isAir() && !predicate.isAny() && !predicate.isController;
     }
 
     /** 这一格是否含指定类型的仓。 */
@@ -148,8 +148,8 @@ public final class HatchQuotaRepair {
         simple.minLayerCount = -1;
     }
 
-    /** 就地追加一份加速仓分支（不新建/替换谓词对象）。 */
-    private static void attachAccelerate(TraceabilityPredicate predicate, TraceabilityPredicate branch) {
+    /** 就地追加一份增益仓分支（不新建/替换谓词对象）。 */
+    private static void attachGainHatch(TraceabilityPredicate predicate, TraceabilityPredicate branch) {
         for (SimplePredicate simple : branch.limited) {
             limitToOne(simple);
             predicate.limited.add(simple);
@@ -230,20 +230,20 @@ public final class HatchQuotaRepair {
         // 三种仓统一口径：每种整机最多 1 台、非必需。
         boolean hasAccelerate = keepOnlyOne(accelerate);
         boolean hasOverclock = keepOnlyOne(overclock);
-        keepOnlyOne(thread);
+        boolean hasThread = keepOnlyOne(thread);
 
         // 兜底：结构作者一处都没写某种仓时，补一个位置（整机只补一格）。
         //
         // 口径：<b>能放其中一种，就要能放另一种</b>。
         // 实测：gtlcore 的 isa_mill 结构只声明了能量/物品/维护仓，
         // 两种增益仓都没有 —— 若只补加速仓，玩家就会发现「加速仓能放、超频仓不能放」。
-        // 因此这里对两种仓分别判断、分别补。
-        if (!addAccelerate) {
-            return;
-        }
+        // 因此这里对三种仓分别判断、分别补。
         TraceabilityPredicate slot = firstWithKind(matches, OVERCLOCK);
         if (slot == null) {
             slot = firstWithKind(matches, ACCELERATE);
+        }
+        if (slot == null) {
+            slot = firstWithKind(matches, THREAD);
         }
         if (slot == null) {
             slot = firstUsableWithoutAnyGainHatch(matches);
@@ -251,11 +251,23 @@ public final class HatchQuotaRepair {
         if (slot == null) {
             return;
         }
+
+        // 线程仓是 ADD 三档机器模式与跨配方线程的唯一来源：即使加速仓被配置关掉，
+        // 也必须给结构留出可放位，否则 ADD 机器的「GTLADD 机器配置」页会被门控永久摘掉。
+        if (!hasThread) {
+            attachGainHatch(slot,
+                    com.gregtechceu.gtceu.api.pattern.Predicates.abilities(ThreadHatchMachines.THREAD_HATCH)
+                            .setMaxGlobalLimited(1));
+        }
+
+        if (!addAccelerate) {
+            return;
+        }
         if (!hasAccelerate) {
-            attachAccelerate(slot, AccelerateHatchPredicate.branch());
+            attachGainHatch(slot, AccelerateHatchPredicate.branch());
         }
         if (!hasOverclock) {
-            attachAccelerate(slot, com.gtlmodular.common.data.fuel.OverclockHatches.branch());
+            attachGainHatch(slot, com.gtlmodular.common.data.fuel.OverclockHatches.branch());
         }
     }
 

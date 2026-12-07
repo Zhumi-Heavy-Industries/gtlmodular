@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import snownee.jade.api.Accessor;
 import snownee.jade.api.BlockAccessor;
 
 /**
@@ -25,8 +26,9 @@ import snownee.jade.api.BlockAccessor;
 public abstract class MachineModeThreadDisplayMixin {
 
     @Inject(method = "appendServerData", at = @At("TAIL"), remap = false)
-    private void gtlmodular$threadHatchOnly(CompoundTag tag, BlockAccessor accessor, CallbackInfo ci) {
-        if (!(accessor.getBlockEntity() instanceof MetaMachineBlockEntity entity)) {
+    private void gtlmodular$threadHatchOnly(CompoundTag tag, Accessor accessor, CallbackInfo ci) {
+        if (!(accessor instanceof BlockAccessor blockAccessor)
+                || !(blockAccessor.getBlockEntity() instanceof MetaMachineBlockEntity entity)) {
             return;
         }
         Object machine = entity.getMetaMachine();

@@ -56,11 +56,26 @@ public final class ThreadHatchQuota {
      * @return 没装线程仓 ⇒ 0；否则 {@code max(机器自身, 线程仓)}
      */
     public static int effective(Object machine) {
+        // 先看仓：没仓直接返回，避免触发 ownThreads → getThread 的链路。
+        if (total(machine) <= 0) {
+            return 0;
+        }
+        return effective(machine, ownThreads(machine));
+    }
+
+    /**
+     * 已知机器自身线程数时的线程口径。
+     *
+     * <p>ADD 的 {@code getThread()} 被 {@code AddThreadHatchMixin} 注入后，禁止在这里再回调
+     * {@link #ownThreads(Object)} —— 那会绕回 {@code getThread()} 形成无限递归。
+     * 注入点必须把原始返回值传进来。
+     */
+    public static int effective(Object machine, int ownThreads) {
         int hatch = total(machine);
         if (hatch <= 0) {
             return 0;
         }
-        long value = Math.max((long) hatch, ownThreads(machine));
+        long value = Math.max((long) hatch, Math.max(0, ownThreads));
         if (machine instanceof com.gtlmodular.common.machine.engine.IThreadedRecipeMachine threaded) {
             value = Math.min(value, Math.max(1L, threaded.threadCap()));
         }
