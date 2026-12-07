@@ -13,12 +13,11 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * 让超频仓替换「每次超频的耗时倍率」—— 与 GTO 同口径。
+ * 让超频仓替换「每次超频的耗时倍率」。
  *
  * <h2>为什么不能事后乘一次</h2>
- * <p>GTO 的 {@code OverclockPartMachine} 只有一个 {@code getCurrentMultiplier()}，
- * 由超频 trait 现读，用于<b>每次超频</b>的耗时倍率。若改成配方算完后再整体乘一次，
- * 超频 2 档就只乘 1 次倍率，结果与 GTO 不一致（仓越高级差得越多）。
+ * <p>超频仓只有一个倍率取值口，由超频 trait 现读，用于<b>每次超频</b>的耗时倍率。
+ * 若改成配方算完后再整体乘一次，超频 2 档就只乘 1 次倍率，结果与预期不符（仓越高级差得越多）。
  *
  * <h2>两个注入点（分属两个类）</h2>
  * <ul>

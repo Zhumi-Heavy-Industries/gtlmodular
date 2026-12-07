@@ -15,9 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * ★ <b>超频仓 7 档</b>（UV ~ MAX，对齐 GTO {@code gtocore:overclock_hatch_*}）。
+ * ★ <b>超频仓 7 档</b>（UV ~ MAX）。
  *
- * <h2>数值（GTO 口径）</h2>
+ * <h2>数值</h2>
  * <p>每升一档仍使用 4 倍功率，仓只替换「耗时倍率」{@code = 1/(tier-6)}：
  * UV=50% / UHV=33.3% / UEV=25%(无损) / UIV=20% / UXV=16.7% / OpV=14.3% / MAX=12.5%。
  * 详见 {@link OverclockHatchPartMachine}。

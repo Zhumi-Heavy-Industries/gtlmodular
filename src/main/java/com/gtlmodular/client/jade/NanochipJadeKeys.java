@@ -107,8 +107,8 @@ public final class NanochipJadeKeys {
      *
      * <p>写在根上（不是某个子 tag）是 Jade 的契约：{@code IServerDataProvider#appendServerData}
      * 拿到的 {@code CompoundTag} 就是 {@code BlockAccessor#getServerData()}，
-     * 两边同一个对象（证据：{@code _javap_jade_provider.txt:25-29} 的
-     * {@code BlockAccessor.getServerData()} 与 {@code :52-54} 的写根 tag）。
+     * 两边同一个对象（{@code BlockAccessor#getServerData()} 返回的就是
+     * {@code appendServerData} 拿到的那个 {@code CompoundTag}）。
      *
      * <p><b>无条件的</b>写（即使上限 ≤ 1 也写）：客户端的判定必须靠「键存在」而不是「值 &gt; 1」，
      * 否则会把别的模组的多线程机器（例如 gtladditions 自己的跨配方线程机器，它们也有
@@ -125,12 +125,12 @@ public final class NanochipJadeKeys {
     /** 线程明细列表的 serverData 根键（每项一个 {@code CompoundTag}）。 */
     public static final String KEY_THREAD_LIST = "gtlmodular_jade_thread_list";
 
-    /** ★ 0.3.514：GTO 三个并行读数的 serverData 键（上限 / 可用 / 上次实际）。 */
+    /** ★ 0.3.514：三个并行读数的 serverData 键（上限 / 可用 / 上次实际）。 */
     public static final String KEY_MAX_PARALLEL = "gtlmodular_jade_max_parallel";
     public static final String KEY_AVAILABLE_PARALLEL = "gtlmodular_jade_available_parallel";
     public static final String KEY_LAST_PARALLEL = "gtlmodular_jade_last_parallel";
 
-    /** ★ 0.3.515：GTO ParallelProvider 的 serverData 键（照抄该 provider 的 parallel/batch/exact 语义）。 */
+    /** ★ 0.3.515：并行信息的 serverData 键（parallel/batch/exact 语义）。 */
     public static final String KEY_GTO_PARALLEL = "parallel";
     public static final String KEY_GTO_BATCH_PARALLEL = "batch_parallel";
     public static final String KEY_GTO_EXACT = "exact";

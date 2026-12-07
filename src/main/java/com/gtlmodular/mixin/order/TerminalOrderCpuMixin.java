@@ -16,7 +16,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * GTO 式订单收尾：订单标记没有真实样板供应器，AE 会一直等最终产物。
+ * 订单收尾：订单标记没有真实样板供应器，AE 会一直等最终产物。
  * 当所有子材料都已合成、waitingFor 为空时，直接把订单 job 标记完成，
  * 让材料留在 AE 网络里，而不是卡死。
  */

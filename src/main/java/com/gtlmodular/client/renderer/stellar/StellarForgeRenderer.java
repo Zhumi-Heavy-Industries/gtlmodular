@@ -18,32 +18,28 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * 恒星炎炀锻炉的机器渲染器（TESR）—— 移植 GTO
- * {@code com.gtocore.client.renderer.machine.StellarForgeRenderer}。
+ * 恒星炎炀锻炉的机器渲染器（TESR）。
  *
  * <p>它自己<b>不画任何东西</b>：只负责（1）用 {@code WorkableCasingMachineRenderer} 画机器的
  * 外壳/覆层模型，（2）在机器成形且正在运行时，把「漩涡应该出现在哪」算出来喂给
  * {@link StellarFxManager#upsert}。真正的几何与 draw call 在 {@link StellarForgeVortexFX} 里，
  * 由 {@code RenderLevelStageEvent.AFTER_CUTOUT_BLOCKS} 统一批处理。
  *
- * <h2>与 GTO 的差异（逐条）</h2>
+ * <h2>实现要点（逐条）</h2>
  * <ol>
- *   <li><b>机器判定</b>：GTO 是 {@code instanceof StellarForgeMachine}（它自己的机器类）；
- *       这里按「机器定义 id = {@code gtceu:stellar_forge}」判定，所以无论该 id 上的
+ *   <li><b>机器判定</b>：按「机器定义 id = {@code gtceu:stellar_forge}」判定，所以无论该 id 上的
  *       机器实现是 gtlcore 的 {@code TierCasingMachine} 还是本包换上的
  *       {@code com.gtlmodular.common.machine.stellar.StellarForgeMachine}，渲染器都认。</li>
- *   <li><b>{@code isActive()}</b>：GTO 的 {@code StellarForgeMachine#isActive()} 在本包没有同名方法
+ *   <li><b>{@code isActive()}</b>：本包没有同名方法
  *       （GTCEu 1.4.4 的 {@code WorkableElectricMultiblockMachine} / {@code MultiblockControllerMachine}
- *       都不提供 {@code isActive()}，javap 实测）。等价口径取
+ *       都不提供 {@code isActive()}）。等价口径取
  *       {@code isFormed() && getRecipeLogic().isWorking()}（与增强版核心
  *       {@code StellarForgeMachineRenderer} 的判定同源）。</li>
- *   <li><b>去掉 GTOConfig</b>：GTO 的 {@code shouldRender} 会被
- *       {@code GTOConfig.INSTANCE.client.renderingConfig.enableLargeRangeShaderEffects} 一票否决。
- *       本包没有这个开关 ⇒ <b>不覆写 {@code shouldRender}</b>，直接用 LDLib
+ *   <li><b>不覆写 {@code shouldRender}</b>：直接用 LDLib
  *       {@code IRenderer} 的默认实现（{@code 相机到方块中心距离 < getViewDistance()}），
- *       即「恒定开、256 格内渲染」——和 GTO 开关打开时的行为一致。</li>
- *   <li>常量 {@code OFF_D/OFF_U/BAND_ANGLE/DECAY_RADIUS/DISAPPEAR_RADIUS} 按 GTO 原值写死
- *       （-2 / 31 / 0.3926991 → 0.39269908169872414 / 32 / 48）。</li>
+ *       即「恒定开、256 格内渲染」。</li>
+ *   <li>常量 {@code OFF_D/OFF_U/BAND_ANGLE/DECAY_RADIUS/DISAPPEAR_RADIUS}
+ *       取 -2 / 31 / 0.3926991 → 0.39269908169872414 / 32 / 48。</li>
  * </ol>
  *
  * <p><b>专用服务器安全</b>：本类<b>没有任何 static 字段引用 FX / shader 客户端类</b>
@@ -53,13 +49,13 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public class StellarForgeRenderer extends WorkableCasingMachineRenderer {
 
-    /** 漩涡中心相对控制器前方（front）的偏移：向里 2 格（GTO {@code offD}）。 */
+    /** 漩涡中心相对控制器前方（front）的偏移：向里 2 格（{@code offD}）。 */
     private static final int OFF_D = -2;
 
-    /** 漩涡中心相对控制器上方的偏移：向上 31 格（GTO {@code offU}）。 */
+    /** 漩涡中心相对控制器上方的偏移：向上 31 格（{@code offU}）。 */
     private static final int OFF_U = 31;
 
-    /** 漩涡盘的半张角（GTO 常量 {@code angle = 0.39269908169872414}，即 PI/8）。 */
+    /** 漩涡盘的半张角（常量 {@code angle = 0.39269908169872414}，即 PI/8）。 */
     private static final float BAND_ANGLE = 0.3926991F;
 
     /** 半径 32 格以内的漩涡强度开始按「衰减半径」递减。 */
@@ -70,7 +66,7 @@ public class StellarForgeRenderer extends WorkableCasingMachineRenderer {
 
     public StellarForgeRenderer() {
         // 外壳贴图：与 gtlcore 原机一致（atomic casing）。
-        // 覆层模型（= 控制器那块「脸」）：**用 gtlcore 原来的 electric_blast_furnace**，不用 GTO 的
+        // 覆层模型（= 控制器那块「脸」）：**用 gtlcore 原来的 electric_blast_furnace**，不用
         // fusion_reactor —— 后者 overlay_front 只有 56% 不透明且几乎是纯黑，机器没在跑的时候正面看
         // 就是「没有脸」；换回 EBF 覆层后正面恢复成正常机器脸（玩家 2026-11-01 反馈）。
         super(GTCEu.id("block/casings/gcym/atomic_casing"),
@@ -94,7 +90,7 @@ public class StellarForgeRenderer extends WorkableCasingMachineRenderer {
         boolean active = machine.isFormed()
                 && machine.getRecipeLogic() != null
                 && machine.getRecipeLogic().isWorking();
-        // GTO: (isActive() && isFormed()) || level instanceof TrackedDummyWorld
+        // 等价判定：(isActive() && isFormed()) || level instanceof TrackedDummyWorld
         if (!active && !(level instanceof TrackedDummyWorld)) {
             return;
         }
@@ -102,7 +98,7 @@ public class StellarForgeRenderer extends WorkableCasingMachineRenderer {
         BlockPos center = RelativeDirection.offsetPos(BlockPos.ZERO,
                 machine.getFrontFacing(), machine.getUpwardsFacing(), machine.isFlipped(),
                 OFF_U, 0, OFF_D);
-        // 结构预览（JEI 的 TrackedDummyWorld）里不生成真特效 —— 与 GTO 一致
+        // 结构预览（JEI 的 TrackedDummyWorld）里不生成真特效
         if (level != null && !(level instanceof TrackedDummyWorld)) {
             Vec3 vortexCenter = Vec3.atCenterOf(blockEntity.getBlockPos().offset(center));
             StellarForgeVortexFX.Key key = new StellarForgeVortexFX.Key(level.dimension(), blockEntity.getBlockPos());
@@ -114,7 +110,7 @@ public class StellarForgeRenderer extends WorkableCasingMachineRenderer {
         }
     }
 
-    /** 是否为 {@code gtceu:stellar_forge}（GTO 此处是 {@code instanceof StellarForgeMachine}）。 */
+    /** 是否为 {@code gtceu:stellar_forge}（按机器定义 id 判定）。 */
     private static boolean isStellarForge(MetaMachine machine) {
         if (machine.getDefinition() == null) {
             return false;
@@ -138,7 +134,7 @@ public class StellarForgeRenderer extends WorkableCasingMachineRenderer {
         return true;
     }
 
-    /** 渲染距离 = 256 格（与 GTO 一致；{@code IRenderer#shouldRender} 的默认实现用的就是它）。 */
+    /** 渲染距离 = 256 格（{@code IRenderer#shouldRender} 的默认实现用的就是它）。 */
     @Override
     public int getViewDistance() {
         return 256;

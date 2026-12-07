@@ -4,7 +4,7 @@ import com.gtlmodular.GTLModular;
 import net.minecraftforge.event.server.ServerStartedEvent;
 
 /**
- * GTO「恒星炎炀锻炉」配方的注册点 —— <b>本类不再自己构造配方</b>。
+ * 恒星炎炀锻炉配方的注册点 —— <b>本类不再自己构造配方</b>。
  *
  * <h2>为什么只剩一个空壳（2026-11-24）</h2>
  * 这里曾经用 {@code installSimple(...)} 在运行期构建 28 条配方（三味合金形态链 12、

@@ -85,7 +85,7 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, value));
     }
 
-    /** 线程仓「并行重复配方」：全部仓都允许才算允许；没装仓 ⇒ 允许（GTO 默认）。 */
+    /** 线程仓「并行重复配方」：全部仓都允许才算允许；没装仓 ⇒ 允许（默认行为）。 */
     default boolean threadHatchRepeatedRecipes() {
         if (!(this instanceof IMultiController controller)) {
             return true;
@@ -99,7 +99,7 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
     }
 
     /**
-     * 线程仓「独立线程」（GTO 语义）：全部仓都打开才算独立；没装仓 ⇒ 独立。
+     * 线程仓「独立线程」的语义：全部仓都打开才算独立；没装仓 ⇒ 独立。
      *
      * <p>开 = N 条线程各自一份完整额度；关 = 1 条线程但额度 = 每线程并行 × N（产能守恒）。
      */

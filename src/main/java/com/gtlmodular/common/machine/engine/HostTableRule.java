@@ -36,7 +36,7 @@ import java.util.List;
  * 「主机表」的定义改为：
  * <ol>
  *   <li>类型表里<b>有</b> {@code ASSEMBLY_COMPLEX} ⇒ 用它（<b>纳芯片机器行为逐字不变</b>）；</li>
- *   <li>类型表里<b>没有</b> ⇒ 退化到<b>下标 0</b>（GTO/gtlcore 多类型机器的默认表，
+ *   <li>类型表里<b>没有</b> ⇒ 退化到<b>下标 0</b>（gtlcore 多类型机器的默认表，
  *       即 {@code getRecipeTypes()[0]}；奈亚的 0 号位就是 {@code suprachronal_assembly_line}）。</li>
  * </ol>
  *

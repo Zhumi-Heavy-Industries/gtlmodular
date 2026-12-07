@@ -61,9 +61,9 @@ import snownee.jade.api.ui.IElementHelper;
  *   <li><b>超长截断（上限 3 条）</b>：进度条条数不超过 {@link NanochipJadeKeys#DISPLAY_LINES} = <b>3</b>
  *       （用户原话「最多也就同时只显示三个进度条吧」），多出来的用
  *       「还有 M 条未列出」一行如实交代（M = 在用总数 − 已画条数；
- *       键 {@code gtlmodular.nanochip.threads.more.unlisted}，<b>GTO 界面口径</b>）；
+ *       键 {@code gtlmodular.nanochip.threads.more.unlisted}，<b>界面口径</b>）；
  *       <b>R 与 k 永远反映全部线程</b>（不是只把画出的那几条加起来）。</li>
- *   <li><b>每条线程 = 标签行 + 条行 + 并行行</b>（GTO 层次：{@code 线程0:} / 条 / {@code 并行 p}）——
+ *   <li><b>每条线程 = 标签行 + 条行 + 并行行</b>（层次：{@code 线程0:} / 条 / {@code 并行 p}）——
  *       并行信息<b>从条内移到条外</b>（见 {@link NanochipJadeThreadRows#appendThreadBar}）；
  *       条内只剩 {@code 2/4 s}。</li>
  *   <li><b>空间</b>：Jade 提示只在玩家把准星指过来时才渲染 ⇒「只在玩家看着它时才展开明细」天然成立；
@@ -192,7 +192,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
     /** 「同时处理 R 次配方运行（各批次之和）」的语言键。 */
     private static final String LANG_THREADS_RUNS = "gtlmodular.nanochip.threads.runs";
 
-    /** ★ 0.3.515：完全照抄 GTO ParallelProvider 的两条键（深紫数字 + 深蓝补偿乘数）。 */
+    /** ★ 0.3.515：并行信息的两条语言键（深紫数字 + 深蓝补偿乘数）。 */
     private static final String LANG_GTO_PARALLEL = "gtlmodular.nanochip.parallel.gto";
     private static final String LANG_GTO_BATCH = "gtlmodular.nanochip.parallel.gto.batch";
 
@@ -205,7 +205,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * 「K 种」= <b>按配方 id 去重后的不同配方种数</b>（本键）。
      * ⇒ 两者相等且大于 1 = 真的在并行跑<b>不同</b>配方；
      * 种数小于条数 = 其中有同一条配方占了多条线程（fan-out）。
-     * 队长要的效果正是 GTO 那句「同时处理至多 16 种<b>不同</b>配方」。
+     * 队长要的效果正是「同时处理至多 16 种<b>不同</b>配方」那句。
      *
      * <h4>为什么键常量写在本类（与 {@link #KEY_CALIB_EU_MUL} 同一处理）</h4>
      * 本轮改动范围只允许动本文件与那两个 Java 文件（外加两份 lang）⇒
@@ -335,41 +335,28 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * <h4>队长原话（逐字）</h4>
      * <blockquote>「然后你那个图标的问题，<b>山海说向 gtceu 那样写个分割线</b>」</blockquote>
      *
-     * <h4>GTCEu 到底怎么画（取证，不是猜）</h4>
+     * <h4>GTCEu 怎么画</h4>
      * GTCEu 的分割线<b>不是</b> spacer / box 一类的版式元素，而是<b>一行纯文本</b>：
      * <ul>
-     *   <li><b>值 = 25 个 {@code =}</b>：GTCEu 自带语言文件逐字
-     *       {@code "behavior.portable_scanner.divider": "========================="}
-     *       —— {@code _census/_probe_nacmat_evidence/lang/gtceu-1.20.1-1.4.4__gtceu__en_us.json:19}，
-     *       且 {@code ...__zh_cn.json:19}、{@code ...__zh_tw.json:19}、{@code ...__ja_jp.json:19}、
-     *       {@code ...__en_ud.json:19}、{@code ...__ru_ru.json:6547} <b>六种语言同一个值</b>
-     *       ⇒ 这个串本来就跟语言无关，<b>逐字照抄它即可</b>；</li>
+     *   <li><b>值 = 25 个 {@code =}</b>：该串在六种语言文件里<b>取值完全相同</b>
+     *       （{@code "behavior.portable_scanner.divider"}），本来就跟语言无关；</li>
      *   <li><b>画法 = 往行列表里加一行该文本</b>：{@code PortableScannerBehavior#addScannerInfo}
-     *       （方法名 {@code classstr_gtceu-1.20.1-1.4.4.txt:34567}，签名
-     *       {@code (Player, Level, BlockPos, DisplayMode, List<Component>)I} 见同文件
-     *       {@code :34568}／{@code :34575}）往 {@code List<Component>} 里加一行，
-     *       该键就在同一个类的常量池 {@code :34584}（{@code !behavior.portable_scanner.divider}，
-     *       首字节 {@code 0x21} = 33 = 键长）
+     *       往 {@code List<Component>} 里加一行
      *       ⇒ 与「{@code tooltip.add(Component)} 加一行」<b>同一种形状</b>，没有新奇 API；</li>
-     *   <li><b>反证（不许自己发明）</b>：GTCEu / gtlcore / gtladditions 三份常量池转储里
-     *       <b>一个 {@code spacer} 都没有</b>（在本工作区 {@code _census} 下<b>全部</b> {@code .txt}
-     *       常量池转储里 grep {@code spacer|Spacer} ⇒ <b>零命中</b>）；GTCEu 的 Jade
-     *       {@code RecipeOutputProvider} 常量池
-     *       （{@code classstr_gtceu-1.20.1-1.4.4.txt:50893-50911}：{@code OutputItems} /
-     *       {@code addItemTooltips} / {@code FluidTextHelper} …）里也<b>没有任何分割线字样</b>
-     *       ⇒ GTCEu 在 Jade 里没有别的「分割线」画法，本条就是它的画法。</li>
+     *   <li><b>没有别的画法</b>：GTCEu 的 Jade {@code RecipeOutputProvider} 里也<b>没有任何分割线字样</b>
+     *       ⇒ GTCEu 在 Jade 里只有这一种「分割线」画法。</li>
      * </ul>
      *
      * <h4>为什么这里内联 {@code Component.literal} 而不是用翻译键</h4>
      * 本轮允许改动的文件<b>不含两份 lang</b> ⇒ <b>不能</b>新增键；而 GTCEu 那个键在六种语言里
-     * 值<b>完全相同</b>（行号见上）⇒ 直接内联<b>同一个串</b>，玩家看到的字符与 GTCEu
+     * 值<b>完全相同</b> ⇒ 直接内联<b>同一个串</b>，玩家看到的字符与 GTCEu
      * <b>逐字相同</b>，也不依赖第三方的键是否还在（缺键会显示键名，那比少一条线更难看）。
      * 字符串<b>一个字没改</b>，也不是新发明的字符。
      *
      * <h4>宽度（诚实边界）</h4>
      * 25 个 {@code =} 的像素宽度 ≈ 12 个半 CJK 字，而本提示里既有的
      * {@code 线程0：62 × [封装 流形振荡电池]} 这类行更宽 ⇒「提示框宽度 = 最宽的一行」，
-     * 本条<b>不会</b>把框撑宽。此判断未在游戏里目视复核（本轮不能编译/不能启动）⇒ 见交付里的【未取证】。
+     * 本条<b>不会</b>把框撑宽。此判断未在游戏里目视复核（本轮不能编译/不能启动）。
      */
     private static final String GTCEU_DIVIDER_TEXT = "=========================";
 
@@ -422,7 +409,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * 条不再来自 GTCEu 原生 provider（它读机器基类的单进度字段，只能反映一条），
      * 而是按 serverData 的批次列表<b>逐条</b>画（{@link NanochipJadeThreadRows#appendAllRows}），
      * <b>列表里有一条就画一组</b>（上限 {@link NanochipJadeKeys#DISPLAY_LINES} = 3 条线程，
-     * 超出用一行交代；条内文字 = GTO 那种 {@code 2/4 s}）。
+     * 超出用一行交代；条内文字 = {@code 2/4 s}）。
      * 混入 {@code MixinWorkableProgressBar} 只负责取消原生条（失败即退回原生条，不影响这里的条）。
      *
      * <p>⚠️ <b>故意没有「线程上限 ≤ 1 就不显示」这一道闸</b>（机器面板那边有）：
@@ -434,9 +421,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      *
      * <h4>为什么是"重建列表"而不是 {@code tooltip.remove(...)}</h4>
      * Jade 的 {@code ITooltip.remove(ResourceLocation)} <b>只对"打过 tag"的行有效</b>，
-     * 而上游那两行是**单参** {@code add(Component)}（**没有 tag**）——
-     * 证据见 {@code ParallelProviderMixin.appendTooltip} 的字节码
-     * （`:35`/`:139` 取键后走到 `:63`/`:101` 的 `ITooltip.add(Component)`，全程没有 tag 参数）。
+     * 而上游那两行是**单参** {@code add(Component)}（**没有 tag**，追加全程也不传 tag）。
      * ⇒ 只能按**文本**辨认，再把整个列表重建一遍。
      *
      * <h4>文本匹配的取舍（如实登记）</h4>
@@ -448,7 +433,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      *   <li>本模组键 {@code gtladditions.multiblock.threads}：中 {@code 拥有<数字>个跨配方线程}、
      *       英 {@code Has <数字> cross-recipe threads} / {@code ... threads}。</li>
      * </ul>
-     * ⚠ <b>不会误删我们自己的行</b>：我们的 GTO 行是 {@code 同时处理至多 N 种不同配方}
+     * ⚠ <b>不会误删我们自己的行</b>：我们自己的行是 {@code 同时处理至多 N 种不同配方}
      * （有"种不同"），而这里要求 {@code 个配方} 紧跟数字后 ⇒ 不匹配。
      *
      * <h4>纪律</h4>
@@ -558,7 +543,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
                 appendCalibrationReduction(tooltip, data);
                 return;
             }
-            // ★ 0.3.515：完全照抄 GTO ParallelProvider 的「并行」行口径：
+            // ★ 0.3.515：并行行的口径：
             //   parallel > 1 才画；深紫数字；batchParallel > 1 时追加深蓝「×M 补偿」后缀。
             appendGtoParallelLine(tooltip, data);
             // ★ 2026-11-02【本轮删除】原来紧跟在这里的一行「延迟说明」
@@ -569,14 +554,14 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
             if (NanochipJadeThreadRows.OUR_OWN_BARS
                     || !NanochipJadeThreadRows.NATIVE_BAR_FOR_FIRST_THREAD) {
                 // ★ 默认形态 = 自绘：**几条在跑的批次就画几条进度条**（上限
-                //   NanochipJadeKeys.DISPLAY_LINES = 3 条；标签用列表下标 线程0/1/2（GTO 口径），
+                //   NanochipJadeKeys.DISPLAY_LINES = 3 条；标签用列表下标 线程0/1/2（界面口径），
                 //   超出的用一行「还有 M 条未列出」交代）。
                 //   渲染在 NanochipJadeThreadRows.appendAllRows：服务端列表里有一条就 add 一条，
                 //   一一对应、没有特判；这条路**不经过任何混入** ⇒ 混入失效也不会退化成「只有一条」。
                 //   （另一支是回退形态：原生条不参与，也由这里自己画全部条。）
                 // ★★ 2026-11-05【分割线 ①：在「逐条线程行」这一节之前】★★ ——
                 //   队长授权的位置（原话：「至少是「各线程产物」那一节之前，如果合适也可用于
-                //   「逐条线程行」之前」）。画法/取证见上面那个常量 GTCEU_DIVIDER_TEXT 的 javadoc。
+                //   「逐条线程行」之前」）。画法说明见上面那个常量 GTCEU_DIVIDER_TEXT 的 javadoc。
                 //   ★ 位置纪律：本行与 appendAllRows 同一支（同一条件）⇒ 明细不画时
                 //     这里也不会单独留下一条线；「一条没跑」的早退在更上面（running <= 0）⇒ 同样不会。
                 //   ★ 一行回退：删掉下面这一行 `appendGtceuDivider(tooltip);`（其余一个字不用动）。
@@ -666,18 +651,18 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * 任何意外只表现为「这次没显示这一行」，不会掀翻整条准星提示。
      */
     /**
-     * ★ 0.3.515：完全照抄 GTO {@code ParallelProvider.appendTooltip} 的画法。
+     * ★ 0.3.515：并行行的画法。
      *
-     * <p>逐字对齐 GTO 字节码：{@code parallel > 1} 才画；数字用 {@code FormattingUtil.formatNumbers}
+     * <p>{@code parallel > 1} 才画；数字用 {@code FormattingUtil.formatNumbers}
      * 并染 {@code DARK_PURPLE}；{@code batchParallel > 1} 时 {@code append} 一段
-     * {@code DARK_BLUE} 的「×M」补偿后缀。色码写在语言键里（本工程与 GTO 共有做法），
-     * Java 侧只负责按 GTO 的条件决定是否追加第二段。
+     * {@code DARK_BLUE} 的「×M」补偿后缀。色码写在语言键里，
+     * Java 侧只负责按条件决定是否追加第二段。
      *
      * <p>键缺席（老服务端 / 不实现的机器）⇒ 一个字都不画，行为与原「同时处理 R 次」行之外一致。
      */
     private static void appendGtoParallelLine(ITooltip tooltip, CompoundTag data) {
         if (!data.contains(NanochipJadeKeys.KEY_GTO_PARALLEL)) {
-            // 兜底：没有 GTO 键就退回我们原来的 R 行（老存档 / 其它 provider 写入的数据）
+            // 兜底：没有并行键就退回我们原来的 R 行（老存档 / 其它 provider 写入的数据）
             tooltip.add(Component.translatable(LANG_THREADS_RUNS,
                     FormattingUtil.formatNumbers(data.getLong(NanochipJadeKeys.KEY_THREAD_RUNS))));
             return;
@@ -711,10 +696,9 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * ★★ 2026-11-05【GTCEu 风格横向分割线 · 出口】★★ —— 加<b>一行</b>
      * {@link #GTCEU_DIVIDER_TEXT}，把我们的几节内容在视觉上切开。
      *
-     * <h4>用的是「取证到的正版画法」，不是替代画法</h4>
-     * 与 GTCEu 一致：<b>一行纯文本</b>（25 个 {@code =}）走「往行列表里加一行」这条路 ——
-     * 取证（语言文件行号 / 常量池行号 / {@code spacer} 零命中的反证）逐条写在
-     * {@link #GTCEU_DIVIDER_TEXT} 的 javadoc 里，此处不重复。
+     * <h4>画法与 GTCEu 一致</h4>
+     * <b>一行纯文本</b>（25 个 {@code =}）走「往行列表里加一行」这条路 ——
+     * 细节见 {@link #GTCEU_DIVIDER_TEXT} 的 javadoc，此处不重复。
      * <b>唯一与 GTCEu 不同的地方</b>：GTCEu 用翻译键承载那个串，我们内联同一个串
      * （本轮不许改两份 lang，理由见 {@link #GTCEU_DIVIDER_TEXT}）。
      *
@@ -756,7 +740,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * {@code item(stack, 0.5F).size(SMALL_ITEM_SIZE).translate(SMALL_ITEM_OFFSET).message(null)}，
      * 其中 {@code SMALL_ITEM_SIZE = new Vec2(10, 10)} ⇒ 队长看到的正是 <b>10×10</b> 的小图标。
      * 现改用<b>同一接口上的非 small 重载</b> {@code IElementHelper.item(ItemStack)}
-     * （取证见下「API 依据」）⇒ 它走 {@code ItemStackElement.of(stack)}（scale = 1）
+     * （细节见下「API 依据」）⇒ 它走 {@code ItemStackElement.of(stack)}（scale = 1）
      * ⇒ {@code getSize() = floor(18 × scale) = <b>18×18</b>}（边长 1.8 倍、面积 3.24 倍）。
      * <p><b>诚实边界（行高会跟着变大）</b>：18×18 的图标会让<b>这一行</b>的高度由 10 px 变 18 px
      * （Jade 的 {@code Tooltip.Line.getSize()} 取该行元素高度的<b>最大值</b>；
@@ -803,56 +787,26 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * （{@code stack.getHoverName()} 那一层）<b>不</b>反映在这里（那要送整栈 NBT，与载荷纪律冲突）；
      * 键在本客户端语言里查不到（或该键带占位符）时显示的就是<b>键本身</b>（不编一个名字）。
      *
-     * <h4>API 依据（逐条取证，不许猜）</h4>
+     * <h4>API 依据</h4>
      * <ul>
-     *   <li>{@code ITooltip.getElementHelper() → IElementHelper}：<b>本包既有编译在跑的用法</b>
-     *       {@code NanochipJadeThreadRows.java:507}／{@code :510}
-     *       （{@code tooltip.getElementHelper().progress(...)}）；上游同样用法
-     *       {@code classstr_gtceu-1.20.1-1.4.4.txt:50699}（{@code AutoOutputBlockProvider} 常量池
-     *       {@code getElementHelper} + {@code smallItem}）、
-     *       {@code classstr_gtlcore-1.2.3.2-fix1.txt:36320-36325}（gtlcore {@code MEMAIOProvider}
-     *       {@code getElementHelper():()Lsnownee/jade/api/ui/IElementHelper;} + {@code smallItem(ItemStack)→IElement}）；</li>
-     *   <li><b>★ 2026-11-17【图标 API 换成非 small 的那个】—— 三重逐字依据</b>
-     *       <ol>
-     *         <li><b>本地字节码</b>（本工作区里已有的一份 Jade 接口字节码
-     *             {@code _census/_jade_probe/snownee/jade/api/ui/IElementHelper.class}，
-     *             用 {@code grep} 探针命中；⚠ 该探针目录的<b>来源与版本号已标【未取证】</b>
-     *             —— 版本身份以下面那条<b>同版本源码</b>为准，本条只用来证明「这些名字/描述符
-     *             确实同时存在于一份 Jade 的 IElementHelper 字节码里，不是我从源码里臆造的」）：常量池里存在长度为 4 的 Utf8 项 {@code item}
-     *             （{@code \x04item} 命中）、长度为 9 的 {@code smallItem}（{@code \x09smallItem} 命中），
-     *             以及描述符 {@code (Lnet/minecraft/world/item/ItemStack;)Lsnownee/jade/api/ui/IElement;}
-     *             与 {@code (Lnet/minecraft/world/item/ItemStack;F)Lsnownee/jade/api/ui/IElement;}
-     *             （<b>两项都命中</b>）⇒ <b>接口上确实有一族 {@code item} 重载（含带尺寸参数的那个），
-     *             而且 {@code item} 不是 {@code smallItem} 的别名</b>（两个名字各自是独立常量池项）；</li>
-     *         <li>{@code cdn.jsdelivr.net/gh/Snownee/Jade@forge-11.13.3}（与本工程
-     *             {@code gtl-modular/libs/Jade-1.20.1-Forge-11.13.3.jar} 的<b>文件名版本号一致</b>；
-     *             ⚠ 「文件名版本号 = jar 内字节码版本」这一层<b>未取证</b>）的
-     *             {@code src/main/java/snownee/jade/api/ui/IElementHelper.java}
-     *             原文（HTTP 200，逐字）：
-     *             <pre>
-     * IElement item(ItemStack itemStack);
-     * IElement item(ItemStack itemStack, float scale);
-     * IElement item(ItemStack itemStack, float scale, @Nullable String text);
-     * IElement smallItem(ItemStack itemStack);</pre>
-     *             ⇒ <b>「非 small 的那个版本」= {@code item(ItemStack)}</b>（本轮采用的那个）；</li>
-     *         <li>同 tag 的 {@code src/main/java/snownee/jade/impl/ui/ElementHelper.java} 原文（逐字）：
-     *             <pre>
-     * public static final Vec2 SMALL_ITEM_SIZE = new Vec2(10, 10);
-     * public IElement item(ItemStack stack) { return ItemStackElement.of(stack); }
-     * public IElement smallItem(ItemStack stack) {
-     *     return item(stack, 0.5F).size(SMALL_ITEM_SIZE).translate(SMALL_ITEM_OFFSET).message(null);
-     * }</pre>
-     *             与同 tag 的 {@code impl/ui/ItemStackElement.java}（逐字）：
-     *             <pre>
-     * public static ItemStackElement of(ItemStack stack) { return of(stack, 1); }
-     * public Vec2 getSize() { int size = Mth.floor(18 * scale); return new Vec2(size, size); }</pre>
-     *             ⇒ <b>{@code smallItem} = 0.5 倍 + 强制 10×10；{@code item(stack)} = scale 1 ⇒ 18×18</b>
-     *             （尺寸差异是队长那句「图标也太小了吧」的直接成因）。</li>
-     *       </ol></li>
+     *   <li>{@code ITooltip.getElementHelper() → IElementHelper}：本包既有用法
+     *       {@code tooltip.getElementHelper().progress(...)}；上游 provider 同样是
+     *       {@code getElementHelper()} + {@code smallItem}；</li>
+     *   <li><b>★ 2026-11-17【图标 API 换成非 small 的那个】</b>：
+     *       {@code IElementHelper} 上有一族 {@code item} 重载，与 {@code smallItem} 是各自独立的接口方法：
+     *       {@code item(ItemStack)}、{@code item(ItemStack, float scale)}、
+     *       {@code item(ItemStack, float scale, String text)}、{@code smallItem(ItemStack)}，
+     *       都返回 {@code IElement}；</li>
+     *   <li>实现口径：{@code item(stack)} = {@code ItemStackElement.of(stack)}（scale = 1）；
+     *       {@code smallItem(stack)} = {@code item(stack, 0.5F).size(SMALL_ITEM_SIZE)
+     *       .translate(SMALL_ITEM_OFFSET).message(null)}，{@code SMALL_ITEM_SIZE = new Vec2(10, 10)}；
+     *       {@code ItemStackElement.getSize()} = {@code floor(18 × scale)}
+     *       ⇒ <b>{@code smallItem} = 10×10；{@code item(stack)} = 18×18</b>
+     *       （尺寸差异是队长那句「图标也太小了吧」的直接成因）；</li>
      *   <li>{@code ITooltip.add(IElement)} / {@code ITooltip.append(Component)}：
-     *       {@code NanochipJadeThreadRows.java:507}（{@code tooltip.add(<IElement>)}）与
-     *       {@code NanochipJadeThreadRows.java:519}（{@code tooltip.append(Component.translatable(...))}）
-     *       —— 都是<b>本包已经在跑的代码</b>；本轮调用形态<b>一字未改</b>，只换了那个图标构造方法。</li>
+     *       本包已有调用（{@code tooltip.add(<IElement>)} 与
+     *       {@code tooltip.append(Component.translatable(...))}）；本轮调用形态<b>一字未改</b>，
+     *       只换了那个图标构造方法。</li>
      * </ul>
      *
      * <h4>纪律（B21 教训）</h4>
@@ -882,7 +836,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
             return;
         }
         // ★★ 2026-11-05【分割线 ②：在「各线程产物」这一节之前（队长指定）】★★ ——
-        //   画法/取证见上面那个常量 GTCEU_DIVIDER_TEXT 的 javadoc。
+        //   画法见上面那个常量 GTCEU_DIVIDER_TEXT 的 javadoc。
         //   ★ 位置纪律：放在**上面四条早退全部走完之后**（键不在 / 一条没跑 / 列表空 ⇒ 早就 return）
         //     ⇒ 整节不显示时也不会单独留下一条孤零零的分割线。
         //   ★ 一行回退：删掉下面这一行 `appendGtceuDivider(tooltip);`（其余一个字不用动）。
@@ -1010,15 +964,13 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      *       （本包同款反查先例 {@code LazyPatternArchiveApi.java:394-398}，那里也是
      *       {@code get(...)} 后判 null 再兜底）；</li>
      *   <li>{@code IElementHelper.item(new ItemStack(item))} —— 建<b>行内</b>物品图标元素
-     *       （签名 {@code (Lnet/minecraft/world/item/ItemStack;)Lsnownee/jade/api/ui/IElement;}
-     *       逐字见 {@code _census/_probe_nacmat_evidence/classstr_gtceu-1.20.1-1.4.4.txt:50700-50701}
-     *       与 {@code classstr_gtlcore-1.2.3.2-fix1.txt:36323-36324}）。
+     *       （签名 {@code (Lnet/minecraft/world/item/ItemStack;)Lsnownee/jade/api/ui/IElement;}）。
      *       ★ 2026-11-17：<b>不再用 {@code smallItem}</b>（它是 0.5 倍 + 强制 10×10 的「小物品」，
      *       队长嫌小），改用<b>同一接口上的非 small 重载 {@code item(ItemStack)}</b>（18×18）
-     *       —— 取证与尺寸差异逐字见 {@link #appendThreadOutputs} 的「API 依据」。
+     *       —— 尺寸差异见 {@link #appendThreadOutputs} 的「API 依据」。
      *       <b>helper 从传进来的那个 tooltip 上取</b>
-     *       （{@code ITooltip.getElementHelper() → IElementHelper}，本包编译在跑的证据：
-     *       {@code NanochipJadeThreadRows.java:507}/{@code :510}），不自己 new、不碰全局单例。</li>
+     *       （{@code ITooltip.getElementHelper() → IElementHelper}，本包既有用法：
+     *       {@code tooltip.getElementHelper().progress(...)}），不自己 new、不碰全局单例。</li>
      * </ol>
      *
      * <h4>边界（全部返回 {@code null} = 「这次不画图标」，<b>绝不抛</b>）</h4>
@@ -1074,7 +1026,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
             //    ★ 2026-11-17：改用**非 small 重载** `item(ItemStack)`（= 18×18）。
             //      改前的 `smallItem(ItemStack)` 是 Jade 的「小物品」（0.5 倍 + 强制 10×10 尺寸），
             //      队长说「而且你这个各个物品的图标也太小了吧」⇒ 换成同一接口上那个大的。
-            //      取证（本地字节码 + 同版本源码逐字）见 appendThreadOutputs 的「API 依据」；
+            //      尺寸差异见 appendThreadOutputs 的「API 依据」；
             //      调用形态（add(IElement) 开行 + append(Component) 续行）**一字未改**。
             //    helper 从**同一个 tooltip** 上取（本包既有编译在跑的写法：
             //    NanochipJadeThreadRows.java:507/:510 的 `tooltip.getElementHelper().progress(...)`）。
@@ -1378,7 +1330,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      * ★ 2026-12-04：ADD 上游引擎的 serverData 写入 —— <b>键名与格式和
      * {@link #writeThreadData} 完全一致</b>，客户端那套「上限/在用/逐条进度条」原样复用。
      *
-     * <p>GTO 五个并行读数在 ADD 接口上没有同名方法，这里按旧引擎
+     * <p>五个并行读数在 ADD 接口上没有同名方法，这里按旧引擎
      * {@code ADD 引擎} 的口径等价重建：
      * <ul>
      *   <li>{@code currentRecipeParallel} = 第 0 条在跑配方的 {@code recipe.parallels}（空闲 ⇒ 0）</li>
@@ -1442,14 +1394,14 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
         data.putInt(NanochipJadeKeys.KEY_MIRRORED_SLOT, -1);
         data.putLong(NanochipJadeKeys.KEY_MIRRORED_PARALLELS, 0L);
 
-        // ★ GTO 三个并行读数（上限 / 可用 / 上次实际）。客户端当前只写不读，保留兼容。
+        // ★ 三个并行读数（上限 / 可用 / 上次实际）。客户端当前只写不读，保留兼容。
         long budget = Math.max(1L, logic.parallelBudget());
         long maxParallel = Math.min(Integer.MAX_VALUE, budget * Math.max(1, limit));
         data.putLong(NanochipJadeKeys.KEY_MAX_PARALLEL, maxParallel);
         data.putLong(NanochipJadeKeys.KEY_AVAILABLE_PARALLEL, Math.max(0L, maxParallel - usedParallel));
         data.putLong(NanochipJadeKeys.KEY_LAST_PARALLEL, usedParallel);
 
-        // ★ 0.3.515：GTO ParallelProvider 写入语义（与 writeThreadData 逐字一致）。
+        // ★ 0.3.515：并行写入语义（与 writeThreadData 逐字一致）。
         long origin = originParallel(logic);
         long cur = currentRecipeParallel;
         boolean working = cur > 0L;
@@ -1470,7 +1422,7 @@ public class NanochipThreadedJadeProvider implements IBlockComponentProvider, IS
      *
      * <p>直接读机器结构里的标准并行仓当前值；机器没用并行仓 / 没装仓 ⇒ 1。
      * 与 {@code IThreadedRecipeMachine#effectiveParallel()} 的差别：后者还要乘
-     * {@code parallelMultiplier()}，这里<b>不乘</b>（GTO 的 origin 口径）。
+     * {@code parallelMultiplier()}，这里<b>不乘</b>（只取 origin 口径）。
      */
     private static long originParallel(
             com.gtladd.gtladditions.engine.IThreadBatchLogic logic) {

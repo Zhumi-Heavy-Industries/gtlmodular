@@ -52,16 +52,16 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 「恒星炎炀锻炉」漩涡特效的客户端入口 —— <b>还原 GTO 的屏幕空间螺旋折射</b>。
+ * 「恒星炎炀锻炉」漩涡特效的客户端入口 —— <b>屏幕空间螺旋折射</b>。
  *
- * <h2>GTO 的表现是什么</h2>
+ * <h2>效果形态</h2>
  * <p>不是自发光几何，而是<b>抓屏 + 自定义 shader 的屏幕空间扭曲</b>：{@code stellar_forge_vortex.fsh}
  * 按半径把场景采样的 UV 拧成螺旋（{@code BandAngle / DecayRadius / DisappearRadius} 三个 uniform），
- * 所以看起来是「空间本身在转」。本模组保留了这条完整管线（vsh/fsh 与 GTO 逐字节相同）。
+ * 所以看起来是「空间本身在转」。本模组保留了这条完整管线（vsh/fsh 走同一条管线）。
  *
  * <h2>★ 2026-11-02 第二次修正：特效实例从哪来（之前一直看不到的真因）</h2>
  * <p>旧实现把「创建/刷新特效」写死在 {@code StellarForgeRenderer#render(...)} 里 —— 但 GTCEu 1.4.4 的
- * 机器方块实体<b>不会调用</b> {@code IRenderer#render}（同一天另一条会话用 javap 查实）⇒
+ * 机器方块实体<b>不会调用</b> {@code IRenderer#render}（实测不会调用）⇒
  * {@link StellarFxManager} 永远为空、shader 管线一次也没跑过。这才是「看不到特效」的根因，
  * 与 shader 本身无关（几何版之所以不好看，也是因为它根本没画那段扭曲）。
  *
@@ -78,15 +78,15 @@ public final class StellarForgeFxClient {
     /** 机器 id。 */
     private static final net.minecraft.resources.ResourceLocation STELLAR_FORGE = GTCEu.id("stellar_forge");
 
-    /** 漩涡 shader（与 GTO 同名同路径：assets/gtlmodular/shaders/core/stellar_forge_vortex.*）。 */
+    /** 漩涡 shader（路径：assets/gtlmodular/shaders/core/stellar_forge_vortex.*）。 */
     private static final net.minecraft.resources.ResourceLocation VORTEX_SHADER =
             new net.minecraft.resources.ResourceLocation("gtlmodular", "stellar_forge_vortex");
 
-    /** 漩涡中心相对控制器的偏移：向上 31 格、向里 2 格（GTO offU / offD）。 */
+    /** 漩涡中心相对控制器的偏移：向上 31 格、向里 2 格（{@code offU} / {@code offD}）。 */
     private static final int OFF_U = 31;
     private static final int OFF_D = -2;
 
-    /** GTO 常量：{@code angle = PI/8}、衰减半径 32、消失半径 48。 */
+    /** 常量：{@code angle = PI/8}、衰减半径 32、消失半径 48。 */
     private static final float BAND_ANGLE = 0.3926991F;
     private static final float DECAY_RADIUS = 32.0F;
     private static final float DISAPPEAR_RADIUS = 48.0F;
@@ -155,16 +155,16 @@ public final class StellarForgeFxClient {
         }
         try {
             IEventBus gameBus = MinecraftForge.EVENT_BUS;
-            // ★ 2026-11-02（忠实还原版）：**GTO 原版 shader 层重新启用**。
+            // ★ 2026-11-02（忠实还原版）：**自定义 shader 层重新启用**。
             //   实测：Iris 光影下「自定义 shader」的几何是能画的（前面 19:06 的截图就是它），
             //   而「原版 position_color_tex」的手工层在 Iris 里反而画不出来 ⇒ 观感必须由这一层负责。
-            //   vsh/fsh、网格、三个 uniform、抓屏、舞台（AFTER_CUTOUT_BLOCKS）都与 GTO 一致。
+            //   vsh/fsh、网格、三个 uniform、抓屏、舞台（AFTER_CUTOUT_BLOCKS）都保持完整。
             gameBus.addListener(StellarFxManager::dispatch);
             gameBus.addListener(StellarForgeFxClient::onClientTick);
             gameBus.addListener(StellarForgeFxClient::onLevelUnload);
             gameBus.addListener(StellarForgeFxClient::onRenderLevelStageFallback);
-            // ★ 2026-11-02：自制「星云贴图」层停用 —— 它不是 GTO 原版效果，且 Iris 下画不出来，
-            //   之前和 GTO 原版层叠在一起就是玩家看到的「重影」。忠实还原只保留上面的 GTO shader 层。
+            // ★ 2026-11-02：自制「星云贴图」层停用 —— 它不是 shader 层效果，且 Iris 下画不出来，
+            //   之前和 shader 层叠在一起就是玩家看到的「重影」。忠实还原只保留上面的 shader 层。
             // gameBus.addListener(StellarForgeFxClient::onRenderNebula);
             GTLModular.LOGGER.info("[gtlmodular] 恒星炎炀锻炉漩涡特效：客户端接线完成"
                     + "（RegisterShaders 注册 GTO 同款螺旋折射 shader + ClientTick 扫描控制器并每 tick 刷新特效 + "
@@ -416,7 +416,7 @@ public final class StellarForgeFxClient {
     /**
      * 在 {@code AFTER_CUTOUT_BLOCKS} 画「星云贴图漩涡」。
      *
-     * <p><b>为什么必须有这层</b>：GTO 原版的自定义 shader 在玩家开 Oculus/Iris 光影时不会被绘制
+     * <p><b>为什么必须有这层</b>：自定义 shader 在玩家开 Oculus/Iris 光影时不会被绘制
      * （关光影能看到、开光影消失）。这一层只用<b>原版 {@code position_tex_color}</b> + 加性混合，
      * 在光影下正常显示；两套同时画时，光影关：折射 + 星云，光影开：至少星云可见。
      */
@@ -526,7 +526,7 @@ public final class StellarForgeFxClient {
             return;
         }
         if (GtlRenderTypes.getStellarForgeVortexShader() != null) {
-            return; // 走 GTO 原版管线
+            return; // 走自定义 shader 管线
         }
         if (!loggedShaderMissing) {
             loggedShaderMissing = true;

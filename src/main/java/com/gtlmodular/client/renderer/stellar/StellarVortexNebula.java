@@ -12,29 +12,29 @@ import org.joml.Matrix4f;
  * 「恒星炎炀锻炉」漩涡的<b>无自定义 shader</b> 几何（2026-11-02，光影兼容）。
  *
  * <h2>为什么要有这一层</h2>
- * <p>GTO 原版漩涡依赖自定义 {@code ShaderInstance}（抓屏 + 螺旋折射）。玩家开
- * <b>Oculus/Iris 光影包</b>时，自定义 shader 的几何在 Iris 管线里不保证被绘制
+ * <p>漩涡的自定义 {@code ShaderInstance} 方案（抓屏 + 螺旋折射）在玩家开
+ * <b>Oculus/Iris 光影包</b>时不保证被绘制
  * （实测：关光影能看到、开光影完全消失）；而<b>原版 shader</b> 的几何在光影下正常绘制。
  *
- * <p>做法：把 GTO 的 fsh（fbm 星云 + palette + 螺旋）<b>离线烘焙成贴图</b>
+ * <p>做法：把 fsh 的效果（fbm 星云 + palette + 螺旋）<b>离线烘焙成贴图</b>
  * {@code textures/effect/stellar_vortex_nebula.png}（颜色常数与 fsh 一致），
  * 运行时用环面网格 + 旋转的极坐标 UV 复现转动；顶点格式 POSITION_TEX_COLOR，
  * 走 {@link StellarVortexRenderTypes#NEBULA}（原版 {@code position_color_tex} + 加性混合）。
  *
- * <p>几何：机器正面平面上的圆环盘（半径 10~46），中心 = 控制器上 31 格、向里 2 格（GTO offU/offD），
+ * <p>几何：机器正面平面上的圆环盘（半径 10~46），中心 = 控制器上 31 格、向里 2 格（{@code offU} / {@code offD}），
  * 18 圈 × 96 段，逐顶点 alpha 做内外淡出。
  */
 @OnlyIn(Dist.CLIENT)
 public final class StellarVortexNebula {
 
-    /** 星云贴图（由 GTO fsh 的颜色/噪声离线烘焙）。 */
+    /** 星云贴图（由 fsh 的颜色/噪声离线烘焙）。 */
     public static final ResourceLocation TEXTURE =
             new ResourceLocation("gtlmodular", "textures/effect/stellar_vortex_nebula.png");
 
     /** 内半径（环心留空，不挡住机器核心）。 */
     private static final float INNER_RADIUS = 10.0f;
 
-    /** 外半径（GTO DisappearRadius = 48，这里略收一点）。 */
+    /** 外半径（DisappearRadius = 48，这里略收一点）。 */
     private static final float OUTER_RADIUS = 46.0f;
 
     /** 环面圈数。 */
@@ -43,7 +43,7 @@ public final class StellarVortexNebula {
     /** 每圈段数。 */
     private static final int SEGMENTS = 96;
 
-    /** 中心偏移：上 31、向里 2（GTO offU / offD）。 */
+    /** 中心偏移：上 31、向里 2（{@code offU} / {@code offD}）。 */
     private static final float CENTER_UP = 31.0f;
     private static final float CENTER_FORWARD = -2.0f;
 

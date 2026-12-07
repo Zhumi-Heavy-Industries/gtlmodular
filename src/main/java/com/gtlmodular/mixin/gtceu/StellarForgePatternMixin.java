@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 /**
  * 恒星炎炀锻炉「换壳不换机」—— 在 {@link MultiblockMachineDefinition#setPatternFactory} 的入口把
- * <b>{@code gtceu:stellar_forge}</b> 的结构工厂替换成 GTO 版（65×65×15）。
+ * <b>{@code gtceu:stellar_forge}</b> 的结构工厂替换成 65×65×15 的自有结构。
  *
  * <h2>为什么用这个注入点</h2>
  * <p>玩家要求「和增强版核心一样修改结构」：本包装着 GTL-Enhancedcore 3.9.4，它的

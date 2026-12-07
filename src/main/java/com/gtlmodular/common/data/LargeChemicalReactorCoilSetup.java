@@ -35,7 +35,7 @@ import java.util.List;
 /**
  * 大型化学反应釜「吃线圈加成」的收尾配置 —— 2026-11-09。
  *
- * <h2>背景（玩家口径：照抄 GTO 的大型化学反应釜）</h2>
+ * <h2>背景（玩家口径：让大型化学反应釜吃线圈加成）</h2>
  * 本包的 gtceu 是 <b>1.4.4</b>，{@code GTMachines.LARGE_CHEMICAL_REACTOR} 的三格结构里：
  * <pre>
  *   .where('C', Predicates.blocks(GTBlocks.COIL_CUPRONICKEL.get()).setExactLimit(1).or(abilities).or(casing))
@@ -43,8 +43,7 @@ import java.util.List;
  * 只能放<b>白铜线圈</b>，而且机器类是 {@code WorkableElectricMultiblockMachine} ——
  * 线圈对机器没有任何作用，纯装饰。
  *
- * <p>GTO（gtocore 0.6）的 {@code LargeChemicalReactorMachine} 继承 gtolib 的
- * {@code CoilMultiblockMachine}，{@code getRealRecipe} 里按
+ * <p>线圈机的 {@code getRealRecipe} 里按
  * {@code (getCoilTier() + 2 > recipe.tier) ? 0.25 : 0.5} 决定<b>每一次超频的耗时倍率</b>
  * （0.25 = 无损超频 / 0.5 = 普通超频），描述就是「线圈等级不低于运行的配方等级时启用无损超频」。
  *
@@ -59,9 +58,8 @@ import java.util.List;
  *       那一种摆法，不再轮播 5 种；</li>
  *   <li><b>按线圈选超频档</b>：{@code setRecipeModifier(new RecipeModifierList(...))} ——
  *       保留原定义的环境要求，把原来的固定「完美超频」换成「按线圈等级选 0.25 / 0.5 的
- *       每次超频耗时倍率」（GTO 口径）；</li>
- *   <li><b>描述照抄 GTO</b>：用 GTO 的同一条文案替换 tooltip（
- *       {@code gtocore.machine.large_chemical_reactor.tooltip.0}：
+ *       每次超频耗时倍率」；</li>
+ *   <li><b>描述</b>：用同一条线圈文案替换 tooltip（
  *       「线圈等级不低于运行的配方等级时启用无损超频」），并保留原本的环境要求那一行；
  *       gtlcore 之前追加的静态「完美超频」一行同时撤掉（现在超频档位取决于线圈，静态描述已不准确）。</li>
  * </ol>
@@ -69,8 +67,8 @@ import java.util.List;
  * <h2>为什么可以用 setter 而不是 mixin</h2>
  * 机器类的同类先例：{@code StellarForgeDefinitionSetup}（本模组 0.3.328 起就在机器注册窗口换
  * {@code gtceu:stellar_forge} 的机器工厂）。gtceu 1.4.4 的 {@code MachineDefinition} 自带
- * {@code setMachineSupplier / setRecipeModifier / setPatternFactory / setTooltipBuilder}
- * （反编译核对），图案是惰性取的（{@code IMultiController#getPattern()} 每次
+ * {@code setMachineSupplier / setRecipeModifier / setPatternFactory / setTooltipBuilder}，
+ * 图案是惰性取的（{@code IMultiController#getPattern()} 每次
  * {@code definition.getPatternFactory().get()}）⇒ 注册窗口里换掉即可。
  *
  * <h2>调用时机</h2>
@@ -81,7 +79,7 @@ public final class LargeChemicalReactorCoilSetup {
 
     private static final ResourceLocation LCR_ID = GTCEu.id("large_chemical_reactor");
 
-    /** GTO 的大化反描述键（原文照抄；数值口径见 {@link CoilLargeChemicalReactorMachine}）。 */
+    /** 大化反的线圈描述键（数值口径见 {@link CoilLargeChemicalReactorMachine}）。 */
     private static final String TOOLTIP_KEY = "gtlmodular.machine.large_chemical_reactor.tooltip.0";
 
     /** 幂等闸门：早窗口配置成功（或确认关闭）后，FMLLoadComplete 的兜底不再重复换类/换图案。 */
@@ -126,7 +124,7 @@ public final class LargeChemicalReactorCoilSetup {
                 GTRecipeModifiers.DEFAULT_ENVIRONMENT_REQUIREMENT,
                 LargeChemicalReactorCoilSetup::applyCoilOverclock));
 
-        // 4) 描述：整段换成 GTO 的（环境要求 + GTO 同一条线圈文案）。
+        // 4) 描述：整段换成线圈说明（环境要求 + 同一条线圈文案）。
         applyGtoTooltip(lcr);
 
         GTLModular.LOGGER.info(
@@ -155,11 +153,10 @@ public final class LargeChemicalReactorCoilSetup {
     }
 
     /**
-     * 描述照抄 GTO：
+     * 描述：
      * <ol>
      *   <li>环境要求一行（gtceu 1.4.4 原定义自带，这里保留）；</li>
-     *   <li>GTO 原文 —— 「线圈等级不低于运行的配方等级时启用无损超频」
-     *       （{@code gtocore.machine.large_chemical_reactor.tooltip.0} 的逐字翻译）。</li>
+     *   <li>线圈文案 —— 「线圈等级不低于运行的配方等级时启用无损超频」。</li>
      * </ol>
      * 直接 {@code setTooltipBuilder}（替换而非追加）：gtlcore 的 {@code TootipsModify} 之前
      * 在大化反描述里追加过静态的「完美超频」一行，现在超频档位取决于线圈，那行已经不准，撤掉。
@@ -174,7 +171,7 @@ public final class LargeChemicalReactorCoilSetup {
     /**
      * 大型化学反应釜的 3×3×3 图案 —— <b>线圈槽只在背面正中一个</b>（2026-11-09 玩家要求）。
      *
-     * <p>对照 gtceu 1.4.4 {@code GTMachines.LARGE_CHEMICAL_REACTOR}（反编译核对；GTCEu 26.x 同款）：
+     * <p>对照 gtceu 1.4.4 {@code GTMachines.LARGE_CHEMICAL_REACTOR}（GTCEu 26.x 同款）：
      * 原版是
      * <pre>
      *   aisle0: "XXX","XCX","XXX"      ← 背面：正中可放线圈
@@ -236,9 +233,9 @@ public final class LargeChemicalReactorCoilSetup {
     }
 
     /**
-     * GTO 口径的超频：按线圈等级在「无损超频（每次 ×0.25）」与「普通超频（每次 ×0.5）」之间二选一。
+     * 线圈超频：按线圈等级在「无损超频（每次 ×0.25）」与「普通超频（每次 ×0.5）」之间二选一。
      *
-     * <p>对照 GTO 原式：
+     * <p>等价式：
      * {@code RecipeModifier.overclocking(this, unit, recipe, false, 1, 1, (coilTier + 2 > recipe.tier) ? 0.25 : 0.5)}。
      * 本包 gtceu 1.4.4 没有 26.x 的那套 API，但 {@code OverclockingLogic}
      * 本身就是 {@code (durationFactor, voltageFactor, subtick)} 三件套：用 0.25/0.5 构造即可得到

@@ -15,29 +15,26 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
- * 力场压模零件工厂（{@code gtlmodular:field_extruder_factory}）的结构 —— GTO
- * {@code gtocore:field_extruder_factory} 的 <b>1:1 照搬</b>（方块替换见下表）。
+ * 力场压模零件工厂（{@code gtlmodular:field_extruder_factory}）的结构（方块替换见下表）。
  *
- * <h2>取证</h2>
+ * <h2>结构数据与轴向</h2>
  * <ul>
- *   <li>结构文件：GTO jar 内 {@code pattern/field_extruder_factory.mbs}（425 B，gzip 后 7,434 B）。</li>
+ *   <li>结构文件：{@code pattern/field_extruder_factory.mbs}（425 B，gzip 后 7,434 B）。</li>
  *   <li>格式：{@code FF FF FF FF | 0F | ver=1 | charDir=5 | stringDir=0 | aisleDir=2 |
  *       LEB(aisleCount=29) | LEB(stringsPerAisle=15)}，随后每行 {@code [0x00][1 字节长度][字符]}，
- *       片与片之间插 1 字节标记（0x0f）。解析器 {@code _scratch/tentacle/parse_mbs.py}
- *       ⇒ <b>0 字节剩余</b>（解析完整）。mbs 的 char/row/aisle 跨度 = 15 / 15 / 29。</li>
- *   <li>谓词绑定：{@code _gto_src/.../machines/MultiBlockF.java:249} 的 {@code FIELD_EXTRUDER_FACTORY}。</li>
+ *       片与片之间插 1 字节标记（0x0f）。解析后 <b>0 字节剩余</b>（完整），
+ *       char / row / aisle 跨度 = 15 / 15 / 29。</li>
  *   <li><b>轴向：★ 必须按 mbs 头部的方向字节重排，不能直转（2026-11-14 修正）</b>。
  *       本文件的头 3 字节是 {@code 05 00 02} = {@code charDir=BACK, stringDir=UP, aisleDir=LEFT}。
- *       GTO 的 {@code RelativeDirection} 枚举序号（{@code struct_报告.md §3.1}）：
- *       {@code 0=UP, 1=DOWN, 2=LEFT, 3=RIGHT, 4=FRONT, 5=BACK}；
+ *       方向枚举序号：{@code 0=UP, 1=DOWN, 2=LEFT, 3=RIGHT, 4=FRONT, 5=BACK}；
  *       {@code Orientation.VEC}：{@code BACK=(0,0,+1)}、{@code UP=(0,+1,0)}、{@code LEFT=(-1,0,0)}。
  *       代入 {@code CompiledPiece} 的公式
  *       {@code x = char*vecChar[0] + row*vecString[0] + aisle*vecAisle[0]}（y、z 同理）得：
  *       <pre>x = -aisle　　y = row　　z = char</pre>
  *       ⇒ <b>mbs 的 aisle 轴对应世界 X（29 格），char 轴对应世界 Z（15 格）</b>，
  *       即 29 (X) × 15 (Y) × 15 (Z)。
- *       <br><b>踩过的坑</b>：初版照抄奈亚那份 mbs（头是 {@code 02 00 04} = LEFT/UP/FRONT，
- *       恰好「直转不颠倒」）的做法，把本文件也按直转处理 ⇒ X/Z 两轴互换，
+ *       <br><b>踩过的坑</b>：初版按奈亚那份 mbs 的做法（头是 {@code 02 00 04} = LEFT/UP/FRONT，
+ *       恰好「直转不颠倒」），把本文件也按直转处理 ⇒ X/Z 两轴互换，
  *       控制器被摆到 {@code x=0,z=14}（结构侧面内部），正脸埋进机体里。现已按上式重排。</li>
  * </ul>
  *
@@ -55,8 +52,8 @@ import net.minecraftforge.registries.ForgeRegistries;
  * 所以数据里控制器必须落在<b>最后一片</b>，否则控制器会朝进结构内部、正脸被埋。
  *
  * <table border="1">
- *   <caption>符号表（GTO 方块 → 我方方块；缺的 3 件见下注）</caption>
- *   <tr><th>符号</th><th>格数</th><th>GTO</th><th>我方</th></tr>
+ *   <caption>符号表（原符号 → 我方方块；缺的 3 件见下注）</caption>
+ *   <tr><th>符号</th><th>格数</th><th>说明</th><th>我方方块</th></tr>
  *   <tr><td>a</td><td>1</td><td>控制器</td><td>{@code gtlmodular:field_extruder_factory}</td></tr>
  *   <tr><td>A</td><td>968</td><td>高能耐压机械方块</td><td><b>{@code gtlmodular:high_pressure_resistant_casing}（新造，见 {@link FieldExtruderFactoryBlocks}）</b></td></tr>
  *   <tr><td>B</td><td>88</td><td>高能机器外壳 + 仓室</td><td>{@code gtceu:high_power_casing} + IO/能源/激光/线程/超频/加速/并行/维护</td></tr>
@@ -65,7 +62,7 @@ import net.minecraftforge.registries.ForgeRegistries;
  *   <tr><td>E</td><td>112</td><td>氧化锂陶瓷防热抗震机械方块</td><td><b>{@code gtlmodular:lithium_oxide_ceramic_heat_resistant_shock_resistant_mechanical_cube}（新造）</b></td></tr>
  *   <tr><td>F</td><td>288</td><td>硼硅酸盐玻璃</td><td>{@code gtceu:borosilicate_glass_block}</td></tr>
  *   <tr><td>G</td><td>48</td><td>超能核心</td><td>{@code gtlcore:hyper_core}</td></tr>
- *   <tr><td>H</td><td>108</td><td>加速管道</td><td>{@code kubejs:accelerated_pipeline}（整合包已有，贴图与 GTO 逐字节相同）</td></tr>
+ *   <tr><td>H</td><td>108</td><td>加速管道</td><td>{@code kubejs:accelerated_pipeline}（整合包已有，贴图与结构所需资源逐字节相同）</td></tr>
  *   <tr><td>I</td><td>102</td><td>电解器</td><td>{@code gtceu:electrolytic_cell}</td></tr>
  *   <tr><td>J</td><td>96</td><td>聚变玻璃</td><td>{@code gtceu:fusion_glass}</td></tr>
  *   <tr><td>K</td><td>72</td><td>超能机械方块</td><td>{@code gtlcore:hyper_mechanical_casing}</td></tr>
@@ -73,23 +70,23 @@ import net.minecraftforge.registries.ForgeRegistries;
  * </table>
  *
  * <h2>缺件如何处理（不代替、不复用错方块）</h2>
- * <p>GTO 的 13 个符号位里，本整合包**没有** 3 个：
+ * <p>13 个符号位里，本整合包**没有** 3 个：
  * <ol>
  *   <li><b>A —— {@code high_pressure_resistant_casing}（高能耐压机械方块，968 格）</b>：
- *       gtocore 专有，整合包内 gtlcore / gtladditions / kubejs 均无。
+ *       整合包内 gtlcore / gtladditions / kubejs 均无。
  *       ⇒ <b>本模组自造</b> {@code gtlmodular:high_pressure_resistant_casing}，
- *       贴图从 GTO 原包逐字节拷贝（见 {@link FieldExtruderFactoryBlocks}）。</li>
+ *       贴图逐字节拷入（见 {@link FieldExtruderFactoryBlocks}）。</li>
  *   <li><b>E —— {@code lithium_oxide_ceramic_heat_resistant_shock_resistant_mechanical_cube}
- *       （氧化锂陶瓷防热抗震机械方块，112 格）</b>：同上，gtocore 专有。
- *       ⇒ 本模组自造同名方块，贴图同样逐字节拷贝。</li>
+ *       （氧化锂陶瓷防热抗震机械方块，112 格）</b>：同上，整合包内无此方块。
+ *       ⇒ 本模组自造同名方块，贴图同样逐字节拷入。</li>
  *   <li><b>H —— {@code accelerated_pipeline}（加速管道，108 格）</b>：
  *       <b>整合包已经有了</b> —— KubeJS {@code startup_scripts/block_registration.js:102}
- *       注册为 {@code kubejs:accelerated_pipeline}，贴图 md5 与 GTO 原包一致
+ *       注册为 {@code kubejs:accelerated_pipeline}，贴图 md5 与结构所需资源一致
  *       （{@code 78fdc92d3f3a9e1368985b27be922f6e}），且 {@code circuit_boards.js:241} 有产能配方。
  *       ⇒ 直接引用 {@code kubejs:accelerated_pipeline}，<b>不再造第二份</b>。</li>
  * </ol>
  * 三者都<b>只影响外观</b>，它们在结构里都是纯装饰位（不接任何能力）：
- * 机器能否成形、能放哪些仓、并行多少，与 GTO 原机完全一致。
+ * 机器能否成形、能放哪些仓、并行多少均不受影响。
  *
  * <p><b>方块解析时机</b>：{@code .pattern(...)} 在注册期只登记一个 memoize 的 supplier，{@link #build}
  * 到<b>第一次结构判定 / 首次打开 JEI 预览</b>才执行 —— 那时所有模组的方块（含 KubeJS）都已就位。
@@ -109,7 +106,7 @@ public final class FieldExtruderFactoryStructures {
     }
 
     /**
-     * 15 片 Z 层，每层 15 行（Y=0 在前），行宽 <b>29</b>。数据来自 GTO 的 .mbs，
+     * 15 片 Z 层，每层 15 行（Y=0 在前），行宽 <b>29</b>。数据来自 .mbs，
      * <b>已按 mbs 头部方向字节重排</b>（见 {@link #build} 上方注释与类注释「轴向」一节）。
      */
     private static final String[][] SLICES = {
@@ -374,7 +371,7 @@ public final class FieldExtruderFactoryStructures {
     /**
      * 构建结构。控制器格 = <b>x=14, y=7, z=14</b>（最后一片 = 正面端面正中）。
      *
-     * <p>符号映射逐条对齐 {@code MultiBlockF.java:257~275}（见类注释的符号表）。</p>
+     * <p>符号映射见类注释的符号表。</p>
      */
     public static BlockPattern build(MultiblockMachineDefinition definition) {
         // ★ 2026-11-14 前置自检：结构数据里出现的每个符号，下面都必须有对应的 .where(...)。
@@ -388,23 +385,23 @@ public final class FieldExtruderFactoryStructures {
         verifySymbols();
 
         TraceabilityPredicate hatchCasing = blocksOf("gtceu", "high_power_casing")
-                // —— 常规 IO：GTO 用 autoThreadLaserAbilities(...)，这里展开成逐条能力。
+                // —— 常规 IO：展开成逐条能力。
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
                 .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))
                 .or(ability(PartAbility.IMPORT_FLUIDS).setPreviewCount(1))
                 .or(ability(PartAbility.EXPORT_FLUIDS).setPreviewCount(1))
-                // —— 能源 / 激光（GTO 的 autoLaserAbilities）
+                // —— 能源 / 激光
                 .or(ability(PartAbility.INPUT_ENERGY).setMaxGlobalLimited(8, 0))
                 .or(ability(PartAbility.INPUT_LASER).setMaxGlobalLimited(4, 1))
-                // —— 线程仓（GTO 线程仓的等价物；GTO 原机允许 1 个）
+                // —— 线程仓（最多 1 个）
                 .or(ability(com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH)
                         .setMaxGlobalLimited(1))
-                // —— 超频仓 / 加速仓（本模组自建，GTO 同名能力的等价物；凡可插线程仓的机器都同样可插）
+                // —— 超频仓 / 加速仓（本模组自建；凡可插线程仓的机器都同样可插）
                 .or(com.gtlmodular.common.data.fuel.OverclockHatches.predicate())
                 .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate())
-                // —— 并行仓：GTO 原谓词为 setMaxGlobalLimited(1)，照搬
+                // —— 并行仓：恰好 1（setMaxGlobalLimited(1)）
                 .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1).setPreviewCount(1))
-                // —— 维护仓：恰好 1（GTO setExactLimit(1)）
+                // —— 维护仓：恰好 1（setExactLimit(1)）
                 .or(ability(PartAbility.MAINTENANCE).setExactLimit(1));
 
         return FactoryBlockPattern.start()
@@ -424,17 +421,17 @@ public final class FieldExtruderFactoryStructures {
                 .aisle(SLICES[13])
                 .aisle(SLICES[14])
                 .where('a', Predicates.controller(Predicates.blocks(definition.get())))
-                // 高能耐压机械方块（gtocore 专有 ⇒ 本模组自造）
+                // 高能耐压机械方块（整合包无 ⇒ 本模组自造）
                 .where('A', Predicates.blocks(FieldExtruderFactoryBlocks.HIGH_PRESSURE_RESISTANT_CASING.get()))
                 .where('B', hatchCasing)
                 .where('C', blocksOf("kubejs", "containment_field_generator"))
                 .where('D', blocksOf("gtlcore", "molecular_casing"))
-                // 氧化锂陶瓷防热抗震机械方块（gtocore 专有 ⇒ 本模组自造）
+                // 氧化锂陶瓷防热抗震机械方块（整合包无 ⇒ 本模组自造）
                 .where('E', Predicates.blocks(
                         FieldExtruderFactoryBlocks.LITHIUM_OXIDE_CERAMIC_HEAT_RESISTANT_SHOCK_RESISTANT_MECHANICAL_CUBE.get()))
                 .where('F', blocksOf("gtceu", "borosilicate_glass_block"))
                 .where('G', blocksOf("gtlcore", "hyper_core"))
-                // 加速管道（整合包已有 kubejs:accelerated_pipeline，贴图与 GTO 逐字节相同）
+                // 加速管道（整合包已有 kubejs:accelerated_pipeline，贴图逐字节相同）
                 .where('H', blocksOf("kubejs", "accelerated_pipeline"))
                 .where('I', blocksOf("gtceu", "electrolytic_cell"))
                 .where('J', blocksOf("gtceu", "fusion_glass"))

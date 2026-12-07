@@ -17,11 +17,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 「集成木质生物质热解」配方表 —— GTO {@code gtceu:wood_distillation}（GTO 用
+ * 「集成木质生物质热解」配方表 —— {@code wood_distillation}（
  * {@code RecipeTypeRegisterUtils.register("wood_distillation", "集成木质生物质热解", "multiblock")}
- * 注册，落进 {@code gtceu:} 命名空间）的等价表。
+ * 的注册口径）的等价表。
  *
- * <h2>照搬的四项参数（来自 GTO {@code GTORecipeTypes.java:243}）</h2>
+ * <h2>四项关键参数</h2>
  * <pre>
  * new RecipeType: id = wood_distillation, 中文名 = 集成木质生物质热解, group = multiblock
  * .setEUIO(IO.IN)                                  —— 只能耗电
@@ -36,7 +36,7 @@ import java.util.Map;
  * <h2>为什么自己 {@code new GTRecipeType} 而不是 {@code GTRecipeTypes.register(...)}</h2>
  * 与 {@code NanochipRecipeTypes} / {@code DisposableToolPrintTypes} 同因：GTCEu 1.4.4 的
  * {@code GTRecipeTypes.register(...)} 把 id 硬编码成 {@code gtceu:} 命名空间，
- * 而本表要是 {@code gtlmodular:wood_distillation}（本模组自己的表，不与 GTO 抢 id）。
+ * 而本表要是 {@code gtlmodular:wood_distillation}（本模组自己的表，不占用 {@code gtceu:} 内的 id）。
  * 同一个 {@link ResourceLocation} 同时登记进三个注册表：
  * <ol>
  *   <li>{@code BuiltInRegistries.RECIPE_TYPE}（vanilla {@code RecipeManager} 建 byType 索引）；</li>

@@ -41,7 +41,7 @@ float fbm(vec2 p) {
     return value;
 }
 
-// 与锻炉星云层同一套 GTO palette 常数
+// 与锻炉星云层同一套 palette 常数
 vec3 nebulaPalette(float t) {
     vec3 a = vec3(0.50, 0.50, 0.50);
     vec3 b = vec3(0.55, 0.48, 0.44);

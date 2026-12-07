@@ -20,11 +20,10 @@ import java.util.List;
 /**
  * ★ <b>加速仓</b>（{@code gtlmodular:accelerate_hatch_*}）—— 无条件加快所在多方块的运行速度。
  *
- * <p>对应 GTO {@code gtocore:accelerate_hatch_*}：贴在多方块外壳上，
- * 把每条配方的耗时按「百分比」缩短。与超频仓不同，它<b>不看超频档数、不受电压墙限制</b>，
+ * <p>贴在多方块外壳上，把每条配方的耗时按「百分比」缩短。与超频仓不同，它<b>不看超频档数、不受电压墙限制</b>，
  * 只要仓等级不低于配方等级就一定生效。
  *
- * <h2>数值口径（对齐 GTO）</h2>
+ * <h2>数值口径</h2>
  * <pre>
  *   reduction = 玩家设定百分比（范围 [最低%, 100%]，越低越快）
  *   t = 配方电压档 - 本仓电压档 *   if (t &gt; 0) reduction = min(100, reduction + 20 × t)   // 仓每低一级，加速效果 -20%
@@ -37,7 +36,7 @@ import java.util.List;
  * 本仓压缩批次绝对时长 ⇒ 吞吐 = 批处理份数 / (时长 × reduction)。两者正交，纯增益。
  *
  * <h2>能耗</h2>
- * <p>本仓不额外耗电（GTO 同口径：加速是"无条件"的，不额外计费）。
+ * <p>本仓不额外耗电（加速是"无条件"的，不额外计费）。
  *
  * @see IMultiPart#modifyRecipe(GTRecipe)
  * @author 小爱与大肥鱼
@@ -68,7 +67,7 @@ public class AccelerateHatchPartMachine extends TieredPartMachine implements IMu
     // 档位数值
     // ------------------------------------------------------------------
 
-    /** 本档允许的最快百分比（GTO 口径 {@code 52 - 2×tier}），夹到 ≥1。 */
+    /** 本档允许的最快百分比（{@code 52 - 2×tier}），夹到 ≥1。 */
     public static int minPercentage(int tier) {
         return Math.max(1, 52 - 2 * tier);
     }
@@ -150,7 +149,7 @@ public class AccelerateHatchPartMachine extends TieredPartMachine implements IMu
         return group;
     }
 
-/** 与 GTO 对齐：加速仓<b>不可被多台多方块共享</b>（GTO tooltip 明写「可共享：✗」）。 */
+/** 加速仓<b>不可被多台多方块共享</b>（tooltip 明示「可共享：✗」）。 */
     @Override
     public boolean canShared() {
         return false;

@@ -38,11 +38,6 @@ import org.jetbrains.annotations.NotNull;
  * 本算法<b>只改速度</b>，{@code parallel} 恒为 1（并行仍由并行仓 / 线程引擎负责），
  * 因此走 3 参 {@link OCResult#init(long, int, int)}，不触碰 parallel 字段。
  *
- * <h2>实现来源</h2>
- * 算法思路参考自 GTET（GregTech Eternal Time，作者 rain fox，LGPL-3.0）公开的 S/E 超频模型，
- * <b>本类为独立重写</b>（未复制其源码）。数学公式本身不受著作权保护；
- * 若需追溯，见 {@code NOTICE_第三方素材_GTO.md} 中的「致谢」一节。
- *
  * <p>用法：{@code GTRecipeModifiers.ELECTRIC_OVERCLOCK.apply(SpeedEnergyOverclock.of(16, 0.5))}。
  *
  * @author 小爱与大肥鱼

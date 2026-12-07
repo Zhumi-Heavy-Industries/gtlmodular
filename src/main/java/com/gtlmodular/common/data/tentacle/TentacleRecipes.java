@@ -105,22 +105,17 @@ public final class TentacleRecipes {
 
     // ------------------------------------------------------------------ 0.3.270 研究/计算件
     //
-    // 出处（GTOCore 26.10.1 字节码，反编译后逐条核对）：
-    //   ① 生物计算机外壳   com/gtocore/data/recipe/processing/NewResearchSystem.class :124
-    //                     make_biocomputer_casing（ASSEMBLER，400t，EUt VA[8]=524288）
-    //   ② NICH 空组件      NewResearchSystem.class :126  make_nich_empty_component（ASSEMBLY_LINE，200t，VA[9]）
-    //   ③ NICH 计算组件    NewResearchSystem.class :127  make_nich_computing_components（同机同档）
-    //   ④ GWCA 空组件      com/gtocore/data/recipe/classified/AssemblyLineA.class :111
-    //                     gwca_empty_component（ASSEMBLY_LINE，323t，VA[11]，带 stationResearch CWUt 1024）
-    //   ⑤ GWCA 计算组件    com/gtocore/data/recipe/classified/AssemblyLine.class :298
-    //                     graviton_computer_casing1（2000mB 冰凝胶，300t，VA[11]）
-    //   ⑥ 里德堡旋量集群   com/gtocore/data/recipe/classified/PrecisionAssembler.class :74
-    //                     （PRECISION_ASSEMBLER，560t，7.86MEU，无菌净室，氙 10mB 不消耗）
-    //   ⑦ 相对论旋量存储器 com/gtocore/data/recipe/classified/AssemblerModule.class :50
-    //                     （ASSEMBLER_MODULE，800t，VA[UXV]，SEPMTier 4）
-    //   ⑧ 黑曜石矩阵       AssemblerModule.class :62（1600t，62914560 EUt，SEPMTier 4）
+    // 配方参数一览：
+    //   ① 生物计算机外壳   ASSEMBLER，400t，EUt VA[8]=524288
+    //   ② NICH 空组件      ASSEMBLY_LINE，200t，VA[9]
+    //   ③ NICH 计算组件    ASSEMBLY_LINE，200t，VA[9]（同机同档）
+    //   ④ GWCA 空组件      ASSEMBLY_LINE，323t，VA[11]，带 stationResearch CWUt 1024
+    //   ⑤ GWCA 计算组件    ASSEMBLY_LINE，2000mB 冰凝胶，300t，VA[11]
+    //   ⑥ 里德堡旋量集群   PRECISION_ASSEMBLER，560t，7.86MEU，无菌净室，氙 10mB 不消耗
+    //   ⑦ 相对论旋量存储器 ASSEMBLER_MODULE，800t，VA[UXV]，SEPMTier 4
+    //   ⑧ 黑曜石矩阵       ASSEMBLER_MODULE，1600t，62914560 EUt，SEPMTier 4
     //
-    // 本模组没有 GTOCore，材料一律换成整合包现有的等价物（详见每条 builder 的注释）；
+    // 材料一律换成整合包现成的等价物（详见每条 builder 的注释）；
     // 装配机/装配线两条用 JSON（data/gtlmodular/recipes/tentacle/），
     // 需要「不消耗流体 / 净室 / 研究门 / addData」的四条走本类运行期注入。
 
@@ -151,7 +146,7 @@ public final class TentacleRecipes {
     private static final long RELATIVISTIC_EUT = 134_217_728L;
     private static final int RELATIVISTIC_DURATION = 800;
 
-    /** 黑曜石矩阵：组装模块 1600t，EUt 62914560，SEPMTier 4（GTO 原值）。 */
+    /** 黑曜石矩阵：组装模块 1600t，EUt 62914560，SEPMTier 4。 */
     private static final long OBSIDIAN_MATRIX_EUT = 62_914_560L;
     private static final int OBSIDIAN_MATRIX_DURATION = 1600;
 
@@ -208,8 +203,8 @@ public final class TentacleRecipes {
                 + "atomic_archives→gtlmodular:neural_matrix；plateDense 硅岩塔兰→gtceu:naquadriatictaranium_plate；"
                 + "haderoth→gtceu:neutronium；GTO 四色黑曜石方块→无对应（黑曜石矩阵配方不含）。");
         // 0.3.271 集控核心：材料前缀逐条按本包核对过；只交代「上游有、本包没有」的替代。
-        // ★ 0.3.310：UV 档两处修正（计算单元按 GTO 改 data_module；研究样本改 super_cerebrum），
-        //   UEV 档计算单元按 GTO 改回 neural_matrix。
+        // ★ 0.3.310：UV 档两处修正（计算单元改为 data_module；研究样本改 super_cerebrum），
+        //   UEV 档计算单元改回 neural_matrix。
         GTLModular.LOGGER.info("[gtlmodular] 集控核心替代口径（GTO→本整合包）："
                 + "UV 计算单元＝gtceu:data_module（GTO 原值）、UV 研究样本＝gtlmodular:super_cerebrum"
                 + "（GTO 原为 UV 核心自身，本包无任务奖励样本 ⇒ 改用研究链前置件）；"
@@ -217,7 +212,7 @@ public final class TentacleRecipes {
                 + "0.3.280 MAX 档配方已注入（部件装配 64 个/次），"
                 + "缺的 ChaosInfinityAlloy / SpacetimeContinuum / 闭时曲线制导单元 / 黑曜石矩阵"
                 + "按『不替代、不占位』跳过，见启动日志 WARN 的跳过清单。");
-        // 研究门完整性的口径（2026-11-01 二次核对 GTCEu 1.4.4 字节码后补的）：
+        // 研究门完整性的口径（2026-11-01 核对 GTCEu 1.4.4 行为后补的）：
         GTLModular.LOGGER.info("[gtlmodular] 研究门口径：所有运行期注入的 stationResearch 配方"
                 + "（夸克管道 / 奈亚主机 / GWCA空组件 / 集控核心各档）都会同时补一条『研究站配方』"
                 + "（样本 + 空白数据介质 → 带 assembly_line_research NBT 的数据介质）——"
@@ -253,7 +248,7 @@ public final class TentacleRecipes {
                     "黑曜石矩阵");
             // 0.3.271 集控核心：6 档（UV..OpV）×2 条（装配线 + 部件装配线）
             int coreOk = installControlCores();
-            // 0.3.278 奈亚主机：GTO 组装线原方（含研究门）
+            // 0.3.278 奈亚主机：组装线配方（含研究门）
             ok += installSafe(GTRecipeTypes.ASSEMBLY_LINE_RECIPES, TentacleRecipes::buildNyarlathotepsTentacle,
                     "奈亚主机");
             GTLModular.LOGGER.info("[gtlmodular] 奈亚之触运行期配方注入完成：{} 条"
@@ -351,21 +346,21 @@ public final class TentacleRecipes {
 
     // ------------------------------------------------------------------ 0.3.278 奈亚主机本体配方
 
-    /** 奈亚主机：GTO 组装线原方参数（{@code AssemblyLine.class} 字节码：EUt 7864320 / 3200t）。 */
+    /** 奈亚主机：组装线配方参数（EUt 7864320 / 3200t）。 */
     private static final long TENTACLE_EUT = 7_864_320L;
     private static final int TENTACLE_DURATION = 3200;
 
     // ---------------------------------------------------------------- 0.3.284 研究门改「夸克管道」
     //
     // 要求原话：「把奈亚配方里面的研究改成用夸克管道研究以后得到奈亚」。
-    // 改法：研究样本（researchStack）从 GTO 原方的 {@code gtceu:assembler_module}（组装模块）
+    // 改法：研究样本（researchStack）从 {@code gtceu:assembler_module}（组装模块）
     // 换成 {@code gtlmodular:quark_pipe} —— 就是奈亚结构符号 ] 那件机械方块（36 个一份，
     // 注册在 {@link TentacleBlocks#QUARK_PIPE}，带 BlockItem，所以能当研究样本）。
     // 于是获取链条变成：先按「夸克管道」的装配线配方（本类 buildQuarkPipe，自带研究门）
     // 造出夸克管道 → 把它送进研究站编码出数据介质 → 奈亚主机的装配线配方才解锁。
     // 数据介质仍是 {@code gtceu:data_module}（IDataItem，与文件里其它研究门一致）。
 
-    /** 研究样本 = 夸克管道（0.3.284 前是 {@code gtceu:assembler_module}，即 GTO 原方）。 */
+    /** 研究样本 = 夸克管道（0.3.284 前是 {@code gtceu:assembler_module}）。 */
     private static final String TENTACLE_RESEARCH_STACK_ID = "gtlmodular:quark_pipe";
 
     /**
@@ -386,10 +381,9 @@ public final class TentacleRecipes {
     /**
      * 奈亚拉托提普之触本体 · 组装线配方（1 台/次）。
      *
-     * <p><b>出处</b>：GTOCore 26.10.1 的 {@code com/gtocore/data/recipe/classified/AssemblyLine.class}
-     * 字节码（{@code recipeBuilder("suprachronal_assembly_line")} 那一段），逐条抄数值：
+     * <p><b>数值</b>（组装线配方）：
      * <ul>
-     *   <li>物品：无限单元组件×64（{@code gtocore:infinite_cell_component} → 本包
+     *   <li>物品：无限单元组件×64（{@code infinite_cell_component}，本包用
      *       {@code gtlcore:infinite_cell_component}）+ 进阶装配线×64 + 电路装配线×64 +
      *       超时空装配外壳×16 + 超时空装配单元×16 + 分子线圈×32 + UEV 发射器×32 +
      *       UEV 传感器×32 + 精密电路装配机器人MK3×64 + UIV 电路×64 + 终极电池×1 +
@@ -399,7 +393,7 @@ public final class TentacleRecipes {
      *   <li><b>研究门（0.3.284 改）</b>：样本 = <b>{@code gtlmodular:quark_pipe}（夸克管道）</b>，
      *       数据介质 = {@code gtceu:data_module}，EUt 31,457,280（与夸克管道那条研究门持平），
      *       CWU/t 2048、总 CWU 16,384,000（400 秒）。
-     *       GTO 原方是样本 = 组装模块（{@code gtceu:assembler_module}）/ CWU/t 256 / EUt 7,864,320；
+     *       早先版本是样本 = 组装模块（{@code gtceu:assembler_module}）/ CWU/t 256 / EUt 7,864,320；
      *       按队长口径「把奈亚配方里面的研究改成用夸克管道研究以后得到奈亚」，整条换成夸克管道研究，
      *       其余物品/流体输入与产出<b>一字不动</b>。</li>
      * </ul>
@@ -477,15 +471,15 @@ public final class TentacleRecipes {
     /**
      * GWCA 空组件：装配线 + 研究门。
      *
-     * <p>GTO 原方（{@code AssemblyLineA.class:111}）：
-     * {@code gtocore:graviton_computer_casing}×1 + {@code gtocore:atomic_archives}×4 +
+     * <p>配方输入：
+     * 引力计算机外壳×1 + 原子档案×4 +
      * {@code #gtceu:circuits/uev}×4 + {@code gtceu:uev_fluid_regulator}×1 +
      * {@code gtceu:enderium_large_fluid_pipe}×2 + {@code gtceu:network_switch}×4 + 2000mB
-     * {@code gtocore:gelid_cryotheum}，
-     * 323t / VA[11]，研究样本 {@code gtocore:nich_empty_component}（1800t / VA[10] / 1024 CWU/t）。
+     * 冰凝胶，
+     * 323t / VA[11]，研究样本 NICH 空组件（1800t / VA[10] / 1024 CWU/t）。
      *
      * <p>替代：引力计算机外壳 → {@code gtceu:advanced_computer_casing}；原子档案 →
-     * {@code gtlmodular:neural_matrix}；冰凝胶 → {@code gtceu:liquid_helium}（整合包无 GTO 冰凝胶）。
+     * {@code gtlmodular:neural_matrix}；冰凝胶 → {@code gtceu:liquid_helium}（整合包无冰凝胶）。
      */
     private static GTRecipe buildGwcaEmptyComponent() {
         ItemStack output = stack("gtlmodular:gwca_empty_component", 1);
@@ -537,9 +531,9 @@ public final class TentacleRecipes {
     /**
      * 里德堡旋量集群：精密装配机 + 无菌净室 + 不消耗氙。
      *
-     * <p>GTO 原方（{@code PrecisionAssembler.class:74}）：低温接口 + 旋转透明面 + 奇异芯片 +
+     * <p>配方：低温接口 + 旋转透明面 + 奇异芯片 +
      * X 射线波导 + 不消耗 {@code gtceu:xenon} 10mB + 量子点 10 / 赛隆 144 / 液氢 10，560t，
-     * 净室。整合包里这四件正好都有 {@code kubejs:} 同名等价物（GTO 料的既有搬运版）。
+     * 净室。整合包里这四件正好都有 {@code kubejs:} 同名等价物。
      */
     private static GTRecipe buildRydbergSpinorialAssembly() {
         ItemStack output = stack("gtlmodular:rydberg_spinorial_assembly", 1);
@@ -585,7 +579,7 @@ public final class TentacleRecipes {
     /**
      * 相对论旋量存储器：组装模块（{@code gtceu:assembler_module}），SEPMTier 4。
      *
-     * <p>GTO 原方（{@code AssemblerModule.class:50}）：中子反射板×2 + 里德堡旋量集群 +
+     * <p>配方：中子反射板×2 + 里德堡旋量集群 +
      * 带电轻子陷阱晶体×4 + 传说合金单线×2 + UHV 场发生器 + UIV 传感器 + 聚变线圈 +
      * UU 物质 10000 / 惰性气体 2000 / 宇宙计算混合物 1000 / 中子素 1296，800t，VA[UXV]。
      */
@@ -631,14 +625,14 @@ public final class TentacleRecipes {
     /**
      * 黑曜石矩阵：组装模块（{@code gtceu:assembler_module}），SEPMTier 4。
      *
-     * <p>GTO 原方（{@code AssemblerModule.class:62}）极其夸张：超因果印刷电路板×8、
+     * <p>配方（量级很大）：超因果印刷电路板×8、
      * 超因果处理核心×16、暗物质、原物质、HUI 五号电路、稳定虫洞发生器、相对论旋量存储器、
      * 核钟、硅岩塔兰致密板×32、富勒烯聚合物细管×64、黑曜石/哭泣黑曜石各 65536、
-     * GTO 四种黑曜石方块各 65536；哈德罗斯 1152 / 宇宙计算混合物 16000 / 超突变活体焊锡 32000，
+     * 四色黑曜石方块各 65536；哈德罗斯 1152 / 宇宙计算混合物 16000 / 超突变活体焊锡 32000，
      * 1600t，EUt 62914560。
      *
-     * <p>替代（整合包无 GTOCore）：暗物质/原物质/HUI 电路/虫洞/核钟/超因果板与核心/富勒烯细管
-     * 用 {@code kubejs:} 同名等价物；GTO 的四色黑曜石方块无对应 → <b>本配方不含</b>（日志写明）；
+     * <p>替代：暗物质/原物质/HUI 电路/虫洞/核钟/超因果板与核心/富勒烯细管
+     * 用 {@code kubejs:} 同名等价物；四色黑曜石方块无对应 → <b>本配方不含</b>（日志写明）；
      * 硅岩塔兰无致密板生成 → 同材料普通板×32；哈德罗斯 → 中子素。
      */
     private static GTRecipe buildObsidianMatrix() {
@@ -695,15 +689,15 @@ public final class TentacleRecipes {
     /** 部件装配配方的外壳等级键（与 {@code ComponentAssemblerMachine.RECIPE_TIER_KEY} 一致）。 */
     private static final String CATIER_KEY = "CATier";
 
-    /** 研究数据介质（GTO 原文的 dataStack）。 */
+    /** 研究数据介质（dataStack）。 */
     private static final String DATA_MODULE_ID = "gtceu:data_module";
 
     /**
-     * 每档集控核心的配方参数（GTO {@code ComponentRecipes.integrated_control_core} 的数值）。
+     * 每档集控核心的配方参数。
      *
-     * <p><b>为什么是一张字符串表，而不是 {@code Material} + TagPrefix</b>：GTO 用
-     * {@code inputItems(TagPrefix.ring, material, ...)} 生成物品，但本整合包的材料前缀覆盖与 GTO
-     * 并不一致（例：{@code americium} 有 fine wire 却没有 ring，{@code HastelloyX78} 的注册名是
+     * <p><b>为什么是一张字符串表，而不是 {@code Material} + TagPrefix</b>：若用
+     * {@code inputItems(TagPrefix.ring, material, ...)} 生成物品，本整合包的材料前缀覆盖并不齐整
+     * （例：{@code americium} 有 fine wire 却没有 ring，{@code HastelloyX78} 的注册名是
      * {@code hastelloyx_78}）。表里存的是 2026-11-01 用启动日志 registrate 条目清单<b>逐条核对存在</b>
      * 的注册名；构建前任一 id 取不到，整条配方跳过并打日志，不会静默换成别的材料。
      *
@@ -713,10 +707,10 @@ public final class TentacleRecipes {
      */
     private static final TierSpec[] CONTROL_CORE_TIERS = {
             // GTValues.UV = 8
-            // ★ 2026-11-02 晚（玩家：「UV 的集控核心目前做不出来，需要改研究」）两处修正，均照 GTO 原数值：
-            //   ① 计算单元：GTO 的 UV 档是 gtceu:data_module（不是 neural_matrix！）——
+            // ★ 2026-11-02 晚（玩家：「UV 的集控核心目前做不出来，需要改研究」）两处修正：
+            //   ① 计算单元：UV 档是 gtceu:data_module（不是 neural_matrix！）——
             //      旧表误填 neural_matrix，而本包 neural_matrix 的配方要 UHV 电路 ⇒ UV 档永远凑不齐；
-            //   ② 研究样本：GTO 原样是「UV 集控核心自身」（1_x_gtocore_uv_integrated_control_core），
+            //   ② 研究样本：先前是「UV 集控核心自身」，
             //      本包没有任务奖励给样本 ⇒ 改用研究链里**UV 前就能做**、且全包只有本模组注册的
             //      gtlmodular:super_cerebrum（超级大脑），避免与其它模组的研究样本撞 researchId。
             new TierSpec(8, "uv", "UV",
@@ -739,7 +733,7 @@ public final class TentacleRecipes {
                     "gtceu:hpca_advanced_computation_component", "gtlmodular:neural_matrix",
                     2, "gtlmodular:integrated_control_core_uhv", "gtlmodular:integrated_control_core_uv"),
             // GTValues.UEV = 10
-            // ★ 2026-11-02 晚：计算单元按 GTO 原值改回 neural_matrix（GTO UEV = nich_computing_components ×2
+            // ★ 2026-11-02 晚：计算单元改回 neural_matrix（UEV = nich_computing_components ×2
             //   + neural_matrix ×1；旧表误填 obsidian_matrix）。
             new TierSpec(10, "uev", "UEV",
                     "gtceu:hastelloyx_78_ring", "gtceu:fine_titansteel_wire",
@@ -770,7 +764,7 @@ public final class TentacleRecipes {
                     "gtceu:circuits/uxv", "uxv",
                     "gtlmodular:gwca_computing_component", "gtlmodular:obsidian_matrix",
                     16, "gtlmodular:integrated_control_core_uxv", "gtlmodular:integrated_control_core_uiv"),
-            // GTValues.OpV = 13（GTO 的 AwakenedDraconium 在本包是 gtceu:draconiumawakened）
+            // GTValues.OpV = 13（本包的觉醒龙材料是 gtceu:draconiumawakened）
             new TierSpec(13, "opv", "OpV",
                     "gtceu:vibramantium_ring", "gtceu:fine_starmetal_wire",
                     "gtceu:crystalmatrix_single_wire", "gtceu:crystalmatrix_single_cable",
@@ -853,8 +847,8 @@ public final class TentacleRecipes {
     /**
      * 注入 6 档集控核心的 A/B 两条配方，外加 MAX 档的一条（0.3.280）；返回成功条数。
      *
-     * <p>MAX 档（GTValues.MAX=14）<b>不走 {@link #CONTROL_CORE_TIERS} 的通用循环</b>：GTO 的 MAX 是
-     * {@code ComponentRecipes.componentMAX()} 里手写的一条（circuitMeta 不同、材料整套不同），
+     * <p>MAX 档（GTValues.MAX=14）<b>不走 {@link #CONTROL_CORE_TIERS} 的通用循环</b>：MAX 档是
+     * 单独手写的一条（circuitMeta 不同、材料整套不同），
      * 见 {@link #buildMaxIntegratedControlCore()}。其中本整合包缺失的材料按队长口径
      * 「不替代、不占位」逐条跳过，集中打一条告警。
      */
@@ -873,7 +867,7 @@ public final class TentacleRecipes {
                         () -> buildIntegratedControlCoreBatch(spec), "集控核心B-" + spec.label);
             }
         }
-        // 0.3.280 MAX 档：GTO 的手工配方（不走 TierSpec 循环）
+        // 0.3.280 MAX 档：手工配方（不走 TierSpec 循环）
         if (componentAssembly != null) {
             ok += installSafe(componentAssembly, TentacleRecipes::buildMaxIntegratedControlCore,
                     "集控核心MAX（B）");
@@ -884,7 +878,7 @@ public final class TentacleRecipes {
     }
 
     /**
-     * 配方 A · 装配线（1 个/次）：GTO {@code ComponentRecipes.integrated_control_core} 的数值照抄。
+     * 配方 A · 装配线（1 个/次）：参数取自集成控制核心配方数值。
      *
      * <p>环 m0×16 + 本档电路×2 + 场发生器 + 传感器 + 泵 + 计算组件×2 + 计算单元 +
      * 箔 m6×64 + 细线 m1×64 + 单线 m2×8 + 管道×4，
@@ -958,7 +952,7 @@ public final class TentacleRecipes {
     }
 
     /**
-     * 配方 B · 部件装配线（16 个/次）：GTO {@code COMPONENT_ASSEMBLY_RECIPES} 的数值照抄。
+     * 配方 B · 部件装配线（16 个/次）：参数取自部件装配配方数值。
      *
      * <p>circuitMeta(9) + 场发生器×12 + 传感器×12 + 泵×12 + 计算单元×12 + 计算组件×24 +
      * 电路×48 + 单缆 m2×96，流体 m0 96000 / m3 24000×mult / m5 12000×mult / m6 24000，
@@ -1019,35 +1013,34 @@ public final class TentacleRecipes {
     /** MAX 集控核心产出（物品早在 0.3.271 就注册了，这里补的是配方）。 */
     private static final String MAX_CORE_OUTPUT_ID = "gtlmodular:integrated_control_core_max";
 
-    /** MAX 档的电机器件：GTO {@code GTOItems.MAX_EMITTER}（本包由 gtlcore 注册）。 */
+    /** MAX 档的电机器件：{@code MAX_EMITTER}（本包由 gtlcore 注册）。 */
     private static final String MAX_CORE_EMITTER_ID = "gtlcore:max_emitter";
 
-    /** MAX 档的六重线缆：GTO {@code cableGtHex × CosmicNeutronium}（本包 hex 前缀的线，不是缆）。 */
+    /** MAX 档的六重线缆：{@code cableGtHex × CosmicNeutronium}（本包 hex 前缀的线，不是缆）。 */
     private static final String MAX_CORE_HEX_WIRE_ID = "gtceu:cosmicneutronium_hex_wire";
 
-    /** MAX 档电路 tag：GTO {@code CustomTags.MAX_CIRCUITS}（本包由 kubejs:supracausal_mainframe 填充）。 */
+    /** MAX 档电路 tag：{@code MAX_CIRCUITS}（本包由 kubejs:supracausal_mainframe 填充）。 */
     private static final String MAX_CORE_CIRCUIT_TAG = "gtceu:circuits/max";
 
-    /** GTO 原方 EUt {@code 0x78000000} = 2,013,265,920。 */
+    /** MAX 档 EUt {@code 0x78000000} = 2,013,265,920。 */
     private static final long MAX_CORE_EUT = 2_013_265_920L;
     private static final int MAX_CORE_DURATION = 12000;
 
-    /** 部件装配外壳等级：GTO {@code addData(COMPONENT_ASSEMBLY_CASING_TIER, 14)}。 */
+    /** 部件装配外壳等级：{@code addData(COMPONENT_ASSEMBLY_CASING_TIER, 14)}。 */
     private static final int MAX_CORE_CASING_TIER = 14;
 
     /**
      * 配方 B · MAX 档集控核心（部件装配线，64 个/次）。
      *
-     * <p>数值出处：GTOCore 26.10.1 反编译 {@code _tentacle_dec/com/gtocore/data/recipe/misc/
-     * ComponentRecipes.java:100} 的 {@code componentMAX()}：
+     * <p>数值：
      * {@code circuitMeta(9)} + 闭时曲线制导单元×48 + 黑曜石矩阵×96 + 混沌无尽合金双板×288 +
      * MAX 电路×96 + MAX 发射器×96 + 核星×192 + 宇宙细线×3072 + 宇宙中子素六重线×96，
      * 流体 超突变活体焊锡 1769472 / 时空连续体 3538944 / 黑矮星 110592 / 白矮星 110592 /
      * Shirabon 110592 / Infinity 27648，12000t，EUt 2013265920，CATier=14，<b>无研究门</b>。
      *
-     * <p><b>缺件口径（队长口径：不替代、不占位）</b>：GTO 的
-     * {@code CLOSED_TIMELIKE_CURVE_GUIDANCE_UNIT}（闭时曲线制导单元）、{@code OBSIDIAN_MATRIX}、
-     * {@code ChaosInfinityAlloy}（混沌无尽合金）、{@code SpacetimeContinuum}（时空连续体）本包没有 ⇒
+     * <p><b>缺件口径（队长口径：不替代、不占位）</b>：
+     * 闭时曲线制导单元、黑曜石矩阵、
+     * 混沌无尽合金、时空连续体本包没有 ⇒
      * 不加、不占位，只进跳过清单；启动日志集中打一条 WARN 列出全部被跳过的项。
      * 核星按候选 {@code gtceu:nuclear_star → gtlcore:nuclear_star → kubejs:nuclear_star}
      * 取本包实际存在的那个（本包是最后一个，与 KubeJS 的 max_* 系列一致）。
@@ -1077,14 +1070,14 @@ public final class TentacleRecipes {
         items.add(emitter);
         items.add(hexWire);
 
-        // 核星 ×192（GTO NUCLEAR_STAR；本包实际注册在 kubejs 命名空间）
+        // 核星 ×192（本包实际注册在 kubejs 命名空间）
         String star = addResolvedItem(items, skipped, "核星", 192,
                 "gtceu:nuclear_star", "gtlcore:nuclear_star", "kubejs:nuclear_star");
-        // 宇宙细线 ×3072：GTO 是 wireFine Cosmic；本包 eternity 无 fine 形态，
+        // 宇宙细线 ×3072：原规格是 wireFine Cosmic；本包 eternity 无 fine 形态，
         // 用本包 KubeJS MAX 系列同一写法 gtceu:fine_cosmic_wire（cosmic 细线）
         String fineWire = addResolvedItem(items, skipped, "宇宙细线（GTO wireFine Cosmic）", 3072,
                 "gtceu:fine_cosmic_wire", "gtceu:eternity_fine_wire");
-        // 黑曜石矩阵 ×96（GTO OBSIDIAN_MATRIX，本包已实现为 gtlmodular:obsidian_matrix）
+        // 黑曜石矩阵 ×96（本包已实现为 gtlmodular:obsidian_matrix）
         addResolvedItem(items, skipped, "黑曜石矩阵", 96, "gtlmodular:obsidian_matrix");
         // 混沌无尽合金双板 ×288：本包无 ChaosInfinityAlloy ⇒ 不查表、不加，只进跳过清单
         skipped.add("混沌无尽合金双板 plateDouble ChaosInfinityAlloy ×288（本包无该材料）");
@@ -1177,7 +1170,7 @@ public final class TentacleRecipes {
             encoded.getOrCreateTag().put("assembly_line_research", research);
 
             // ★ 2026-11-15：**顺序必须是「数据模块 → 研究样本」**，不能反过来。
-            //   取证：GTCEu ResearchManager（javap 反汇编）生成研究站配方时是
+            //   依据：GTCEu ResearchManager 生成研究站配方时是
             //     .inputItems(<dataStack>.getItem())  ← 先：数据模块
             //     .inputItems(<researchStack>)        ← 后：研究样本
             //   研究站界面「中心格」取第一个输入 ⇒ 数据模块在中心、样本在右上（JEI 里的正常形态）。

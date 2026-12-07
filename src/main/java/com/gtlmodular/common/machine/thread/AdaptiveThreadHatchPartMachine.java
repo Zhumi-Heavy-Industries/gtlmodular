@@ -150,7 +150,7 @@ public class AdaptiveThreadHatchPartMachine extends ThreadHatchPartMachine
         return 0;
     }
 
-    /** 样品对应的线程数（GTO 口径 {@code 1 << (tier - LuV)}）。 */
+    /** 样品对应的线程数（{@code 1 << (tier - LuV)}）。 */
     public static int threadsForSample(ItemStack stack) {
         int tier = tierOfThreadSample(stack);
         return tier <= 0 ? 0 : threadsForTier(tier);

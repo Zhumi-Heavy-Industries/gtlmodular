@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * ★ <b>加速仓 14 档</b>的注册（LV ~ MAX，对齐 GTO {@code gtocore:accelerate_hatch_*}）。
+ * ★ <b>加速仓 14 档</b>的注册（LV ~ MAX）。
  *
  * <h2>数值</h2>
  * <p>每档把所在多方块配方耗时按百分比缩短，最快 = {@code 52 - 2×tier}：

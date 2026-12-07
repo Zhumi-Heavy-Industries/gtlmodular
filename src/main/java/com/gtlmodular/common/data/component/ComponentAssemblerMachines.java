@@ -15,11 +15,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * GTO「部件组装机」：基础机与大型机已合并为一台，靠 Add 3.6.2 的结构升级切换形态。
+ * 「部件组装机」：基础机与大型机已合并为一台，靠 Add 3.6.2 的结构升级切换形态。
  *
  * <table border="1">
  *   <tr><th>结构等级</th><th>结构</th><th>线程</th><th>配方等级</th></tr>
- *   <tr><td>1 级</td><td>GTO 本体 7×5×5</td><td>4</td><td>≤ IV</td></tr>
+ *   <tr><td>1 级</td><td>本体 7×5×5</td><td>4</td><td>≤ IV</td></tr>
  *   <tr><td>2 级</td><td>本体 + ASSEMBLY 扩展合体 29×6×13</td><td>8</td><td>≤ UV（允许激光仓）</td></tr>
  * </table>
  *
@@ -33,7 +33,7 @@ public final class ComponentAssemblerMachines {
     private static final ResourceLocation COMPONENT_ASSEMBLY_LINE_TYPE =
             new ResourceLocation("gtceu", "component_assembly_line");
 
-    /** 钢制机壳底材贴图（GTO 原结构的主壳）。 */
+    /** 钢制机壳底材贴图（结构主壳）。 */
     private static final ResourceLocation CASING_TEXTURE =
             new ResourceLocation("gtceu", "block/casings/solid/machine_casing_solid_steel");
 

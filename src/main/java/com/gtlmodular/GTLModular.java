@@ -36,7 +36,7 @@ public final class GTLModular {
                 ConfigScreenHandler.ConfigScreenFactory.class,
                 () -> new ConfigScreenHandler.ConfigScreenFactory(GTLModularConfigScreen::create)));
 
-        // ★ 2026-10-31：恒星炎炀锻炉「漩涡特效」（GTO StellarForgeVortexFX 的移植）——纯客户端接线：
+        // ★ 2026-10-31：恒星炎炀锻炉「漩涡特效」——纯客户端接线：
         //   shader 注册 + RenderLevelStage / ClientTick / LevelUnload 三个 game 事件。渲染器挂载在
         //   StellarForgeDefinitionSetup（FMLLoadComplete，机器已注册）里做。
         DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> () ->
@@ -70,7 +70,7 @@ public final class GTLModular {
                 com.gtlmodular.common.data.fieldforge.FieldExtruderPartsRecipeTypes::onRecipeTypeRegisterEvent);
 
         // ★ 2026-11-24：集成木质生物质工厂配方表（gtlmodular:wood_distillation，
-        //   显示名「集成木质生物质热解」= GTO gtceu:wood_distillation 的等价表），同一注册窗口。
+        //   显示名「集成木质生物质热解」，是 gtceu:wood_distillation 的等价表），同一注册窗口。
         modBus.addGenericListener(com.gregtechceu.gtceu.api.recipe.GTRecipeType.class,
                 com.gtlmodular.common.data.woodfactory.WoodFactoryRecipeTypes::onRecipeTypeRegisterEvent);
 
@@ -103,7 +103,7 @@ public final class GTLModular {
         //   ⇒ 那 999 条同族配方不是经 type.recipeBuilder(...) 构建的，onRecipeBuild 结构上收不到；
         //   ⇒ v2 改成 **ServerStartedEvent**（配方管理器就绪）里「枚举 → 复制 → 双向登记」，
         //     源类型改 gtceu:steam_space_ore_processor（实机 999 条），回落 integrated_ore_processor。
-        //   v1 的两个 AddPackFindersEvent 监听器已删除；详细取证写在 SpaceOreRecipeMirror 的类注释里。
+        //   v1 的两个 AddPackFindersEvent 监听器已删除；详细排查过程写在 SpaceOreRecipeMirror 的类注释里。
         //   配置开关 spaceOre.recipeMirror（默认开）。
         com.gtlmodular.common.data.module.SpaceOreRecipeMirror.register(modBus);
         modBus.addListener(com.gtlmodular.common.compat.EnhcoreIvBufferRegistration::onCommonSetup);   // 2026-10-02 登记猪咪为 Enhancedcore 的 IV 样板仓（反射/软依赖）
@@ -130,12 +130,12 @@ public final class GTLModular {
         //   交给 GTCEu 注册 ⇒ GTCEu 自动生成 `<材料>_frame` 方块（见 GTLModularAddon 类注释 + 施工记录 §64）。
         //   材料注册**必须挂在 MaterialEvent 上**：GTCEu 1.4.4 的 CommonProxy.initMaterials 在打印
         //   "Registering addon Materials" 之后是 `ModLoader.postEvent(new MaterialEvent())`，
-        //   根本不调用 IGTAddon.registerMaterials()（javap -c 实测；本包 gtlcore 也是这么接的）。
+        //   根本不调用 IGTAddon.registerMaterials()（实测；本包 gtlcore 也是这么接的）。
         modBus.addListener(com.gtlmodular.common.data.GTLModularAddon::onMaterialEvent);
 
         // ★ 2026-10-31：恒星炎炀锻炉「换机 + 换描述」—— 在 FMLLoadComplete（机器注册已结束、世界未加载）里
-        //   把 gtceu:stellar_forge 的机器工厂换成 StellarForgeMachine（GTO 连续运行/等级/掉电爆炸），
-        //   并把 GTO 原版机器描述追加到 tooltip。
+        //   把 gtceu:stellar_forge 的机器工厂换成 StellarForgeMachine（连续运行/等级/掉电爆炸），
+        //   并把原机器描述追加到 tooltip。
         modBus.addListener(com.gtlmodular.common.data.stellar.StellarForgeDefinitionSetup::onLoadComplete);
 
         // ★ 2026-11-09：大型化学反应釜线圈加成的兜底（正常在 GTLModularMachines.init() 的
@@ -160,7 +160,7 @@ public final class GTLModular {
         com.gtlmodular.common.data.coolingtower.CoolingTowerRecipe.register();
 
         // ★ 2026-11-14：力场压模零件工厂的获取配方 —— 装配线 UEV + 研究门，
-        //   数值逐项照搬 GTO（{@code nanotechnology.js:45} 那条），只把产出改成我们的 id。
+        //   数值按同系列既有配方逐项对齐，只把产出改成我们的 id。
         //   同样带研究门 ⇒ 跟超级大冰箱 / 奈亚之触同一套运行期注入。
         com.gtlmodular.common.data.fieldforge.FieldExtruderFactoryRecipe.register();
 

@@ -38,27 +38,24 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 恒星炎炀锻炉「漩涡特效」—— <b>原样移植</b> GTO
- * {@code com.gtocore.client.renderer.fx.StellarForgeVortexFX}。
+ * 恒星炎炀锻炉「漩涡特效」。
  *
  * <p>效果本体：一个以机器正前方 {@code (0,31,-2)} 为中心、半径 48 格的球壳形薄漩涡，
  * 顶点在 {@code AGE} 里按「球坐标 → 笛卡尔」生成（{@link VortexMesh}），
  * 每帧把机器坐标系矩阵烘进顶点，一次性上传到 {@link VertexBuffer}，
  * 用自绘 shader {@code gtlmodular:stellar_forge_vortex} + 屏幕空间采样画出折光。
  *
- * <h2>与 GTO 的差异（逐条）</h2>
+ * <h2>实现要点（逐条）</h2>
  * <ol>
- *   <li><b>机器类型判断改成按机器定义 id</b>：GTO 用 {@code instanceof StellarForgeMachine}
- *       （它自己的机器类）；本包同 id 的机器类是 {@code com.gtlmodular.common.machine.stellar.StellarForgeMachine}
+ *   <li><b>机器类型判断按机器定义 id</b>：本包同 id 的机器类是
+ *       {@code com.gtlmodular.common.machine.stellar.StellarForgeMachine}
  *       —— 但为了不把「渲染器认识某个具体装备类」写死，这里统一按
  *       {@code gtceu:stellar_forge} 这个定义 id 判断（见 {@link #isStellarForge(MetaMachine)}）。</li>
- *   <li><b>顶点格式常量</b>：{@code DefaultVertexFormat.f_166851_} = {@code POSITION_COLOR_NORMAL}
- *       （已用 srg→official 映射表 + 本文件 appendTo 的 pos/color/normal 三段写入 + shader 的
- *       {@code in vec3 Normal} 三方对齐确认，<b>不是</b> POSITION_COLOR_TEX）。</li>
+ *   <li><b>顶点格式常量</b>：{@code POSITION_COLOR_NORMAL}（由 {@code appendTo} 的 pos/color/normal
+ *       三段写入 + shader 的 {@code in vec3 Normal} 对齐确认，<b>不是</b> POSITION_COLOR_TEX）。</li>
  *   <li><b>Java 17</b>：{@code BATCH.getFirst()} ⇒ {@code BATCH.get(0)}
  *       （{@code List.getFirst()} 是 Java 21 的 SequencedCollection API，本工程 {@code options.release=17}）。</li>
- *   <li>与 {@link GtlRenderTypes} 同包，{@code GTORenderTypes.*} ⇒ {@code GtlRenderTypes.*}。</li>
- *   <li>没有任何 GTOConfig 引用。</li>
+ *   <li>与 {@link GtlRenderTypes} 同包，渲染类型统一从 {@code GtlRenderTypes.*} 取。</li>
  * </ol>
  *
  * <h2>并发/线程</h2>
@@ -139,7 +136,7 @@ public class StellarForgeVortexFX extends AbstractStellarFx {
     public void refresh(Vec3 center, Direction facing, float bandAngle, float decayRadius, float disappearRadius) {
         this.center = center;
         this.facing = facing;
-        // 与 GTO 相同：三个半径都夹到合法区间，避免除零 / 半径倒挂
+        // 三个半径都夹到合法区间，避免除零 / 半径倒挂
         this.bandAngle = Math.max(bandAngle, 0.001F);
         this.decayRadius = Math.max(decayRadius, 0.0F);
         this.disappearRadius = Math.max(disappearRadius, this.decayRadius + 0.001F);
@@ -161,7 +158,6 @@ public class StellarForgeVortexFX extends AbstractStellarFx {
         }
         MetaMachine machine = machineBlockEntity.getMetaMachine();
         // 2026-11-06: also discard while the machine is not running -- effect only shows while working.
-        // GTO 此处是 `!(machine instanceof StellarForgeMachine) || !machine.isFormed()`
         return !isStellarForge(machine) || !isFormed(machine) || !isRunning(machine);
     }
 
@@ -173,7 +169,7 @@ public class StellarForgeVortexFX extends AbstractStellarFx {
     /**
      * 把本帧累积的所有漩涡顶点一次性上传并绘制。
      *
-     * <p>顺序与 GTO 完全一致：先 setupRenderState → 设 shader/uniforms/sampler → 把顶点烘成
+     * <p>顺序：先 setupRenderState → 设 shader/uniforms/sampler → 把顶点烘成
      * 世界（相机相对）坐标 → bind VertexBuffer → upload → drawWithShader(单位模型视图, 投影, shader)
      * → finally 恢复 GL 状态。
      */
@@ -190,7 +186,7 @@ public class StellarForgeVortexFX extends AbstractStellarFx {
         if (sceneTarget == null) {
             return;
         }
-        // 一帧内所有漩涡共用同一组 uniform（GTO 直接取第一个 submission 的参数）
+        // 一帧内所有漩涡共用同一组 uniform（直接取第一个 submission 的参数）
         Submission first = BATCH.get(0);
         shader.setSampler("DiffuseSampler", sceneTarget.getColorTextureId());
         shader.safeGetUniform("ScreenSize").set((float) sceneTarget.width, (float) sceneTarget.height);
@@ -271,10 +267,9 @@ public class StellarForgeVortexFX extends AbstractStellarFx {
     /**
      * 把「本地 +Y 朝上」的盘面旋到机器 {@code facing} 方向。
      *
-     * <p>映射核对（{@code Axis.f_252529_} → official {@code Axis.XP}，
-     * {@code Axis.f_252403_} → official {@code Axis.ZP}，由本地 srg→official 表实测）：
+     * <p>映射按 official 名称写（{@code Axis.XP} / {@code Axis.ZP}）：
      * <ul>
-     *   <li>DOWN：绕 X 转 180°（任何水平轴转 180° 都能把 +Y 翻成 -Y，行为与 GTO 一致）</li>
+     *   <li>DOWN：绕 X 转 180°（任何水平轴转 180° 都能把 +Y 翻成 -Y）</li>
      *   <li>NORTH / SOUTH：绕 X ∓90°（+Y → ∓Z）</li>
      *   <li>EAST / WEST：绕 Z ∓90°（+Y → ±X）</li>
      *   <li>UP：不转（默认就是 +Y）</li>
@@ -294,7 +289,7 @@ public class StellarForgeVortexFX extends AbstractStellarFx {
     }
 
     // ------------------------------------------------------------------
-    // 机器判定（唯一改写 GTO「instanceof StellarForgeMachine」的地方）
+    // 机器判定（按机器定义 id）
     // ------------------------------------------------------------------
 
     /** 是否为 {@code gtceu:stellar_forge}（gtlcore 注册、本包换机后的恒星炎炀锻炉）。 */

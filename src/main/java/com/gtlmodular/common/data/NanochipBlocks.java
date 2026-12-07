@@ -11,9 +11,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 /**
  * 纳米芯片组装复合体（NAC）的专属结构方块。
  *
- * <p>贴图全部取自 GTNH 2.9.0-beta-2 的 {@code gregtech-5.09.54.20.jar}
- * （{@code assets/gregtech/textures/blocks/iconsets/}），已解包到
- * {@code assets/gtlmodular/textures/block/} 下：
+ * <p>贴图放在 {@code assets/gtlmodular/textures/block/} 下
+ * （按 GTNH {@code iconsets} 的对应资源逐字节拷入）：
  * <ul>
  *   <li>{@code NANOCHIP_MESH_INTERFACE_CASING} → 网格接口机械方块（结构外壳/平台）</li>
  *   <li>{@code NANOCHIP_REINFORCEMENT_CASING} → 强化机械方块（结构主材）</li>
@@ -28,10 +27,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
  *
  * <h2>★ 2026-09-17 新增：把 NH 有、本包没有的「缺件方块」造出来（7 个，纯加法）</h2>
  *
- * <p>依据 {@code _census/role_reference.md} §三「缺件清单」（P0–P4）与本机 NH 2.9.0-beta-2 原始资源
- * （{@code _gtnh/jarfull/**}）。贴图由 {@code gen_missing_blocks_assets.js} <b>逐字节</b>从 NH 拷贝
- * （脚本内硬编码 NH 原文件的 sha256 并当场比对 ⇒ "贴图来自 NH"是机器可验证的事实），
- * 本类只负责注册。
+ * <p>缺件清单（P0–P4）按本机 NH 2.9.0-beta-2 原始资源对照确定。贴图<b>逐字节</b>从 NH 拷贝
+ * （脚本内硬编码 NH 原文件的 sha256 并当场比对），本类只负责注册。
  *
  * <p><b>其中 5 件是"追加候选"、不是替代</b>：结构判定侧（{@link com.gtlmodular.common.data.nanochip.NanochipComplexPattern}）
  * 用 {@code .or(blocks(新方块))} 把它们<b>追加</b>到对应角色位的候选集里，
@@ -112,7 +109,7 @@ public final class NanochipBlocks {
      *
      * <p>⚠️ <b>贴图待确认</b>：当前直接取自整合包里的 GTL Additions 3.6.3Custom_SubSpace
      * （{@code assets/gtladditions/textures/block/casings/nanochip_casing.png}，逐字节拷贝），
-     * 是否长期沿用还是换成 GTO 原版贴图，等队长拍板。
+     * 是否长期沿用还是另换贴图，等队长拍板。
      *
      * <p>它<b>不进任何结构判定</b>（NAC 结构只认网格接口/强化/计算矩阵/防火墙投影四种机壳 + 玻璃），
      * 只是「精密组装」那条配方的产物。
@@ -130,10 +127,8 @@ public final class NanochipBlocks {
      *
      * <p><b>模型是 {@code cube_bottom_top}，且 {@code bottom} 与 {@code top} 指向同一张
      * {@code _top}</b>：这不是"没给底面做贴图"的将就，而是 NH 的行为 ——
-     * {@code gregtech.common.blocks.BlockCyclotronCoils.func_149691_a(side, meta)}（= {@code getIcon}）
-     * 对 meta 7 的字节码是
-     * {@code iload_1; ifeq → UHV_TOP_CYCLOTRON_SOLENOID} / {@code iload_1; iconst_1; if_icmpne → UHV_SIDE_…}
-     * ⇒ <b>side 0(DOWN) 与 side 1(UP) 都取 TOP 图标</b>，只有 2..5 才取 SIDE（meta 8 的分支同构）。
+     * NH 的方块 {@code getIcon(side, meta)} 对 meta 7 的分支是
+     * side 0(DOWN) 与 side 1(UP) 都取 TOP 图标，只有 2..5 才取 SIDE（meta 8 的分支同构）。
      * ⇒ 六面映射：{@code up/down = _top}、{@code north/south/east/west = _side}。
      * <b>2026-09-17 更正</b>：本 javadoc 早先写的是"上下端面 TOP"、而模型 json 写的是
      * {@code bottom = _side} —— 文字与模型自相矛盾，且模型那侧是错的；两边现已统一为 NH 口径。
@@ -166,7 +161,7 @@ public final class NanochipBlocks {
     /**
      * 屏蔽加速器外壳（GTNH-Lanthanides 的 {@code SHIELDED_ACCELERATOR_CASING}）—— 超高能蚀刻阵列 9 格。
      *
-     * <p>★ 取证结论：{@code gtnhlanth/textures/blocks/casing.shielded_accelerator.png} 与
+     * <p>★ 结论：{@code gtnhlanth/textures/blocks/casing.shielded_accelerator.png} 与
      * {@code gregtech/textures/blocks/iconsets/MACHINE_CASING_SHIELDED_ACCELERATOR.png}
      * <b>sha256 完全相同</b>（{@code fa53660d…}）⇒ 取哪个源都是同一字节；这里取 gregtech 侧那份。
      */
@@ -180,16 +175,16 @@ public final class NanochipBlocks {
      * （{@code {"animation":{"frametime":2}}}），与 NH 原文件逐字节相同（{@code 50c994da…}）。
      *
      * <p>★ <b>2026-09-17 换源（原为 {@code mcpatcher/ctm/blockglass1/quarkglass/0.png}）</b>：NH 对该方块
-     * 注册的<b>基底贴图</b>是 {@code GLASS_QUARK_CONTAINMENT} —— 证据是
-     * {@code gregtech.common.blocks.BlockGlass1.func_149691_a(side, meta)}（= {@code getIcon}）
-     * 的 {@code tableswitch} 在 meta 3 分支取 {@code Textures$BlockIcons.GLASS_QUARK_CONTAINMENT}
-     * （偏移 93），而 {@code GTBlockIconContainer} 把图标名拼成
+     * 注册的<b>基底贴图</b>是 {@code GLASS_QUARK_CONTAINMENT} ——
+     * 方块 {@code BlockGlass1.getIcon(side, meta)} 的 meta 3 分支取
+     * {@code Textures$BlockIcons.GLASS_QUARK_CONTAINMENT}，
+     * 而 {@code GTBlockIconContainer} 把图标名拼成
      * {@code gregtech:textures/blocks/iconsets/<名>.png}。CTM 目录里那 5 张
      * （{@code quarkglass/{0..4}.png}，{@code method=compact} / {@code tiles=0-4} / {@code connect=block}）
      * 是**连接状态的变体**，不是基底。
-     * 两者关系已取证：{@code 0.png} 与 {@code GLASS_QUARK_CONTAINMENT.png} 是<b>同一张图的两种 PNG 编码</b>
+     * 两者关系：{@code 0.png} 与 {@code GLASS_QUARK_CONTAINMENT.png} 是<b>同一张图的两种 PNG 编码</b>
      * （都是 16×320 / 20 帧，解码后 20480 字节<b>逐字节全等</b>，只有压缩体积不同 1072 B vs 3193 B）
-     * ⇒ 换源后观感完全不变，但 provenance 变成可机器核对的"基底 icon"。
+     * ⇒ 换源后观感完全不变，对应关系变成可机器核对的"基底 icon"。
      *
      * <p><b>旧注释的错处（一并更正）</b>：原 javadoc 写「取第 0 张的理由与本模组复合体玻璃一致
      * （{@code mcpatcher/ctm/nanochipglass} 的 properties 注释：第 0 张 = CTM 的'四边都有线的孤立变体'）」。
@@ -197,7 +192,7 @@ public final class NanochipBlocks {
      * 每份 properties（含 {@code quarkglass} 与 {@code nanochipglass}）都只有 6 行纯配置，
      * 没有任何"第 0 张 = 孤立变体"的说明。那是<b>我们自己的解读</b>（只存在于本模组自己写的
      * {@code nanochipglass} properties 注释里），不是 NH 事实，因此不能当引文用。
-     * 本 javadoc 现在只引可执行的证据（字节码 + sha256 + 逐像素比对）。
+     * 本 javadoc 只依可验证的资源事实（sha256 + 逐像素比对）。
      *
      * <p>复用 {@link com.gtlmodular.common.block.NanochipComplexGlassBlock}：只多一件事 ——
      * 相邻同类玻璃共享面不重复绘制。不改贴图 / 不改 UV / 不影响结构判定。

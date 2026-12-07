@@ -19,18 +19,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * GTO「高维等离子聚变核心」的注册（{@code gtlmodular:hyperdimensional_plasma_fusion_core}）——
- * GTO {@code gtocore:hyperdimensional_plasma_fusion_core} 的移植体。
+ * 高维等离子聚变核心的注册（{@code gtlmodular:hyperdimensional_plasma_fusion_core}）。
  *
- * <h2>与 GTO 原机对齐的注册口径</h2>
+ * <h2>注册口径</h2>
  * <ul>
  *   <li><b>结构</b>：{@link HpfcStructures}（63×83×47，1:1，控制器在底部凹腔 x=31/y=2/z=30）；</li>
- *   <li><b>配方表</b>：GTO 原机是 {@code DIMENSIONALLY_TRANSCENDENT_PLASMA_FORGE_RECIPES} +
+ *   <li><b>配方表</b>：本机使用 {@code DIMENSIONALLY_TRANSCENDENT_PLASMA_FORGE_RECIPES} +
  *       {@code STELLAR_FORGE_RECIPES}。本包 gtlcore 把它们注册在 {@code gtceu:} 命名空间
  *       （{@code gtceu:dimensionally_transcendent_plasma_forge} / {@code gtceu:stellar_forge}）⇒
  *       按 id 现取（不硬依赖 gtlcore 的类），取不到的跳过并告警；一张都取不到才放弃注册。</li>
- *   <li><b>线圈 / 温度</b>：照 GTO {@code DimensionallyTranscendentPlasmaForgeMachine} 与本包
- *       gtlcore DTPF 的同款口径 ——
+ *   <li><b>线圈 / 温度</b>：沿用本包 gtlcore DTPF 的口径 ——
  *       <ul>
  *         <li>线圈温度 = {@code getCoilType().getCoilTemperature()}；超级热熔线圈（273K，即
  *             {@code kubejs:uruium_coil_block}）按 <b>32000K</b> 计；</li>
@@ -47,13 +45,12 @@ import java.util.List;
  *       （{@link HyperdimensionalPlasmaFusionCoreMachine}），一台机器同时推进 N 条配方。</li>
  *   <li><b>外观</b>：控制器外壳 = {@code gtlcore:block/casings/dimensionally_transcendent_casing}，
  *       正面覆层 = {@code gtceu:block/multiblock/dimensionally_transcendent_plasma_forge}
- *       （gtlcore 已带这套覆层贴图；GTO 原机用的是自家 {@code DimensionallyTranscendentRenderer}，
- *       本包没有 GTOCore 的 TESR，故按 gtlcore DTPF 同款工作台渲染）。</li>
+ *       （gtlcore 已带这套覆层贴图；本包按 gtlcore DTPF 同款工作台渲染）。</li>
  * </ul>
  *
  * <p><b>为什么新注册一台而不是给 gtlcore DTPF 换壳</b>：队长 2026-11-02 裁决
  * 「新增独立机器 gtlmodular:hyperdimensional_plasma_fusion_core」—— 与 gtlcore 的
- * {@code gtceu:dimensionally_transcendent_plasma_forge} 并存，结构/名称按 GTO 原机。
+ * {@code gtceu:dimensionally_transcendent_plasma_forge} 并存，结构/名称沿用同名机器。
  *
  * <p>注册调用点：{@link GTLModularMachines#init()}。
  */
@@ -62,7 +59,7 @@ public final class HpfcMachines {
     private HpfcMachines() {
     }
 
-    /** GTO 原机的两张配方表（按 id 现取，避免本模组硬依赖 gtlcore 的类）。 */
+    /** 两张配方表（按 id 现取，避免本模组硬依赖 gtlcore 的类）。 */
     private static final ResourceLocation[] RECIPE_TYPE_IDS = {
             new ResourceLocation("gtceu", "dimensionally_transcendent_plasma_forge"),
             new ResourceLocation("gtceu", "stellar_forge"),
@@ -71,7 +68,7 @@ public final class HpfcMachines {
     /** 控制器外壳贴图（gtlcore 的镜像方块）。 */
     public static final ResourceLocation CASING_TEXTURE =
             new ResourceLocation("gtlcore", "block/casings/dimensionally_transcendent_casing");
-    /** 正面覆盖层（gtlcore 自带的 DTPF 覆层贴图，GTO 同款位置）。 */
+    /** 正面覆盖层（gtlcore 自带的 DTPF 覆层贴图）。 */
     public static final ResourceLocation OVERLAY_TEXTURE =
             new ResourceLocation("gtceu", "block/multiblock/dimensionally_transcendent_plasma_forge");
 
@@ -135,7 +132,7 @@ public final class HpfcMachines {
     /** 工具提示行数（与 lang 的 {@code gtlmodular.hyperdimensional_plasma_fusion_core.tooltip.N} 对应）。 */
     private static final int TOOLTIP_LINES = 9;
 
-    /** 9 行工具提示：照 GTO 任务书「可并行 / 激光仓 / 多线程 / 配方类型」+ 结构来源。 */
+    /** 9 行工具提示：可并行 / 激光仓 / 多线程 / 配方类型 + 结构说明。 */
     private static Component[] tooltips() {
         Component[] lines = new Component[TOOLTIP_LINES];
         for (int i = 0; i < lines.length; i++) {

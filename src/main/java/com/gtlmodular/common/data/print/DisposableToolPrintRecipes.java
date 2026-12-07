@@ -34,7 +34,7 @@ import java.util.Map;
 /**
  * 「一次性工具 3D 打印」与「一次性模具浇铸」两批配方的<b>运行期生成器</b>。
  *
- * <h2>配方语义（GTO gtocore {@code GTODisposableToolHandler} 的裁剪版）</h2>
+ * <h2>配方语义</h2>
  * <pre>
  * 3D 打印表： 一次性模具（不消耗）+ 72mB 白名单流体
  *            → 脆弱工具 × (材料耐久 / consume)，EUt 30，时长 = 材料质量
@@ -44,8 +44,8 @@ import java.util.Map;
  * （模具+流体、不带电路），电路版留给多方块 ⇒ 同一把工具在 JEI 里出现两份。
  * 现在只保留<b>一张</b> {@code gtlmodular:disposable_tool_printing}，
  * 单方块与多方块共用，配方统一为「模具 + 流体」，不再带编程电路。</p>
- * 其中 consume 取 GTO 原表（锉4/扳手8/撬棍3/剪线钳9/锻造锤6/软锤6/螺丝刀4/锯4；
- * 刀/研钵为补齐的 10 种工具，按同族取 4）。出料数量 = GTO 原值，<b>不再封顶</b>。
+ * 其中 consume 取（锉4/扳手8/撬棍3/剪线钳9/锻造锤6/软锤6/螺丝刀4/锯4；
+ * 刀/研钵为补齐的 10 种工具，按同族取 4）。出料数量 = 材料耐久 / consume，<b>不再封顶</b>。
  *
  * <h2>★ 2026-10-30 队长口径：只保留 6 种流体</h2>
  * 只有这 6 种材料会生成打印配方（其余材料一律不生成）：
@@ -55,8 +55,8 @@ import java.util.Map;
  * </pre>
  * 模具<b>保留不删</b>（队长：模具不能删）；中子素不再替换成量子——两种流体现在各自独立成条。
  *
- * <h2>模具配方（直接套用 GTO）</h2>
- * 沿用 GTO 的流体固化：<b>576mB 钢 + 一把对应的工具（{@code forge:tools/<tag>}）→ 一次性模具</b>，
+ * <h2>模具配方</h2>
+ * 流体固化：<b>576mB 钢 + 一把对应的工具（{@code forge:tools/<tag>}）→ 一次性模具</b>，
  * EUt 30、800 tick。这条配方由本类注入 GTCEu 现有的流体固化表
  * （{@code gtceu:fluid_solidification}），不新增机器。
  *
@@ -78,16 +78,16 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = GTLModular.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DisposableToolPrintRecipes {
 
-    /** 单次打印消耗的材料流体（mB），GTO 原值。 */
+    /** 单次打印消耗的材料流体（mB）。 */
     public static final int FLUID_PER_TOOL = 72;
 
-    /** 打印配方电压（GTO 原值 = LV 30 EU/t）。 */
+    /** 打印配方电压（LV 30 EU/t）。 */
     public static final long PRINT_EUT = 30L;
 
-    /** 浇铸一次性模具：钢 576mB（GTO 原值）。 */
+    /** 浇铸一次性模具：钢 576mB。 */
     public static final int MOLD_STEEL = 576;
 
-    /** 浇铸模具电压/时长（GTO 原值）。 */
+    /** 浇铸模具电压/时长。 */
     public static final long MOLD_EUT = 30L;
     public static final int MOLD_DURATION = 800;
 
@@ -224,7 +224,7 @@ public final class DisposableToolPrintRecipes {
                 if (fluid == null || fluid.getAmount() <= 0) {
                     continue;
                 }
-                // ★ 2026-10-30 队长口径：按 GTO 原值出，不封顶（原值 = 材料耐久 / consume，可能 > 64）。
+                // ★ 2026-10-30 队长口径：按「材料耐久 / consume」出，不封顶（可能 > 64）。
                 //   GTCEu 的输出处理会把超堆数量按槽位逐个摊开（NotifiableItemStackHandler.handleRecipe 的
                 //   output 分支 for-slots 循环），槽位不够的余量由机器的输出仓容量决定。
                 int count = Math.max(1, durability / tool.consume);

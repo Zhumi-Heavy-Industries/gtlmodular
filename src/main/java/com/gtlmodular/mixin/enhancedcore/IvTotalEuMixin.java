@@ -30,8 +30,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *
  * <h2>为什么缩放 totalEu 等价于加速</h2>
  * <p>{@code duration = totalEu / inputPower}，把 {@code totalEu} 按比例缩小，
- * 时长就按同样比例缩短，<b>耗电也同比减少</b> —— 这正是 GTO 加速仓的语义
- * （「无条件加速，不额外计费」）。超频仓按同样方式把「功率×4」折算成能耗降低。
+ * 时长就按同样比例缩短，<b>耗电也同比减少</b> —— 即加速仓「无条件加速，不额外计费」的语义。
+ * 超频仓按同样方式把「功率×4」折算成能耗降低。
  *
  * <h2>为什么注入 getTotalEuOfRecipe，且目标是父类</h2>
  * <p>它是 {@code MultipleRecipesLogic} 的 protected 方法（{@code IvRecipeLogic}

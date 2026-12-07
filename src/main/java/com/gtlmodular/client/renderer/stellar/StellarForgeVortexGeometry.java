@@ -10,10 +10,9 @@ import org.joml.Matrix4f;
  * 「恒星炎炀锻炉」漩涡的<b>纯几何</b>版本（2026-11-02 重做）。
  *
  * <h2>为什么要重做</h2>
- * <p>旧实现是 GTO 原版那套：{@code RegisterShadersEvent} 注册自定义 {@code ShaderInstance}
+ * <p>旧实现是自定义 shader 那套：{@code RegisterShadersEvent} 注册自定义 {@code ShaderInstance}
  * （{@code gtlmodular:stellar_forge_vortex}）+ 屏幕空间抓屏折射，挂在一个 {@code IRenderer} 的
- * {@code render()} 里。两个致命点（同一天另一条会话用 {@code javap} 查出来的，见
- * {@code _部署记录_20261102_0.3.299_奈亚不稳定特效移植.md} §1）：
+ * {@code render()} 里。两个致命点：
  * <ol>
  *   <li>GTCEu 1.4.4 的机器方块实体<b>根本不会调用</b> {@code IRenderer#render(...)}（那条 TESR 通道
  *       在机器上没有调用点）⇒ 我们的 {@code StellarForgeRenderer#render} 一次都没跑过，特效自然永远不出现；</li>
@@ -25,7 +24,7 @@ import org.joml.Matrix4f;
  * <b>不注册任何 shader、不用任何贴图</b>。
  *
  * <h2>几何</h2>
- * <p>局部坐标（{@code x}=机器右侧、{@code y}=上、{@code z}=机器正面）里，漩涡中心取 GTO 的偏移
+ * <p>局部坐标（{@code x}=机器右侧、{@code y}=上、{@code z}=机器正面）里，漩涡中心取偏移
  * <b>上 31 格、向里 2 格</b>（{@code offU=31, offD=-2}），盘面垂直于正面向外。组成：
  * <ol>
  *   <li>核心辉光：14 圈同心环，越靠中心越亮（紫罗兰 → 白紫）；</li>
@@ -40,12 +39,12 @@ import org.joml.Matrix4f;
 @OnlyIn(Dist.CLIENT)
 public final class StellarForgeVortexGeometry {
 
-    /** 漩涡中心相对控制器方块中心的上方偏移（GTO offU）。 */
+    /** 漩涡中心相对控制器方块中心的上方偏移（{@code offU}）。 */
     private static final float CENTER_UP = 31.0f;
-    /** 漩涡中心相对控制器方块中心的正向偏移（GTO offD = -2：向机器内部 2 格）。 */
+    /** 漩涡中心相对控制器方块中心的正向偏移（{@code offD} = -2：向机器内部 2 格）。 */
     private static final float CENTER_FORWARD = -2.0f;
 
-    /** 盘面最大半径（GTO 特效球半径 48；环内半径 32，外圈稍探出环外）。 */
+    /** 盘面最大半径（特效球半径 48；环内半径 32，外圈稍探出环外）。 */
     private static final float MAX_RADIUS = 34.0f;
 
     /** 一条螺旋臂的采样段数。 */

@@ -10,7 +10,7 @@ package com.gtlmodular.common.compat.structuretier;
  */
 public interface IStructureTierMachine {
 
-    /** 部件装配配方写在 {@code data} 里的外壳等级键（GTO / gtlcore 同款键名）。 */
+    /** 部件装配配方写在 {@code data} 里的外壳等级键（gtlcore 同款键名）。 */
     String RECIPE_TIER = "CATier";
 
     StructureTierTrait getStructureTierTrait();

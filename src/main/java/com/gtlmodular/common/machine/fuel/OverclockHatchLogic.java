@@ -46,8 +46,7 @@ public final class OverclockHatchLogic {
      * <p>超频的公共入口 {@code RecipeHelper#applyOverclock(logic, recipe, maxVoltage, params, result)}
      * 拿不到机器，但 {@code OverclockingLogic} 在机器注册时就被写死。
      * 因此在 {@code RecipeModifier#apply(machine, ...)} 这一层记下机器，
-     * 到真正执行超频时再据此替换倍率 —— 这正是 GTO 的做法
-     * （它的超频仓只有一个 {@code getCurrentMultiplier()}，由超频 trait 现读）。
+     * 到真正执行超频时再据此替换倍率 —— 超频仓只提供一个倍率读数，由超频 trait 现读。
      *
      * <p>用栈而不用单值：{@code apply} 正常返回才清理，但配方修正链里存在嵌套调用
      * （双仓 / 并行逻辑再调一次修正），单值会被内层的 {@code exit} 提前抹掉，
@@ -83,7 +82,7 @@ public final class OverclockHatchLogic {
     /**
      * 把即将执行的超频逻辑替换成「按本仓倍率」的版本。
      *
-     * <p>GTO 口径：仓替换的是<b>每次超频的耗时倍率</b>，而不是事后整体乘一次。
+     * <p>仓替换的是<b>每次超频的耗时倍率</b>，而不是事后整体乘一次。
      * 电压倍率固定 4（{@code STD_VOLTAGE_FACTOR}）。
      *
      * @param original 机器注册时写死的逻辑
@@ -132,10 +131,10 @@ public final class OverclockHatchLogic {
     }
 
     /**
-     * 按超频档数把默认倍率换成仓倍率 —— 与 GTO 同口径。
+     * 按超频档数把默认倍率换成仓倍率。
      *
      * <h2>为什么需要档数</h2>
-     * <p>GTO 的超频仓替换的是<b>每次超频</b>的耗时倍率。机器算完配方后
+     * <p>超频仓替换的是<b>每次超频</b>的耗时倍率。机器算完配方后
      * 时长 = 原始 × 默认倍率^档数，换成仓倍率后应为 原始 × 仓倍率^档数，
      * 即只需在当前时长上再乘 {@code (仓倍率 / 默认倍率)^档数}。
      *

@@ -13,27 +13,23 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * 屏幕空间特效管理器 —— 对应 GTO {@code com.gtocore.client.renderer.fx.FXManager} 的<b>子集</b>。
+ * 屏幕空间特效管理器 —— <b>只保留恒星炎炀锻炉需要的那部分</b>。
  *
- * <p>照搬 GTO 的三件套（{@code FX_LIST} / {@code KEYED_FX} / 每 stage 派发），
- * 只保留恒星炎炀锻炉需要的那部分；太阳风暴（{@code SolarStormFX} /
- * {@code SolarStormReactorFX} / {@code SolarSurfaceFX}）以及它们的
- * {@code beginTick()} / {@code release()} / 天气判定<b>全部去掉</b>。
+ * <p>三件套：{@code FX_LIST}（存活特效列表）/ {@code KEYED_FX}（按 key 去重）/ 每 stage 派发。
+ * 本模组只有漩涡一种特效：没有天气相关特效，也就没有它们的
+ * {@code beginTick()} / {@code release()} / 天气判定。
  *
- * <h2>与 GTO 的差异（逐条）</h2>
+ * <h2>职责（逐条）</h2>
  * <ol>
- *   <li>类名 {@code FXManager} ⇒ {@link StellarFxManager}，方法名去掉 {@code FX} 后缀：
- *       {@code dispatchFXs/dispatch}、{@code tickFXs/tick}、{@code upsertFX/upsert}、{@code clearFXs/clear}。</li>
- *   <li>{@code dispatchFXs} 里删掉 {@code AFTER_LEVEL} 分支的
- *       {@code SolarStormFX.render(...)} 与重复的 {@code ScreenSpaceSceneCapture.beginFrame()}。</li>
- *   <li>{@code tickFXs} 里删掉 {@code SolarSurfaceFX.beginTick()}；
- *       {@code release()} 的触发条件从「列表空 且 不是太阳风暴天气」简化成「列表空」——
+ *   <li>方法名不带后缀：{@code dispatch}、{@code tick}、{@code upsert}、{@code clear}。</li>
+ *   <li>{@code dispatch} 不处理 {@code AFTER_LEVEL} 分支，也不重复调用
+ *       {@code ScreenSpaceSceneCapture.beginFrame()}。</li>
+ *   <li>{@code release()} 的触发条件简化为「列表空」——
  *       本模组只有漩涡一种特效，没有需要常驻捕获缓冲的天气效果。</li>
- *   <li>{@code clearFXs} 里删掉太阳风暴两个类的 {@code release()}。</li>
  * </ol>
  *
  * <p><b>线程安全</b>：{@code FX_LIST} 用 {@link CopyOnWriteArrayList}、{@code KEYED_FX} 用
- * {@link ConcurrentHashMap}（与 GTO 一致）—— 因为渲染线程遍历的同时，客户端线程的
+ * {@link ConcurrentHashMap} —— 因为渲染线程遍历的同时，客户端线程的
  * {@code tick()} 可能在摘元素。
  */
 @OnlyIn(Dist.CLIENT)
@@ -104,7 +100,7 @@ public final class StellarFxManager {
         }
     }
 
-    /** 直接入队（目前没有调用方，保留成与 GTO 同形的 API，方便以后加特效）。 */
+    /** 直接入队（目前没有调用方，保留成通用 API，方便以后加特效）。 */
     public static void add(AbstractStellarFx fx) {
         FX_LIST.add(fx);
     }
@@ -141,7 +137,7 @@ public final class StellarFxManager {
         ScreenSpaceSceneCapture.release();
     }
 
-    /** 当前存活特效数量（调试用；GTO 直接暴露列表，这里给个只读计数） */
+    /** 当前存活特效数量（调试用；只读计数） */
     public static int size() {
         return FX_LIST.size();
     }

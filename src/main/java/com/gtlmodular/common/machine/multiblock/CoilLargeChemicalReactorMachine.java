@@ -25,9 +25,8 @@ import java.util.List;
  * {@code Predicates.blocks(GTBlocks.COIL_CUPRONICKEL).setExactLimit(1)}，
  * 机器本体<b>从不读线圈</b> —— 玩家放的那个白铜线圈纯装饰，换高级线圈也放不进去。
  *
- * <h2>参考对象：GTO 的大型化学反应釜（行为 1:1）</h2>
- * GTO（{@code com.gtocore.common.machine.multiblock.electric.LargeChemicalReactorMachine}）
- * 继承 gtolib 的 {@code CoilMultiblockMachine}，在 {@code getRealRecipe} 里：
+ * <h2>线圈超频口径</h2>
+ * 基于线圈等级的超频在 {@code getRealRecipe} 中等价实现：
  * <pre>
  *   RecipeModifier.overclocking(this, unit, recipe, false, 1, 1,
  *           (getCoilTier() + 2 &gt; recipe.tier) ? 0.25 : 0.5)
@@ -41,7 +40,7 @@ import java.util.List;
  *   <li>线圈等级 + 2 &gt; 配方等级 ⇒ 每次超频耗时 ×0.25 = <b>无损超频</b>（每档 4 倍速）；</li>
  *   <li>否则 ⇒ 每次超频耗时 ×0.5 = <b>普通超频</b>（每档 2 倍速）。</li>
  * </ul>
- * 这正是 GTO 自己的描述：「线圈等级不低于运行的配方等级时启用无损超频」。
+ * 也就是说：线圈等级不低于运行的配方等级时启用无损超频。
  *
  * <h2>线圈等级怎么读（★ 2026-11-09 实机反馈修正）</h2>
  * 玩家反馈「换线圈以后加热线圈等级不跟着变」。基类
@@ -156,7 +155,7 @@ public class CoilLargeChemicalReactorMachine extends CoilWorkableElectricMultibl
     }
 
     /**
-     * 线圈等级是否足以让这台机器用「无损超频」（GTO 判定式）。
+     * 线圈等级是否足以让这台机器用「无损超频」。
      *
      * @param recipeTier 配方等级 = 配方 EU/t 折算的电压等级（ULV=0、LV=1、MV=2……）
      */
@@ -165,7 +164,7 @@ public class CoilLargeChemicalReactorMachine extends CoilWorkableElectricMultibl
     }
 
     /**
-     * 本次超频该用哪个「每次超频耗时倍率」（GTO：0.25 无损 / 0.5 普通）。
+     * 本次超频该用哪个「每次超频耗时倍率」（0.25 无损 / 0.5 普通）。
      *
      * @param recipeTier 配方等级（同上）
      */
@@ -182,7 +181,7 @@ public class CoilLargeChemicalReactorMachine extends CoilWorkableElectricMultibl
      * 界面文字：在标准多方块显示（能量/并行/进度…）之后补一行「加热线圈等级：N」。
      *
      * <p>用 gtceu 自带的 {@code gtceu.multiblock.multi_furnace.heating_coil_level} 键，
-     * 与 GTO 的大型化学反应釜同款显示（GTO 也是 {@code getCoilTier() + 1}）。
+     * 显示口径为 {@code getCoilTier() + 1}。
      */
     @Override
     public void addDisplayText(@NotNull List<Component> textList) {

@@ -10,7 +10,7 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
 /**
- * 屏幕空间特效基类 —— 对应 GTO 的 {@code com.gtocore.client.renderer.fx.AbstractFX}。
+ * 屏幕空间特效基类。
  *
  * <p>生命周期（由 {@link StellarFxManager} 驱动）：
  * <ol>
@@ -18,9 +18,6 @@ import org.joml.Matrix4f;
  *   <li>每个 {@code RenderLevelStageEvent} 都会调一次 {@link #render}（子类按 stage 自己过滤）；</li>
  *   <li>tick 里若 {@link #shouldDiscard()} 为 true ⇒ 从队列里摘掉并调 {@link #onDiscard()}。</li>
  * </ol>
- *
- * <p>与 GTO 的差异：仅去掉 Lombok 的 {@code @Generated} 与 {@code @MustBeInvokedByOverriders}
- * （前者只是标记，后者是 JetBrains 注解），语义完全一致。
  */
 @OnlyIn(Dist.CLIENT)
 public abstract class AbstractStellarFx {
@@ -52,7 +49,7 @@ public abstract class AbstractStellarFx {
     /**
      * 渲染入口。每个 level stage 都会被调用一次，实现方自行按 {@code stage} 过滤。
      *
-     * <p>默认实现为空（对应 GTO 的空方法）。
+     * <p>默认实现为空。
      */
     public void render(RenderLevelStageEvent.Stage stage, LevelRenderer levelRenderer, PoseStack poseStack,
                        Matrix4f projectionMatrix, float partialTick, Camera camera, Frustum frustum) {

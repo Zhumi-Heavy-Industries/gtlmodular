@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  *
  * <h2>增强版核心接管哪些机器</h2>
  * <p>GTL-Enhancedcore 在 {@code IvMachineScope} 里用<b>固定的 id 名单</b>决定接管范围
- * （取证：该类的常量 {@code NATIVE_IDS} / {@code FOREIGN_NATIVE_IDS} /
+ * （该类的常量 {@code NATIVE_IDS} / {@code FOREIGN_NATIVE_IDS} /
  * {@code ADD_THREAD_ONLY_IDS} / {@code BATCH_IDS}）。本类沿用同一份名单
  * —— <b>名单一致才谈得上“装得上也能生效”</b>：不在名单里的机器、它本来就不接管，
  * 我们在这里加仓位只会让玩家放进去却没有任何效果。
@@ -90,7 +90,7 @@ public final class ExtendHatchPredicate {
      * 整台机器就会生成 6~7 个互相独立的谓词 —— 结构预览里于是出现 7 组
      * 「最多：1 个」超频仓（实测截图）。
      *
-     * <p>按 GTO「天球分歧引擎」的写法：一个仓在整台机器只声明一次。
+     * <p>一个仓在整台机器只声明一次。
      * 这里在构建窗口内记下已追加的种类，重复调用直接跳过。
      */
     private static final Deque<Set<String>> ADDED = new ArrayDeque<>();

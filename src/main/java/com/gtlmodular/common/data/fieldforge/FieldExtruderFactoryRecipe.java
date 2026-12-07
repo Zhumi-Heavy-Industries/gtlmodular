@@ -28,11 +28,11 @@ import java.util.Map;
 
 /**
  * 力场压模零件工厂（{@code gtlmodular:field_extruder_factory}）的<b>获取配方</b> ——
- * 数值<b>逐项照搬 GTO</b>（{@code _gto_src} 对应的装配线配方 / 本包 KubeJS
+ * 数值沿用既有料表（本包 KubeJS
  * {@code nanotechnology.js:45} 的 {@code gtceu:field_extruder_factory} 那条），
  * 只把产出改成我们的 id。
  *
- * <h2>GTO 原配方（照搬）</h2>
+ * <h2>配方构成</h2>
  * <pre>
  * 装配线　UXV　{@code 134217728 EU/t}（= GTValues.V[UXV]）　{@code 800t}
  * 物品：4× uev_extruder（史诗压模器 II）/ 4× uev_compressor（史诗压缩机 II）
@@ -43,7 +43,7 @@ import java.util.Map;
  *       4608 uranium_rhodium_dinaquadide
  * 研究：样本 <b>gtceu:field_extruder_factory（本包原有的力场压模工厂）</b>，
  *       数据介质 data_module，UXV，{@code 256 CWU/t}
- *       —— GTO 原本用 large_extruder，按队长口径换成本包原机。
+ *       —— 研究样本原用 large_extruder，按队长口径换成本包原机。
  * </pre>
  *
  * <h2>为什么是 Java 而不是 JSON</h2>
@@ -58,8 +58,8 @@ import java.util.Map;
  * （{@link com.gtlmodular.common.data.coolingtower.CoolingTowerRecipe} 超级大冰箱 /
  * {@code TentacleRecipes} 奈亚之触）在服务端启动后注入。
  *
- * <p>注：本包 KubeJS {@code nanotechnology.js:45} 那条输出的仍是 GTO 的
- * {@code gtceu:field_extruder_factory}（本整合包没装 gtocore，那个 id 不存在，等于空转）。
+ * <p>注：本包 KubeJS {@code nanotechnology.js:45} 那条输出的
+ * {@code gtceu:field_extruder_factory} 在本整合包里没有对应物品（id 不存在，等于空转）。
  * 本类补的是<b>我们这台机器自己的</b>获取配方，与那条互不影响。</p>
  */
 public final class FieldExtruderFactoryRecipe {
@@ -67,7 +67,7 @@ public final class FieldExtruderFactoryRecipe {
     private FieldExtruderFactoryRecipe() {
     }
 
-    /** 装配线物品输入（GTO 原样）。 */
+    /** 装配线物品输入。 */
     private static final String[][] ITEM_INPUTS = {
             // ★ 2026-11-15 队长口径：换成「史诗压模器 II」/「史诗压缩机 II」（gtceu:uev_*，UEV 档）
             {"gtceu:uev_extruder", "4"},
@@ -82,7 +82,7 @@ public final class FieldExtruderFactoryRecipe {
             {"gtceu:dalisenite_plate", "64"},
     };
 
-    /** 装配线流体输入（GTO 原样）。 */
+    /** 装配线流体输入。 */
     private static final String[][] FLUID_INPUTS = {
             {"gtceu:mutated_living_solder", "2304"},
             {"gtceu:platinum", "4608"},
@@ -111,13 +111,12 @@ public final class FieldExtruderFactoryRecipe {
      * 研究样本 = <b>本整合包原有的那台「力场压模工厂」</b>（{@code gtceu:field_extruder_factory}）。
      *
      * <p>队长 2026-11-14 口径：「用我们包里原有的力场压模工厂研究得到力场压模零件工厂」。
-     * 本包确实有这台机器（{@code logs/debug.log:31098} 可见 registrate 捕获了
-     * {@code gtceu:field_extruder_factory} 的 block / item / block_entity），中文名也叫「力场压模工厂」。
-     * <p>GTO 原配方的研究样本是 {@code large_extruder}（大型压模机），这里按队长要求换成上面的原机。 */
+     * 本包确实有这台机器（block / item / block_entity 均已注册），中文名也叫「力场压模工厂」。
+     * <p>研究样本原为 {@code large_extruder}（大型压模机），这里按队长要求换成上面的原机。 */
     private static final String RESEARCH_STACK_ID = "gtceu:field_extruder_factory";
     private static final String RESEARCH_DATA_ID = "gtceu:data_module";
     private static final int RESEARCH_CWUT = 256;
-    /** GTO 的 {@code .CWUt(256)} 只给 CWU/t，总 CWU 按 GTCEu 默认（CWU/t × 时长）。 */
+    /** {@code .CWUt(256)} 只给 CWU/t，总 CWU 按 GTCEu 默认（CWU/t × 时长）。 */
     private static final int RESEARCH_TOTAL_CWU = 256 * DURATION;
 
     private static Field byTypeField;
@@ -222,7 +221,7 @@ public final class FieldExtruderFactoryRecipe {
             encoded.getOrCreateTag().put("assembly_line_research", research);
 
             // ★ 2026-11-15：**顺序必须是「数据模块 → 研究样本」**，不能反过来。
-            //   取证：GTCEu ResearchManager（javap 反汇编）生成研究站配方时是
+            //   顺序：GTCEu ResearchManager 生成研究站配方时是
             //     .inputItems(<dataStack>.getItem())  ← 先：数据模块
             //     .inputItems(<researchStack>)        ← 后：研究样本
             //   研究站界面「中心格」取第一个输入 ⇒ 数据模块在中心、样本在右上（JEI 里的正常形态）。

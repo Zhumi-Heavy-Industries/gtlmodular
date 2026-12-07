@@ -276,7 +276,7 @@ public class MoltenSpaceOreModuleMachine extends MoltenBlastModuleMachine {
      *
      * <p><b>压制规则</b>（队长口径：天基模块受动力模块等级压制）：
      * <ul>
-     *   <li>线程仓是 GTO 口径的 1~256 线程（UV=4 … MAX=256），本机只允许装 1 个；</li>
+     *   <li>线程仓是 1~256 线程（UV=4 … MAX=256），本机只允许装 1 个；</li>
      *   <li>它<b>不能突破</b>当前动力模块档位的线程数：动力模块 MK3（1024）时装 MAX 仓，
      *       仓最多仍给 256；动力模块只到 MK1（64）时，仓最多只给 64；</li>
      *   <li><b>没有动力模块</b>（结构里一块动力模块都没有 / 未成形）⇒ 返回 0，

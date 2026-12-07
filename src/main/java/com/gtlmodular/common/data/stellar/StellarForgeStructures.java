@@ -18,25 +18,19 @@ import org.gtlcore.gtlcore.api.pattern.GTLPredicates;
 import org.gtlcore.gtlcore.common.block.BlockMap;
 
 /**
- * 恒星炎炀锻炉（{@code gtceu:stellar_forge}）的新结构 —— GTO {@code gtocore:stellar_forge} 的
- * <b>1:1 照搬</b>（2026-10-31）。
+ * 恒星炎炀锻炉（{@code gtceu:stellar_forge}）的新结构（2026-10-31）。
  *
- * <h2>取证</h2>
+ * <h2>布局</h2>
  * <ul>
- *   <li>结构文件：GTO jar（{@code gtocore-0.5.6-pre2.jar} / 与 26.10.1 同 sha256）内
- *       {@code pattern/stellar_forge.mbs}（2,876 B）。解析器 {@code _scratch/stellar/parse_mbs.py}，
- *       与 {@code gtolib.MultiBlockFileReader} 同口径：
- *       {@code FF FF FF FF | 0F | ver=1 | charDir=2(LEFT) | stringDir=0(UP) | aisleDir=4(FRONT) |
- *       LEB(15) | LEB(65)}，每行 {@code [0x00][1 字节长度][字符]}，片间 1 字节标记。
- *       三个方向与 {@code FactoryBlockPattern.start()}（LEFT / UP / FRONT）逐一相同 ⇒ 直转、不颠倒。</li>
- *   <li>谓词绑定：GTO {@code MultiBlockA.STELLAR_FORGE}（{@code _gto_src/.../MultiBlockA.java:1879}）。</li>
+ *   <li>共 15 片 Z 层，每层 65 行，行宽 65 字符，按 {@code FactoryBlockPattern.start()} 逐片填入。</li>
+ *   <li>朝向：直转、不颠倒（LEFT / UP / FRONT 三个方向与 {@code FactoryBlockPattern.start()} 逐一相同）。</li>
  *   <li>尺寸 <b>65 (X) × 65 (Y) × 15 (Z) = 63,375 格</b>，实心 10,503 格，控制器 1 格（z=9 / y=1 / x=32，
  *       底部正面横条正中；横条只存在于 z=5..9 五片，控制器朝外无遮挡）。</li>
  * </ul>
  *
- * <h2>符号表（GTO → 本包）</h2>
+ * <h2>符号表</h2>
  * <table border="1">
- *   <tr><th>符号</th><th>GTO</th><th>本包</th><th>格数</th></tr>
+ *   <tr><th>符号</th><th>用途</th><th>本包方块</th><th>格数</th></tr>
  *   <tr><td>A</td><td>高能机器外壳</td><td>gtceu:high_power_casing</td><td>336</td></tr>
  *   <tr><td>B</td><td>原子机械方块</td><td>gtceu:atomic_casing</td><td>2070</td></tr>
  *   <tr><td>C</td><td>原子机械方块 + 激光/维护仓位</td><td>gtceu:atomic_casing + autoAbilities + 维护仓×1</td><td>231</td></tr>
@@ -59,11 +53,11 @@ import org.gtlcore.gtlcore.common.block.BlockMap;
  * </table>
  *
  * <p><b>为什么换结构而不是新注册机器</b>：本包已有 {@code gtceu:stellar_forge}（gtlcore 的 TierCasingMachine，
- * 配方表 {@code gtceu:stellar_forge} + SCTier），玩家要的是「同一台机器换成 GTO 的壳」⇒ 由
+ * 配方表 {@code gtceu:stellar_forge} + SCTier），玩家要的是「同一台机器换新结构」⇒ 由
  * {@code mixin/gtceu/StellarForgePatternMixin} 在 {@code MultiblockMachineDefinition#setPatternFactory}
  * 处替换结构工厂（与「增强版核心」替换第三方结构的做法同一点位）。
  *
- * <p>GTO 的 {@code stellar_forge_magic} 子结构（魔法/模块形态）<b>不移植</b> —— 玩家明确「不用管它的模块」。
+ * <p>stellar_forge_magic 子结构（魔法/模块形态）<b>不移植</b> —— 玩家明确「不用管它的模块」。
  */
 public final class StellarForgeStructures {
 
@@ -74,7 +68,7 @@ public final class StellarForgeStructures {
     private StellarForgeStructures() {
     }
 
-    /** 15 片 Z 层（z=0 = 最背，z=14 = 最前），每层 65 行（Y=0 在最低），行宽 65。数据来自 GTO .mbs，直转无颠倒。 */
+    /** 15 片 Z 层（z=0 = 最背，z=14 = 最前），每层 65 行（Y=0 在最低），行宽 65。直转无颠倒。 */
     private static final String[][] SLICES = {
             { // Z=0
                     "                                                                 ", // Y=0
@@ -1090,11 +1084,11 @@ public final class StellarForgeStructures {
         }
 
         // B / C：原子机械方块。C 额外放开本机配方表的自动仓 + 1 个维护仓（沿用 gtlcore 原结构 b 位的口径，
-        // 不引入 GTO 的激光仓 —— 本机不是激光机）。
+        // 不加激光仓 —— 本机不是激光机）。
         TraceabilityPredicate atomicCasing = Predicates.blocks(GCyMBlocks.CASING_ATOMIC.get())
                 .or(Predicates.autoAbilities(definition.getRecipeTypes()))
                 .or(Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1))
-                // ★ 2026-11-01：GTO 的 C 位是「原子机壳 + 自动仓 + 激光仓」，描述里也写了「激光仓：✔」。
+                // ★ 2026-11-01：C 位是「原子机壳 + 自动仓 + 激光仓」，描述里也写了「激光仓：✔」。
                 //   GTCEu 1.4.4 的 LaserHatchPartMachine 的缓冲区是 NotifiableLaserContainer
                 //   （extends NotifiableEnergyContainer ⇒ IEnergyContainer）⇒ 放进结构就能当 EU 仓用。
                 .or(Predicates.abilities(PartAbility.INPUT_LASER).setMaxGlobalLimited(2));

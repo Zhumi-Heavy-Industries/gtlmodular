@@ -211,11 +211,8 @@ MultiTypeLookupHost {
      * <b>同一轮工作里同时推进</b>，玩家不必再切模式等待。{@code false} = <b>完全恢复</b>本次改动前的行为：
      * 只搜 {@link #getRecipeType()}（当前激活的那一条类型 = 「模式切换」语义）。
      *
-     * <p>「复合型机器」这个词的出处（逐字）：GTLsupb 的 GUI 档位
-     * {@code gtlsupb.gui.machine_mode.multitype} = 中文「复合配方型机器」；机制定义见 gtladditions
-     * 指南 {@code .../guide/_zh_cn/machine/multi_type.md:16}「当一台机器支持多个配方类别时，
-     * 它可以在同一轮工作中同时处理不同类别下的配方」。汇总与逐条取证见
-     * {@code _census/复合型机器_调研.md}（§2 / §3.1 / §6.1 方案 A）。
+     * <p>「复合型机器」指一台机器支持多个配方类别时，可以在同一轮工作中同时处理
+     * 不同类别下的配方。
      *
      * <p><b>关闭方式</b>：把本常量改成 {@code false} 重新编译即可 —— 判定点唯一
      * （{@code 旧派活实现#lookupRecipeIterator()} 里那一句 {@code if (NAC_MULTI_TYPE_RECIPES)}），
@@ -239,13 +236,11 @@ MultiTypeLookupHost {
     /**
      * ★★ 2026-10-30【照抄「增强版」的结构匹配<b>锁异常安全</b>；独立开关】★★
      *
-     * <p>作者授权「直接抄」的那一条，在「增强版」里叫
-     * {@code MultiblockControllerLockFixMixin}
-     * （{@code _census/enhancedcore-src/.../mixin/gtceu/MultiblockControllerLockFixMixin.java:12-52}，
-     * 自述见 {@code _census/enhancedcore-src/docs/全面审查-2.6.4-20260925.md:95-97}：
-     * 「原接口锁修复被 GTLCore 新增的控制器具体方法遮蔽。异常注入实测确认仍会漏锁。」）。
+     * <p>「增强版」里对应的修复叫
+     * {@code MultiblockControllerLockFixMixin}，其自述是：
+     * 「原接口锁修复被 GTLCore 新增的控制器具体方法遮蔽。异常注入实测确认仍会漏锁。」
      * 落地形态换成<b>纯代码子类覆写</b>（本轮零混入），逻辑在
-     * {@link NanochipPatternLockHardening}，那里有本机字节码级的「为什么我们同样有这个洞」取证。
+     * {@link NanochipPatternLockHardening}，那里有「为什么我们同样有这个洞」的分析。
      *
      * <p>{@code true}（默认）= {@link #checkPatternWithLock()} /
      * {@link #checkPatternWithTryLock()} 改走异常安全的锁包装；{@code false} = <b>逐字恢复</b>
@@ -402,17 +397,11 @@ MultiTypeLookupHost {
     /**
      * ★【2026-09-21 载入快路径】<b>从存档恢复的 F 位坐标表</b> —— {@link #cachedModuleSlots} 的存档副本。
      *
-     * <h3>为什么必须有它（实机 + 存档双重取证，不是推测）</h3>
-     * <b>取证 1（存档）</b>：`NAC验证世界/dimensions/kubejs/flat/region/r.-1.-1.mca` 局部区块 (21,23)
-     * 解压后 1,080,770 B，其中该控制器的方块实体 NBT 里含 <b>{@code isFormed}</b> 一个键
-     * （脚本 {@code _census/_dump_region_chunk.js} 可复现），而
+     * <h3>为什么必须有它</h3>
+     * 存档里该控制器的方块实体 NBT 只带 <b>{@code isFormed}</b> 一个键，
      * <b>{@code parts} / {@code slots} / {@code matchContext} / {@code error} 一个都不在</b>。
-     * <b>取证 2（实机日志）</b>：2026-09-19 20:54 那次载入，主机 `(-167,73,-136)` 在
-     * {@code 21:00:02} 打出「尚无「结构 F 位」成功匹配快照」（该分支要求 {@code isFormed()==true}），
-     * 而整份日志里它第一次「已成形」是 {@code 21:04:20} —— 中间 4 分 18 秒。
-     * javap 已证 {@code isFormed} 只在 {@code onStructureFormed}/{@code onStructureInvalid} 两处被写，
-     * 且整份日志无 {@code gtlmodular} 异常 ⇒ 唯一自洽的解释就是取证 1：
-     * <b>GTCEu 把「已成形」随存档恢复了，但不恢复匹配上下文。</b>
+     * 因此载入后会出现 {@code isFormed()==true} 但匹配上下文为空的状态，且全程没有异常
+     * ⇒ <b>GTCEu 把「已成形」随存档恢复了，但不恢复匹配上下文。</b>
      *
      * <h3>后果（正是队长说的"进游戏还要再重新连接一次，耽误好长时间"）</h3>
      * 载入后 {@code isFormed()==true} 但 {@code matchContext} 是空的 ⇒ {@link #snapshotModuleSlots()}
@@ -696,7 +685,7 @@ MultiTypeLookupHost {
      * 用「非电路输入被样板输入覆盖 + 配方主产物落在样板输出里」的身份匹配）：
      * 换算样板的身份只在换算表里命中，电路组装机样板只在电路组装机表里命中
      * ⇒ 不会出现「切错模式把料吃掉」的串档。
-     * ⚠️ gtlcore 原生 {@code me_pattern_buffer} <b>没有</b>切模式能力（javap：基类只有
+     * ⚠️ gtlcore 原生 {@code me_pattern_buffer} <b>没有</b>切模式能力（基类只有
      * {@code pushPattern}，无 {@code setActiveRecipeType}）⇒ 换算这类多模式用法要用本模组的
      * 「猪咪样板总成」。
      *
@@ -719,7 +708,7 @@ MultiTypeLookupHost {
      * <h4>那为什么还留着 256</h4>
      * 它现在<b>只剩一个理由</b>：<b>真并发条数的性能/可读上限</b>，与溢出无关 ——
      * ① 每多挂一条并发配方就多一份逐 tick 的条件校验与进度推进（本包已把「单机 CPU 上升」
-     * 登记为中等风险，见 {@code _census/真实多线程_机制与我方现状.md} §5.1）；
+     * 登记为中等风险）；
      * ② 「显示即事实」：256 是玩家能一眼核对的天花板（界面那行「跨配方线程」）；
      * ③ 真按电压给线程时（每高于 LV 一级 ×2），256 线程要 <b>EV/IV 档以上</b>才够得着，
      * 普通档位根本碰不到这个天花板。
@@ -833,11 +822,11 @@ MultiTypeLookupHost {
      */
     private IAddThreadPart threadPartMachine;
     /**
-     * ★【GTO 式总量】我们自己那一行「同时处理至多 …」的键（<b>3 个占位符</b>：
+     * ★【总量行】我们自己那一行「同时处理至多 …」的键（<b>3 个占位符</b>：
      * ① <b>在用</b>线程条数 K ② 每条线程的**真实**并行 P ③ 两层连乘的总量 = K × P）。
      * 中英双语文案见 {@code assets/gtlmodular/lang/zh_cn.json} 与 {@code en_us.json}。
      *
-     * <p>★ 占位符口径自本轮（GTO 界面口径对齐）起由「种数 / 每条上限 / 上限连乘」改成
+     * <p>★ 占位符口径自本轮（界面口径对齐）起由「种数 / 每条上限 / 上限连乘」改成
      * 「<b>在用条数 / 每条真实并行 / 真实连乘</b>」，文案（含「种」「每种配方至多」的措辞）**一字未改**。
      */
     public static final String LANG_PARALLEL_TOTAL = "gtlmodular.nanochip.parallel.total";
@@ -874,7 +863,7 @@ MultiTypeLookupHost {
      * 配方自带的电路族键（NAC 自己的契约，非照抄 NH；键名来源
      * {@code data/gtlmodular/recipes/nanochip/**} 里 30 条 NAC 配方 JSON 各带
      * {@code "data": {"circuit-calibration": "CRYSTAL|WETWARE|BIO|OPTICAL|EXOTIC|COSMIC|TEMPORAL"}}，
-     * 生成器 {@code gen_nac_p1_recipes.js:203}；方案见 {@code _census/P3_接线_方案.md:973-1017}）。
+     * 生成器 {@code gen_nac_p1_recipes.js:203}）。
      *
      * <p>★ 2026-10-31【M2】：本键此前<b>零消费者</b>（全树 {@code src/main/java} grep {@code 0} 命中）
      * ⇒ 族只能靠产物物品 id 猜。现在由 {@link #familyOf(GTRecipe)} 优先读它。
@@ -929,15 +918,14 @@ MultiTypeLookupHost {
      * <p><b>为什么是 Long.MAX 量级</b>（逐字出处）：
      * <ul>
      *   <li>GTL Additions 官方 wiki《无线电网终端》「输入终端」段：
-     *       「普通能源输入上限为 <b>Long.MAX 级别</b>」
-     *       ——{@code _census/_gtlcompat/add_fix1/assets/gtladditions/guides/gtladditions/guide/_zh_cn/machine/part/wireless_energy_network_terminal.md:36}；</li>
+     *       「普通能源输入上限为 <b>Long.MAX 级别</b>」；</li>
      *   <li>玩家实测主机界面「中央供电: 9,223,372,036,854,775,807 / 9,223,372,036,854,775,807 EU」
      *       ⇒ {@code getEnergyStored()} 与 {@code getEnergyCapacity()} 双双饱和到 {@code Long.MAX_VALUE}。</li>
      * </ul>
      *
      * <p><b>为什么不按类名硬编码</b>：真正想表达的是「源头的<b>可获取能力</b>远超储能尺度」，
      * 而不是「它是某个特定类」。真实储能式能源仓（即便 MAX 档激光仓）离这个值有极大距离，
-     * 不会被误判。<b>✗ 未取证项</b>：MAX 档激光仓 {@code 电压 × 安培} 的实测值未逐档量过，
+     * 不会被误判。<b>✗ 未量化项</b>：MAX 档激光仓 {@code 电压 × 安培} 的实测值未逐档量过，
      * 故取半程哨兵把余量留足（★ 2026-10-19：{@code 旧派活实现} 里那份同义的
      * {@code ON_DEMAND_POWER_FLOOR} <b>已删除</b>，主机起跑闸
      * {@code 旧派活实现#hostAffordableWhole} 改为直接调用本类的
@@ -1035,31 +1023,31 @@ MultiTypeLookupHost {
      * <h3>为什么要有这一条（第 1 轮那条入口实测进不去重建分支）</h3>
      * <p>第 1 轮的恢复动作调的是 {@code MultiblockState.onBlockStateChanged(pos, bs)}。
      * 这条入口的「重判定」分支要求 {@code controller.checkPatternWithLock()} 返回真
-     * （字节码 {@code _census/_jtmp/gtl_MBStateMixin_c.txt:83-95}：{@code ifeq 202} 才落到失效分支），
+     * （只有 {@code ifeq 202} 才落到失效分支），
      * 而它在故障态下拿不到真：① 本类同一 tick 折叠缓存（{@link #checkPatternWithLock()}）会把
      * 「本 tick 早先那次真判定」的结论原样返回；② cache 为空时连触发格都挑不出来
      * （{@link #requestUpstreamStructureRecheck} 直接返回 {@code false}，什么都不做，
      * 只留一条「cache 无合格触发格」诊断）；③ 读档后 {@code getController()} 还可能因区块/方块实体
-     * 尚未就绪而返回 {@code null} ⇒ 整个方法在第 100-102 字节码就返回，静默无动作。
+     * 尚未就绪而返回 {@code null} ⇒ 整个方法直接返回，静默无动作。
      * 三条路都不经过 {@code onStructureFormed()}。
      *
      * <h3>新方向为什么必然经过 {@code onStructureFormed()}</h3>
      * <p>不再要求"某一次匹配当场判成"：先把机器判成失效（{@code isFormed = false}，上游
-     * {@code onStructureInvalid()} 的字节码 {@code _census/_jtmp/MCM_c.txt:315-340} 第一句就是这个），
+     * {@code onStructureInvalid()} 第一句就是这个），
      * 于是它回到上游<b>未成形侧</b>的既定轨道上 ——
      * ① 会被排进 {@code MultiblockWorldSavedData.controllers}，每 250 ms 由
-     * {@code searchingTask()} 逐个 {@code asyncCheckPattern(periodID)}（同文件 {@code :152-175} / {@code :208-259}）；
-     * ② gtlcore {@code @Overwrite} 版 {@code asyncCheckPattern} 的第 0-7 字节码是
-     * {@code if (!getMultiblockState().hasError() && isFormed) return}（{@code _census/_jtmp/gtl_MCMMixin_c.txt:16-34}）
+     * {@code searchingTask()} 逐个 {@code asyncCheckPattern(periodID)}；
+     * ② gtlcore {@code @Overwrite} 版 {@code asyncCheckPattern} 开头是
+     * {@code if (!getMultiblockState().hasError() && isFormed) return}
      * —— 失效后 {@code isFormed == false}，这道早退<b>必然</b>不成立，于是它继续往下跑
      * {@code checkPatternWithTryLock()}，判成时往服务端线程投
-     * {@code lambda$asyncCheckPattern$0}，那个 lambda 的字节码就是
+     * {@code lambda$asyncCheckPattern$0}，那个 lambda 就是
      * {@code lock() → setFlipped(isNeededFlip) → onStructureFormed() → addMapping() → removeAsyncLogic() → unlock()}
-     * （同文件 {@code :55-87}）⇒ <b>{@code onStructureFormed()} 是这条路上的必经站，而不是我们要去撞的运气</b>。
+     * ⇒ <b>{@code onStructureFormed()} 是这条路上的必经站，而不是我们要去撞的运气</b>。
      *
      * <h3>为什么"先失效"不会把好机器弄坏（不误判论证）</h3>
      * <p>失效只是把 {@code isFormed} 置假并清空零件表，<b>不写世界、不写存档、不写方块</b>
-     * （{@code _census/_jtmp/MCM_c.txt:315-340} 全部字节码只有 {@code isFormed=false} + 逐个
+     * （全部动作只有 {@code isFormed=false} + 逐个
      * {@code removedFromController} + {@code parts.clear()} + {@code updatePartPositions()}）。
      * 之后是否重新成形，<b>完全由上游按当下的世界重新判定</b>：
      * 判成 ⇒ {@code onStructureFormed()} 重建零件；判否 ⇒ 保持未成形（与"玩家拆掉一格"的结论一致）。
@@ -1080,7 +1068,7 @@ MultiTypeLookupHost {
      * 达到本阈值 ⇒ <b>停下不再尝试</b>，只留一条 WARN 让现场一眼看出"这一招在这个环境不管用"。
      *
      * <p>阈值取 4 轮的依据：<b>正常情形 0 轮</b> —— 第一次由我们出手失效之后，上游在 250 ms 一轮的
-     * {@code searchingTask()} 里重新匹配（{@code _census/_jtmp/MWSD_c.txt:152-175}），
+     * {@code searchingTask()} 里重新匹配，
      * 判成时零件表当场被 {@code onStructureFormed()} 重建 ⇒ 永远不会走到第 1 轮。
      * 会走到第 1 轮意味着"上游确实把结构判回来了（否则 {@code isFormed()} 不会再次为真），
      * 但零件表还是空"—— 那是**另一个**故障，留 4 轮给它（读档头几秒跨区块 + 单线程异步匹配排队的正常抖动），
@@ -1213,13 +1201,13 @@ MultiTypeLookupHost {
      * ★【2026-09-21 A+（队长拍板「上」）】{@code checkPatternWithTryLock()} 的覆写 ——
      * <b>昂贵整图案匹配之前的最后一道"必然不成形"闸</b>。
      *
-     * <h3>为什么必须覆写这里（机制，字节码有据）</h3>
-     * gtlcore {@code @Overwrite} 的 {@code MultiblockControllerMachine.asyncCheckPattern(long)} 第 37–41 字节码：
+     * <h3>为什么必须覆写这里（机制）</h3>
+     * gtlcore {@code @Overwrite} 的 {@code MultiblockControllerMachine.asyncCheckPattern(long)}：
      * <pre>
      *   if (!checkPatternWithTryLock()) return;      // ★ 昂贵整图案匹配就跑在这一句里，且整段持 patternLock
      *   server.execute(lambda$asyncCheckPattern$0)
      * </pre>
-     * （{@code _census/_jtmp/gtl_MCMMixin_c.txt:36-52}）⇒ 本方法返回 {@code false} 时：
+     * ⇒ 本方法返回 {@code false} 时：
      * <b>① 不拿 {@code patternLock}（异步线程不再与服务端线程抢锁）；② 不做整图案匹配；
      * ③ 那条 {@code server.execute(...)} 也不会被投递</b>。这正是报告 §0 的"把 40–132 秒级持锁变成 0"。
      *
@@ -1250,11 +1238,11 @@ MultiTypeLookupHost {
      * 队长同时把窗口钉死成 <b>1 个服务端 tick</b>：不许照搬 NH 的 50 tick
      * （那会让「拆一块立刻失效」变成「可能 2.5 秒后才失效」，队长要的是「拆一格外壳<b>下一 tick</b> 失效」）。
      *
-     * <h3>为什么要折叠（现状，实机与字节码双证）</h3>
+     * <h3>为什么要折叠（现状）</h3>
      * 变更路径 = gtlcore {@code LevelMixin} / GTCEu {@code ChunkMixin} → {@code server.execute(state::onBlockStateChanged)}
      * → {@code MultiblockState.onBlockStateChanged} → <b>当场同步</b> {@code checkPatternWithLock()}：
      * <pre>
-     *   gtlcore @Overwrite 版（部署 jar gtlcore-1.2.3.2-fix2 的 MultiblockStateMixin，逐字节码核过）：
+     *   gtlcore @Overwrite 版（gtlcore 的 MultiblockStateMixin）：
      *     <失效分支>  : pos==controllerPos 且新方块不是控制器方块 ⇒ onStructureInvalid()+removeMapping()
      *     <重判定>    : if (formed &amp;&amp; checkPatternWithLock()) { setFlipped(isNeededFlip); onStructureFormed(); }
      *                   else { setFlipped(false); onStructureInvalid(); removeMapping(); addAsyncLogic(); }
@@ -1265,13 +1253,13 @@ MultiTypeLookupHost {
      * 本覆写把「同一 tick 内第 2..K 次」直接返回<b>上一次真判定的返回值</b>，把 K 压到 1。
      *
      * <h3>为什么「缓存值只有 1 个 tick 的寿命」这句话必须靠 {@link #confirmFoldedPattern()} 才成立</h3>
-     * 关键事实（javap 取证，部署 jar）：那条事件路径<b>只在 {@code isFormed()==true} 时</b>才调
-     * {@code checkPatternWithLock()}（字节码里 {@code isFormed()} 之后连着两道 {@code ifeq} 把它门住；
+     * 关键事实：那条事件路径<b>只在 {@code isFormed()==true} 时</b>才调
+     * {@code checkPatternWithLock()}（{@code isFormed()} 之后连着两道 {@code ifeq} 把它门住；
      * gtlcore 与 gtladditions 两个 {@code @Overwrite} 版<b>都</b>有这道门）⇒ 折叠拿到的缓存值在实机常态下
      * 必然是一次「<b>成形</b>」判定。而「成形且无错」的控制器<b>没有任何周期兜底重查</b>：
-     * gtlcore {@code @Overwrite} 的 {@code asyncCheckPattern} 第 0-7 字节码是
+     * gtlcore {@code @Overwrite} 的 {@code asyncCheckPattern} 开头是
      * {@code if (!getMultiblockState().hasError() && isFormed) return;}，而 {@code BlockPattern.checkPatternAt}
-     * 成功时会 {@code setError(null)}（偏移 776-778）⇒ 成形机永远等不到异步轮询那一趟。
+     * 成功时会 {@code setError(null)} ⇒ 成形机永远等不到异步轮询那一趟。
      * 所以只折叠、不兑现 = 陈旧不是 1 tick，而是「直到下一次有方块变更命中本机缓存」——
      * 那就成了队长明令禁止的「<b>假装成形</b>」。{@link #confirmFoldedPattern()} 就是兑现它的那一半。
      *
@@ -1382,7 +1370,7 @@ MultiTypeLookupHost {
      * </ol>
      * 门一开，GTCEu 的 {@code searchingTask}（每 250ms）下一轮就会真跑一次全量匹配。
      * <b>为什么不在按钮里直接同步 {@code checkPatternWithLock()}</b>：那会把整图案匹配按在服务端线程上，
-     * 而按既有取证单次匹配最坏可达数十秒 —— 按钮绝不能变成新的卡死源（见 {@link NanochipStructureRefresh}）。
+     * 而单次匹配最坏可达数十秒 —— 按钮绝不能变成新的卡死源（见 {@link NanochipStructureRefresh}）。
      */
     public void requestStructureRefresh(ServerPlayer requester) {
         this.pendingRefreshRequester = requester;
@@ -1460,13 +1448,11 @@ MultiTypeLookupHost {
      *
      * <p>为什么必须覆写：本类虽早已 {@code implements IMachineLife}（见类声明），
      * 但之前<b>没有</b> {@code onMachinePlaced} 覆写（全工程 grep 0 命中）⇒ 没人记过放置者。
-     * 接口签名逐字取自 gtceu-1.20.1-1.4.4 常量池：
-     * {@code onMachinePlaced(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)V}
-     * （{@code _census/_probe_nacmat_evidence/classstr_gtceu-1.20.1-1.4.4.txt:792-793}）。
+     * 接口签名：
+     * {@code onMachinePlaced(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)V}。
      *
      * <p>{@code gtmthings} 内部自己把玩家 UUID 映射到 FTB 队伍
-     * （gtladditions 的 {@code WirelessEnergyManagerMixin} 调 {@code getTeamUUID(UUID)}，
-     * 同文件 {@code :16844-16850}）⇒ 这里<b>不</b>做任何队伍转换、也<b>不</b>预注册用户
+     * （gtladditions 的 {@code WirelessEnergyManagerMixin} 调 {@code getTeamUUID(UUID)}）⇒ 这里<b>不</b>做任何队伍转换、也<b>不</b>预注册用户
      * （与 Enhancedcore {@code WirelessChargerMachine} 的同一个接口用法一致）。
      *
      * <p>非玩家放置（刷怪蛋/结构生成/机械臂）⇒ 不写、不报错，退化成老行为。
@@ -1483,8 +1469,7 @@ MultiTypeLookupHost {
     /**
      * ★ 2026-11-14【照抄山海 · 身份兜底】<b>本机的电网账户 UUID；实在没有就现生成一个并持久化。</b>
      *
-     * <p>逐字照抄山海 {@code MatterCopierMachine.ensureWirelessUuid()}
-     * （{@code _census/shanhai-src/com/dishanhai/gt_shanhai/common/machine/misc/MatterCopierMachine.java:461-465}）：
+     * <p>与山海 {@code MatterCopierMachine.ensureWirelessUuid()} 同款：
      * <pre>
      *   private void ensureWirelessUuid() {
      *       if (getUuid() == null) {
@@ -1524,8 +1509,7 @@ MultiTypeLookupHost {
      * 基类原样跟在后面（"先问电网、再问仓"；见方法体内 `list.add(gridEnergyContainer())` 的位置）。
      *
      * <h4>为什么要覆写这里（一处覆盖全部读取点）</h4>
-     * {@code getEnergyContainer()} 是 NAC 里<b>唯一没被覆写</b>的能源入口（基类每次现建，见
-     * {@code _census/_javap_simple_workablemb.txt:1004-1075}）⇒ 覆写它一处，同时覆盖：
+     * {@code getEnergyContainer()} 是 NAC 里<b>唯一没被覆写</b>的能源入口（基类每次现建）⇒ 覆写它一处，同时覆盖：
      * ① 配方每 tick 真扣 EU（旧派活实现里的
      * {@code handleTickRecipeIO(IO.IN, ...)} 从 {@code capabilitiesProxy} 里的 {@code IEnergyContainer} 吃）；
      * ② 中央供电灌模块缓存（本类 {@code distributeModuleEnergy} → {@code e.changeEnergy(-want)}）；
@@ -1535,9 +1519,8 @@ MultiTypeLookupHost {
      *
      * <h4>★ 风险 A：为什么电网容器必须放在列表<b>最前</b></h4>
      * {@code EnergyContainerList.changeEnergy(long)} 是"逐个容器加、<b>加够就停</b>"的循环
-     * （`0x00` 级证据：常量池里的局部变量名 {@code energyAdded} 与字段 {@code energyContainerList}，
-     * {@code classstr_gtceu-1.20.1-1.4.4.txt:16634-16649}）⇒ 次序就是优先级。
-     * 这一点在本代码库还有第二条<b>间接但很硬</b>的证据：GTL Additions 的「无线电网输入终端」
+     * （循环里记录已加数量，加够即 break）⇒ 次序就是优先级。
+     * 参考：GTL Additions 的「无线电网输入终端」
      * （自报容量 Long.MAX 级、被包里的"按需现取"口径认作无限源）在本整合包里的正确工作方式是
      * <b>通过 {@code EnergyRecipeHandlerTrait} 的"先问源头、再问储能仓"</b>，而不是靠"排在储能后面被轮到"
      * —— 也就是说：<b>把无限源排在"空能源仓"后面，它永远轮不到</b>（空仓给不出电，
@@ -1602,19 +1585,17 @@ MultiTypeLookupHost {
      * GTCEu 的配方 EU 结算由 {@code RecipeHelper} / {@code RecipeRunner} 从
      * {@code getCapabilitiesProxy().get(IO.IN, EURecipeCapability.CAP)} 里取处理器来做；
      * {@code getEnergyContainer()} <b>只是从同一个 proxy 派生出来的读取器</b>
-     * （`_census/_javap_simple_workablemb.txt:1004-1075`：先把 proxy 里的 {@code IRecipeHandler}
+     * （先把 proxy 里的 {@code IRecipeHandler}
      * 挨个 {@code instanceof IEnergyContainer} 收进 ArrayList，再
      * {@code new EnergyContainerList(list)}）⇒ 往 {@code getEnergyContainer()} 的返回列表里塞容器，
      * <b>配方侧完全看不见</b>。这就是「储能读到了 Long.MAX、最大输入却是 0」的成因。
      *
-     * <h4>照抄依据</h4>
-     * 山海/GTLAdditions 的「无线电网输入终端」真正生效的内在容器
-     * {@code com.gtladd.gtladditions.common.machine.trait.NetworkEnergyContainer}，其类签名逐字为
-     * {@code NotifiableRecipeHandlerTrait<Long> + IEnergyContainer + IInt128EnergyContainer}
-     * （本仓既有取证见本文件 {@code :4587-4591} 及其引用的 classstr 行）
+     * <h4>依据</h4>
+     * 无线电网输入终端真正生效的内在容器同样是一个 recipe handler，活在 proxy 里
+     * （{@code NotifiableRecipeHandlerTrait<Long> + IEnergyContainer + IInt128EnergyContainer}）
      * —— <b>它就是一个 recipe handler，活在 proxy 里</b>，容量 Long.MAX 级、按需现取。
      * 本方法把我们的电网容器摆到<b>同一个位置</b>（配合 {@code NanochipEnergy.GridEnergyContainer} 上的
-     * {@code IRecipeHandler<Long>} 实现），机制即照抄完成。
+     * {@code IRecipeHandler<Long>} 实现），机制即完成。
      *
      * <h4>三条纪律</h4>
      * <ol>
@@ -1626,10 +1607,9 @@ MultiTypeLookupHost {
      *       （{@code nanochipComplex.gridPower.enabled}）⇒ 关掉即逐字回到改动前。</li>
      * </ol>
      *
-     * <h4>本仓同款先例（不是猜的）</h4>
+     * <h4>同款先例</h4>
      * Enhancedcore {@code IndustrialSteamPlatformMachine}
-     * （{@code _census/enhancedcore-src/src/main/java/com/gtl/enhancedcore/common/machine/IndustrialSteamPlatformMachine.java:154-175}）
-     * 用**完全相同的三行**给控制器装自己的 EU 处理器，且是主源集编译通过的代码：
+     * 用**完全相同的三行**给控制器装自己的 EU 处理器：
      * <pre>
      *   this.getCapabilitiesProxy().contains(IO.IN, EURecipeCapability.CAP)
      *   this.getCapabilitiesProxy().put(IO.IN, EURecipeCapability.CAP, new ArrayList&lt;&gt;())
@@ -1775,13 +1755,13 @@ MultiTypeLookupHost {
      * ★ 把「结构里真实站着的 part」编码成逗号分隔的 {@code BlockPos.asLong()}。
      *
      * <p>数据来源 = GTCEu 自己的 {@code MultiblockControllerMachine.getParts()}（结构成形时由
-     * {@code matchContext} 的 {@code "parts"} 表填好，见其 {@code onStructureFormed} 字节码）——
+     * {@code matchContext} 的 {@code "parts"} 表填好）——
      * <b>不区分是不是本模组的仓</b>：别的 mod 的仓（GTMThings 的无线能源仓、GTCEu 自己的能源仓/总线…）
      * 只要被结构匹配成 part，就在这里，正是本功能的目标。
      *
      * <p>⚠️ 本方法与 {@code NanochipModuleMachine#encodeNacSlots()} <b>必须逐字节一致</b>：
      * 客户端只有一个解码器（{@code NacSlotIndex.decode}），格式不一致 = 客户端永远认不出仓位。
-     * 自检 {@code _census/check_ctm_foreign.js} 会现读比对两个方法体（去掉注释与空白后逐字符相同）。
+     * 自检会现读比对两个方法体（去掉注释与空白后逐字符相同）。
      */
     private String encodeNacSlots() {
         List parts = this.getParts();
@@ -2031,44 +2011,34 @@ MultiTypeLookupHost {
      * {@code {,_ACTIVE,_ACTIVE_GLOW}} 逐字节相同）本来就在，<b>接线也本来就是对的</b>
      * （{@code NanochipMachines.java:455}
      * {@code .workableCasingRenderer(CASING_TEX, OVERLAY_TEX)}，{@code OVERLAY_TEX} 见该类
-     * {@code :132}；受 {@code _census/check_controller_casing_tex.js:182} 守门）。
+     * {@code :132}；受脚本守门）。
      * 但玩家实际看到的正脸<b>几乎永远停在空闲那张</b>：只有"真有电路配方在跑"的那几秒才切
      * {@code _active} —— 而 NH 的主机是<b>只要允许工作就一直亮</b>（玩家在 GTNH 里看到的就是"常亮"）。
      *
-     * <h4>② 根因（三条都是 GTCEu 1.4.4 字节码现读）</h4>
+     * <h4>② 根因</h4>
      * <pre>
-     * // (a) 注册 → 模型：MachineBuilder.lambda$workableCasingRenderer$14 偏移 0..9
-     *   new WorkableCasingMachineRenderer:&lt;init&gt;(ResourceLocation, ResourceLocation)
-     *   → WorkableCasingMachineRenderer.&lt;init&gt; 偏移 22..30: new WorkableOverlayModel(overlay)
-     *   ⇒ 第二参数就是正脸 overlay 的根路径，接线无误（不是"没接上"）
+     * // (a) 注册 → 模型：workableCasingRenderer 的第二个参数就是正脸 overlay 的根路径，
+     * //     内部用 new WorkableOverlayModel(overlay)，接线无误（不是"没接上"）
      *
-     * // (b) 谁决定正脸画哪张：WorkableCasingMachineRenderer.renderMachine 偏移 47..85
-     *   47: aload_3 / 51: ifeq                 // machine instanceof IWorkable ?
-     *   73: invokeinterface IWorkable.isActive:()Z
-     *   80: invokeinterface IWorkable.isWorkingEnabled:()Z
-     *   85: invokevirtual WorkableOverlayModel.bakeQuads(side, frontFacing, upwardsFacing, isActive, workingEnabled)
+     * // (b) 谁决定正脸画哪张：WorkableCasingMachineRenderer.renderMachine
+     * //     机器若是 IWorkable，则用 IWorkable.isActive() / isWorkingEnabled() 调
+     * //     WorkableOverlayModel.bakeQuads(side, frontFacing, upwardsFacing, isActive, workingEnabled)
      *   ⇒ 选图<b>完全</b>由 IWorkable.isActive() 决定
      *     （ActivePredicate：false → _front；true && working → _active；true && !working → _paused）
      *
      * // (c) GTCEu 给的默认实现 = "只有真在跑 / 在等料"：IRecipeLogicMachine.isActive() 默认方法
-     *   → getRecipeLogic().isActive() → com.gregtechceu.gtceu.api.machine.trait.RecipeLogic.isActive()
-     *       0: isWorking()   4: ifne 28
-     *       7: isWaiting()  11: ifne 28
-     *      14: isSuspend()  18: ifeq 32
-     *      21: getfield isActive:Z  25: ifeq 32
-     *      28: iconst_1 …   33: ireturn
+     * //   → getRecipeLogic().isActive() → RecipeLogic.isActive()
+     * //   判据：isWorking() || isWaiting() || (isSuspend() && isActive)
      * </pre>
-     * NH 侧（证据见 {@code _census/NH机制对账_2026-09-18.md} §⑫ 与
-     * {@code _census/_report_section_75.md} §75.7）：{@code MTEMultiBlockBase.onPostTick} 每 server tick 把
+     * NH 侧：{@code MTEMultiBlockBase.onPostTick} 每 server tick 把
      * {@code mActive} 写成 {@code mMaxProgresstime > 0}，而主机 {@code checkProcessing()} 在
      * {@code isAllowedToWork()} 为真时<b>恒给一条 100 tick 的伪配方</b>
-     * （{@code _gtnh/javap_nac/MTENanochipAssemblyComplex.txt:1365-1389}：
-     * {@code sipush 10000 → mEfficiencyIncrease}、{@code bipush 100 → mMaxProgresstime}）
+     * （{@code mEfficiencyIncrease = 10000}、{@code mMaxProgresstime = 100}）
      * ⇒ 只要允许工作就 100/100 tick 都是工作态 ⇒ 正脸基本恒亮 {@code _ACTIVE}。
      *
-     * <h4>③ 本移植版的等价实现（不引入伪配方）</h4>
+     * <h4>③ 本实现的等价实现（不引入伪配方）</h4>
      * 我们<b>故意不做</b>那条伪配方 —— 它会连带把「配方时长 / 效率 / 耗电 / 空闲也在转」全部语义改掉
-     * （那是机制档，需玩家单独裁决，见 {@code _census/NAC_机制与配方_待办清单.md} P5）。
+     * （那是机制档，需玩家单独裁决）。
      * 这里只把「<b>什么时候算 active</b>」这一件事按 NH 的口径改写：
      * <b>结构成形 && 工作开关打开</b> ⇒ 正脸画 {@code _active} + {@code _active_emissive}；
      * 未成形、或被软锤关掉 ⇒ 落回 {@code _front}
@@ -2076,7 +2046,7 @@ MultiTypeLookupHost {
      * ⇒ {@code WorkableOverlayModel.registerTextureAtlas} 自动回落到普通层，正是"停机 = 空闲脸"）。
      *
      * <p><b>客户端拿得到同一个值</b>（渲染在客户端跑）：{@code isFormed} 是
-     * {@code @DescSynced + @RequireRerender}（{@code MultiblockControllerMachine} 字段注解，{@code javap -v} 现读），
+     * {@code @DescSynced + @RequireRerender}（{@code MultiblockControllerMachine} 上的字段注解），
      * {@code isWorkingEnabled()} = {@code RecipeLogic.isWorkingEnabled()} = {@code !isSuspend()}，
      * 而 {@code RecipeLogic.status} 同为 {@code @DescSynced} ⇒ 客户端渲染与服务端判定一致。
      *
@@ -2087,8 +2057,7 @@ MultiTypeLookupHost {
      *       <b>不读</b>控制器的 {@code isActive()}。</li>
      *   <li><b>结构里"别的仓"会跟着常亮（观感偏差，待拍板）</b>：GTCEu 的
      *       {@code OverlayTieredActiveMachineRenderer.renderMachine} 对 {@code IMultiPart} 是按
-     *       「<b>它所属控制器的</b> {@code isActive()}」选 {@code _active} 层的（javap 偏移 70..105 +
-     *       {@code lambda$renderMachine$0}）⇒ 主机常亮时，装在主机结构里的标准仓
+     *       「<b>它所属控制器的</b> {@code isActive()}」选 {@code _active} 层的（{@code lambda$renderMachine$0}）⇒ 主机常亮时，装在主机结构里的标准仓
      *       （能源仓 / 总线 / 激光仓…）的前脸也会常亮。NH 侧各仓读<b>自己</b>的 {@code mActive}，
      *       所以这一条是本轮唯一的"换来常亮"的代价。</li>
      *   <li><b>Jade / TOP 的「运行中」、活动侦测器盖板也会常亮</b>：NH 侧因为伪配方同样常亮
@@ -2515,8 +2484,7 @@ MultiTypeLookupHost {
      * <p>★ 2026-10-31【M1】：必须优先读 Ingredient <b>自带的份数</b>，不能只读
      * {@code getItems()[0].getCount()} —— {@code SizedIngredient}/{@code LongIngredient} 的
      * {@code getItems()} 给出的是<b>单份</b>样品（count 1），真实份数存在包装里。
-     * 先例（同款三路读法）：{@code _census/shanhai-src/…/RecipeRunnerHelperOutputMixin.java:119-120}、
-     * {@code _census/enhancedcore-src/…/ProcessingRecoveryChecks.java:429-430}。
+     * 先例（同款三路读法）：山海与 Enhancedcore 的同类实现。
      *
      * <p>顺序：{@code LongIngredient.getActualAmount()}（long）→ {@code SizedIngredient.getAmount()}（int）
      * → 物品栈自身 count（普通 {@code ItemStack} 内容）→ 1（兜底）。
@@ -2562,7 +2530,7 @@ MultiTypeLookupHost {
      *
      * <p>为什么必须有：用户机器现在真实卡在「找不到可运行配方 / 进度 0%」，而这条路的<b>唯一</b>表现
      * 就是「机器不开工」—— 不报错、不抛异常、界面无差别。没有这一行日志，现场只能靠猜
-     * （调查报告 §3.5 的取证顺序第 1/2 条要的正是这类判据）。
+     * （调查报告 §3.5 需要的正是这类判据）。
      *
      * <p>限流口径与 {@link #logCraftedRecipe} 完全一致（1 秒 / 20 tick；哨兵用 {@code -10_000L}
      * 而不是 {@code Long.MIN_VALUE}，原因见 {@link #lastUnformedAuditTick} 的注释）。
@@ -3250,7 +3218,7 @@ MultiTypeLookupHost {
     /**
      * ★【2026-09-21 载入快路径】把<b>存档恢复的 F 位坐标表</b>接手成可用快照 —— 但必须<b>先验证</b>。
      *
-     * <p>为什么需要它、以及"GTCEu 恢复了 isFormed 却不恢复 matchContext"的存档取证，
+     * <p>为什么需要它、以及"GTCEu 恢复了 isFormed 却不恢复 matchContext"的成因，
      * 见 {@link #restoredModuleSlots} 的类注释。
      *
      * <h3>三条纪律（每一条都对应一次判红可能）</h3>
@@ -3313,8 +3281,7 @@ MultiTypeLookupHost {
      * 我们自己的 F 位快照兜底」两条，<b>不再是「只读快照」</b>。
      *
      * <h3>主路（新）= gtlcore 框架默认实现</h3>
-     * {@link IModularMachineHost#scanAndConnectModules()}（字节码
-     * {@code gtl-dev/api-dump/gtlcore_IModularMachineHost_c.txt:65-116}）：遍历
+     * {@link IModularMachineHost#scanAndConnectModules()}：遍历
      * {@link #getModuleScanPositions()}（= 12 个模块位的<b>世界坐标</b>，纯几何算出）→
      * {@code MetaMachine.getMachine(level, pos)} → {@code isValidModule}（= {@code IModularMachineModule}
      * + 模块自己 {@code isFormed()} + {@code getHostType()} 匹配）→ {@code module.connectToHost(this)}。
@@ -3401,30 +3368,29 @@ MultiTypeLookupHost {
      * {@code getParts()} 里至少有控制室自己那一格（定位文档 §① 证据 A 的「条数=1」），
      * 所以「已成形却 0 个零件」就是故障态（证据 B 的「条数=0」），不用再猜。
      *
-     * <h3>读档后为什么必然是「已成形 + 零件表空」（本轮把两个分支都钉到字节码）</h3>
+     * <h3>读档后为什么必然是「已成形 + 零件表空」（两个分支）</h3>
      * <p>先说结论（这一句是设计依据，与"实机落在哪一支"无关）：
      * <b>无论 {@code hasError()} 是真还是假，故障态都只能由我们这一侧出手</b> —— 因为
-     * ① 事件路径要求"改的格已在 {@code MultiblockState.cache} 里"，而 cache 是运行期字段、读档后为空
-     * （本段下方 §"结构位置缓存"的既有取证）；② {@code parts} 的唯一填充口是 {@code onStructureFormed()}，
+     * ① 事件路径要求"改的格已在 {@code MultiblockState.cache} 里"，而 cache 是运行期字段、读档后为空；
+     * ② {@code parts} 的唯一填充口是 {@code onStructureFormed()}，
      * 它只在"一次真的匹配成功"之后被调到。两条分支的差异只在"上游自己还会不会去试"：
      * <ul>
      *   <li><b>分支甲 —— {@code hasError() == true}</b>：上游<b>会</b>继续试，但试的时机全在读档头几秒。
      *       这一段里结构 63×49×63 跨多区块、区块还在陆续加载 ⇒ {@code MultiblockState.update}
      *       读到未加载的格就置 {@code UNLOAD_ERROR} 并判否
-     *       （构造器把 {@code error} 初始化成 {@code UNINIT_ERROR}：{@code _census/_probe_gfp_MultiblockState.txt:37-58}；
-     *       {@code update()} 先把它清成 {@code null} 再按 {@code world.isLoaded(pos)} 决定要不要置
-     *       {@code UNLOAD_ERROR}：同文件 {@code :82-113}；{@code hasError() = error != null}：同文件 {@code :156-164}）
+     *       （构造器把 {@code error} 初始化成 {@code UNINIT_ERROR}；{@code update()} 先把它清成 {@code null}
+     *       再按 {@code world.isLoaded(pos)} 决定要不要置 {@code UNLOAD_ERROR}；{@code hasError() = error != null}）
      *       ⇒ 只要区块没加载完，这一支就一直失败。旧版那 40 tick 窗口正好全部撞在这一段上，
      *       然后<b>永久放弃</b> —— 这就是实机看到的"一直 ULV"。</li>
      *   <li><b>分支乙 —— {@code hasError() == false}</b>：此时 {@code isFormed} 是 {@code @Persisted}
-     *       恢复来的 true、{@code partPositions} 只有 {@code @DescSynced}（{@code _census/_jtmp/MCM_v.txt:572-592}），
-     *       {@code asyncCheckPattern} 第 0-7 行<b>直接早退</b>（{@code _census/_jtmp/gtl_MCMMixin_c.txt:16-34}）、
+     *       恢复来的 true、{@code partPositions} 只有 {@code @DescSynced}，
+     *       {@code asyncCheckPattern} <b>直接早退</b>、
      *       事件路径又因 cache 为空而收不到通知 ⇒ 上游两条路都不再动，
      *       只有"拆掉控制器再放回"能重新走一遍整图案匹配。同样只有我们这一侧能救。</li>
      * </ul>
-     * <p><b>当前实机落在哪一支，本轮未取证</b>（见本文件顶部"未取证项"与报告 §⑫）——
+     * <p><b>当前实机落在哪一支，本轮未确认</b>（见本文件顶部"未确认项"与报告 §⑫）——
      * 所以 {@link #diagnoseLoadPartsNotReady} 把 {@code hasError=} 也打了出来：下一轮一眼可定。
-     * 两种分支的修法完全相同（本方法，且都先等区块真的加载完），因此这个未取证项<b>不阻塞</b>修复。
+     * 两种分支的修法完全相同（本方法，且都先等区块真的加载完），因此这个未确认项<b>不阻塞</b>修复。
      *
      * <h3>动作（零判定复制、零自造成形）</h3>
      * <p><b>★ 2026-11-10（第 2 轮）改成"先让机器失效、再由上游正规流程重建"</b>，见
@@ -3434,13 +3400,11 @@ MultiTypeLookupHost {
      *       ⇒ {@code isFormed = false} + 逐个 {@code removedFromController} + {@code parts.clear()}；</li>
      *   <li>{@code MultiblockWorldSavedData.getOrCreate(serverLevel)} → {@code removeMapping(state)} +
      *       {@code addAsyncLogic(this)} ⇒ 把本机<b>重新排进上游未成形侧的重判队列</b>
-     *       （成形成功那条服务端任务里上游自己会 {@code removeAsyncLogic(this)} 退集
-     *       —— {@code _census/_jtmp/gtl_MCMMixin_c.txt:74-79}，所以这一步是"回到队列"而不是"重复堆条目"）。
-     *       这两句逐字对齐 gtlcore 自己的失效分支（{@code _census/_jtmp/gtl_MBStateMixin_c.txt:202-237}）
-     *       与同版本加载器内的既有先例
-     *       （{@code _census/enhancedcore-src/.../WeatherAnchorMachine.java:63-76}：
-     *       {@code onStructureInvalid()} + {@code removeMapping} + {@code addAsyncLogic}，
-     *       它的注释原话是"漏掉 {@code addAsyncLogic} 会导致异步重检永不调度"）。</li>
+     *       （成形成功那条服务端任务里上游自己会 {@code removeAsyncLogic(this)} 退集，
+     *       所以这一步是"回到队列"而不是"重复堆条目"）。
+     *       这两句与 gtlcore 自己的失效分支以及加载器内的既有先例一致
+     *       （{@code WeatherAnchorMachine}：{@code onStructureInvalid()} + {@code removeMapping} + {@code addAsyncLogic}，
+     *       其注释说明"漏掉 {@code addAsyncLogic} 会导致异步重检永不调度"）。</li>
      * </ol>
      * 本类<b>不</b>自己调 {@code onStructureFormed()}、<b>不</b>写 {@code isFormed}、<b>不</b>扫世界匹配、
      * <b>不</b>碰上游的 {@code parts} 表 —— 零件登记仍然只由上游那次 {@code onStructureFormed()} 完成。
@@ -3449,25 +3413,25 @@ MultiTypeLookupHost {
      * 那是上游内部流程的一站（{@code gtlcore} 的 {@code lambda$asyncCheckPattern$0} 里
      * {@code setFlipped + onStructureFormed + addMapping + removeAsyncLogic} 四件事一起做），
      * 直接调它会绕过"先重新匹配、再按 {@code isNeededFlip} 摆朝向、再登记映射、再退出重判队列"这套前置状态
-     * ⇒ 等于我们自己伪造"已经匹配成功"。本轮明确不走这条（除非取证表明它是唯一可行口径 —— 不是）。
+     * ⇒ 等于我们自己伪造"已经匹配成功"。本轮明确不走这条（除非实践表明它是唯一可行口径 —— 不是）。
      *
      * <h3>★★ 2026-11-10（第 2 轮）为什么"失效 ⇒ 重判"不可能误判 ★★</h3>
      * <p>这是本方向最关键的论证，逐条：
      * <ol>
-     *   <li><b>失效只是清状态，不写世界</b>：{@code onStructureInvalid()} 的字节码只有
+     *   <li><b>失效只是清状态，不写世界</b>：{@code onStructureInvalid()} 只有
      *       {@code isFormed = false} + 逐个 {@code removedFromController} + {@code parts.clear()} +
-     *       {@code updatePartPositions()}（{@code _census/_jtmp/MCM_c.txt:315-340}）⇒
+     *       {@code updatePartPositions()} ⇒
      *       它<b>不</b>改方块、<b>不</b>写存档、<b>不</b>写 {@code partPositions} 之外的任何世界数据。</li>
      *   <li><b>能不能重新成形，结论 100% 出自上游</b>：我们只把 {@code isFormed} 置假 + 把本机排回重判队列。
      *       之后 {@code isFormed} 是否再次为真，只可能来自上游 <b>在当下世界状态上真的匹配成功</b>
      *       （{@code gtlcore} 的 {@code lambda$asyncCheckPattern$0}：{@code setFlipped + onStructureFormed}
-     *       只在 {@code checkPatternWithTryLock()} 返回真之后才被投递，{@code _census/_jtmp/gtl_MCMMixin_c.txt:36-52}）。
+     *       只在 {@code checkPatternWithTryLock()} 返回真之后才被投递）。
      *       本类<b>没有</b>任何一行写 {@code isFormed}（唯一例外是委托上游的 {@code onStructureInvalid()} 把它<b>置假</b>）。</li>
      *   <li><b>所以这条路的可能后果只有两种</b>：世界当下真的满足图案 ⇒ 上游重新成形并重建零件表（= 修好）；
      *       世界当下不满足 ⇒ 保持未成形（= 与"玩家拆掉一格"的结论一致，是<b>正确</b>结论而不是误判）。
      *       <b>不存在</b>"把未成形弄成成形"的路径。</li>
      *   <li><b>触发条件本身排除了好机器</b>：只在 {@code isFormed() && !hasRegisteredParts()} 时动作。
-     *       健康机器的 {@code getParts()} 至少有控制室自己那一格（定位文档 §① 证据 A 的「条数=1」）
+     *       健康机器的 {@code getParts()} 至少有控制室自己那一格
      *       ⇒ 这个条件对健康机器恒假，一次都不会进。</li>
      *   <li><b>与既有"敲方块定点失效"同一个结论来源</b>：那条路也是"由上游在当下世界重判"，
      *       判否就真失效。两条路的效果一致，只是触发源不同（方块变更 vs 故障态自检），见
@@ -3522,15 +3486,14 @@ MultiTypeLookupHost {
      * <p>顺序与依据（逐条见 {@link #LOAD_PARTS_INVALIDATE_RECOVERY_ENABLED} 的 javadoc）：
      * <ol>
      *   <li>{@link #onStructureInvalid()} —— 上游公开 API（{@code IMultiController} 的抽象方法之一），
-     *       字节码第一句就是 {@code isFormed = false}（{@code _census/_jtmp/MCM_c.txt:315-340}）；
+     *       第一句就是 {@code isFormed = false}；
      *       调用本类覆写，本类那一层只做"清线程仓引用 / 清清单 / 注销位置表 / 清模块缓存"，
      *       全部幂等、全部是失效该做的事；</li>
      *   <li>{@code removeMapping(state)} + {@code addAsyncLogic(this)} —— 与 gtlcore 自己失效分支
-     *       （{@code _census/_jtmp/gtl_MBStateMixin_c.txt:202-237}）以及同加载器内的既有先例
-     *       （{@code WeatherAnchorMachine.java:63-76}）逐字同款：靠 {@code addAsyncLogic} 把本机排回
+     *       以及同加载器内的既有先例（{@code WeatherAnchorMachine}）一致：靠 {@code addAsyncLogic} 把本机排回
      *       {@code MultiblockWorldSavedData.controllers}，由上游 {@code searchingTask()} 每 250 ms
      *       走它自己的 {@code asyncCheckPattern} 重判 —— 判成时上游会在自己的 lambda 里调
-     *       {@code onStructureFormed()} 重建零件表（{@code _census/_jtmp/gtl_MCMMixin_c.txt:55-87}）。</li>
+     *       {@code onStructureFormed()} 重建零件表。</li>
      * </ol>
      *
      * @return {@code true} = 已失效并已交回上游；{@code false} = 拿不到服务端世界（本 tick 什么都不做）
@@ -3559,11 +3522,11 @@ MultiTypeLookupHost {
      * <p>⚠️ <b>默认不可达</b>：只有把 {@link #LOAD_PARTS_INVALIDATE_RECOVERY_ENABLED} 改成
      * {@code false}（一行回退到第 1 轮口径）时才会被 {@link #recoverLoadPartsIfNeeded()} 调到。
      * 保留它的理由：① 让"一行回退"真的只改一个常量、不需要重新写代码；
-     * ② 它是 {@code onBlockStateChanged} 这条入口在本工程里的完整取证与挑格规则（与
+     * ② 它是 {@code onBlockStateChanged} 这条入口在本工程里的完整实现与挑格规则（与
      * {@link #confirmFoldedPattern()} / {@link #invalidateOnCachedRemoval()} 逐句同款）。
      *
      * <p><b>为什么第 2 轮不用它</b>：这条入口的"重判定"分支要求
-     * {@code controller.checkPatternWithLock()} 返回真（字节码 {@code _census/_jtmp/gtl_MBStateMixin_c.txt:83-95}），
+     * {@code controller.checkPatternWithLock()} 返回真，
      * 而故障态下它拿不到真 —— 见 {@link #LOAD_PARTS_INVALIDATE_RECOVERY_ENABLED} 的三条前置失败路径。
      *
      * @return {@code true} = 已经请上游重判过一次；{@code false} = 缓存里没有合格触发格
@@ -3590,12 +3553,11 @@ MultiTypeLookupHost {
      * <p>为什么要它：实机现象是面板黄字「结构部件尚未就绪：加载所有结构区块，等待能源仓与样板总成重新连接」
      * ＋「最大配方等级：ULV / LV」，而这条判据在上游是
      * {@code WorkableMultiblockMachine.isRecipeLogicAvailable() = isFormed() && !getMultiblockState().hasError()}
-     * （字节码 {@code _census/_javap_simple_workablemb.txt:475-487}）——
+     * ——
      * <b>它一个零件都不读</b>。所以"为什么持续为真"只能从我们这一侧的这些分量去分辨：
-     * ① 零件表到底几个；② {@code hasError()} 到底是真还是假（决定上游周期路径会不会被第 0-7 行早退掉，
-     * 见 {@code _census/_jtmp/gtl_MCMMixin_c.txt:16-34}）＋ 那条 {@code error} 究竟是什么
-     * （{@code UNLOAD_ERROR} 还是别的：{@code MultiblockState.error} 是 public 字段，
-     * 见 {@code _census/_jtmp/MultiblockState.txt:14}）；③ {@code cache} 格数（决定
+     * ① 零件表到底几个；② {@code hasError()} 到底是真还是假（决定上游周期路径会不会被早退掉）
+     * ＋ 那条 {@code error} 究竟是什么
+     * （{@code UNLOAD_ERROR} 还是别的：{@code MultiblockState.error} 是 public 字段）；③ {@code cache} 格数（决定
      * {@code onBlockStateChanged} 有没有格可用、也决定敲方块能不能被上游看见）；④ 结构区块加载情况；
      * ⑤ 我们试了几次、上次什么时候试的；⑥ "失效 ⇒ 上游重判"这条路走到第几轮了
      * （{@code 已失效} / {@code 上次失效} / {@code 连续无效}）。下一轮拿着这一行就能一眼定性，不必再猜。
@@ -4038,8 +4000,7 @@ MultiTypeLookupHost {
      * <p>出处：{@code LargeFurnaceMachine.java:48-51} 与
      * {@code BasicOreProcessingPlantMachine.java:53-56} —— 两台走 gtladd 多配方体系的机器
      * <b>都</b>覆写成 {@code true}；GTCEu 的默认实现是 {@code false}
-     * （{@code WorkableMultiblockMachine.keepSubscribing()} 字节码：{@code iconst_0; ireturn}，
-     * 见 {@code _census/_javap_simple_workablemb.txt:448-451}）。
+     * （{@code WorkableMultiblockMachine.keepSubscribing()} 默认实现）。
      *
      * <p>它决定「机器成形后是否继续订阅零件变化、以维持多配方特性」——
      * gtladd 系机器的并行能力依赖零件/配方状态持续被追踪，所以上游统一覆写为 {@code true}。
@@ -4110,14 +4071,13 @@ MultiTypeLookupHost {
      * <h4>这个按钮为什么会在我们机器上</h4>
      * 父类 {@code GTLAddWorkableElectricMultipleRecipesMachine}（gtladditions）的
      * {@code createConfigurators()} 会 {@code new LimitedDurationConfigurator(this)}，
-     * 而它的 {@code attachConfigurators(panel)} 里的字节码是
+     * 而它的 {@code attachConfigurators(panel)} 是
      * <pre>{@code
      *   super.attachConfigurators(panel);                      // gtlcore WorkableElectricMultipleRecipesMachine
      *   IFancyConfigurator c = createConfigurators();
      *   if (c != null) { panel.attachConfigurators(new IFancyConfigurator[]{ c }); }
      * }</pre>
-     * （逐字：`GTLAddWorkableElectricMultipleRecipesMachine.attachConfigurators` 的
-     *  `:11 invokevirtual createConfigurators` → `:16 ifnull 42`）
+     * （先调 {@code super.attachConfigurators(panel)}，再判 {@code createConfigurators()} 是否为 {@code null}）
      * ⇒ <b>只要这里返回 {@code null}，父类就自己跳过，那个 tab 根本不会挂上去</b>。
      *
      * <h4>为什么只隐藏、不删机制</h4>
@@ -4144,7 +4104,7 @@ MultiTypeLookupHost {
      * ★【2026-09-21 0.1.24】<b>不再覆写 {@code createUI(Player)}，也不再覆写 {@code createUIWidget()}</b>
      * —— 前者会把基类的 fancy 机器界面顶掉，后者会挤占主页面（要压显示区才能塞进按钮）。
      *
-     * <p>取证：{@code WorkableElectricMultiblockMachine implements IFancyUIMachine, IDisplayUIMachine, …}，
+     * <p>{@code WorkableElectricMultiblockMachine implements IFancyUIMachine, IDisplayUIMachine, …}，
      * 它的 {@code createUI} 才是"机器的样子"（{@code ModularUI(198,208)} + {@code FancyMachineUIWidget}：
      * 标题栏 / 左列 tab / 底部背包都由那个 widget 画，左列 tab 来自 {@code getSubTabs()} 把每个 part 当一格）。
      * 0.1.16 为了放按钮覆写 {@code createUI} 自绘了 176×230 的朴素页 ⇒ 队长看到的

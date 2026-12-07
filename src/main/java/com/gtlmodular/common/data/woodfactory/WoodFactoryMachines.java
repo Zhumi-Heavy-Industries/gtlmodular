@@ -15,35 +15,34 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
- * 集成木质生物质工厂的注册（{@code gtlmodular:wood_biomass_factory}）—— GTO
- * {@code gtocore:wood_distillation}（中文名「木化工厂」，{@code MultiBlockB.java:74}）的移植体。
+ * 集成木质生物质工厂的注册（{@code gtlmodular:wood_biomass_factory}）。
  *
- * <h2>与 GTO 原机的唯一差别：名字</h2>
- * <p>按队长口径：<b>机器运行模式、机器配方全部照搬</b>，只把机器名从「木化工厂」改成
+ * <h2>命名口径</h2>
+ * <p>按队长口径：<b>机器运行模式、机器配方全部沿用</b>，只把机器名从「木化工厂」改成
  * <b>「集成木质生物质工厂」</b>。因此：
  * <ul>
  *   <li>结构 1:1（28×56×60，60 片 mbs 直转，见 {@link WoodFactoryStructures}）；</li>
  *   <li>配方表 = 本模组自建的 {@code gtlmodular:wood_distillation}（显示名「集成木质生物质热解」，
- *       与 GTO 同名同参数：2 物品进 / 1 物品出 / 1 流体进 / 20 流体出、EU 输入、箭头进度条、浴场音效）；</li>
- *   <li>三条配方逐项照搬（氮气 / 蒸汽 / 水，电路 1/2/3，EU/t 120，300 tick），
+ *       参数：2 物品进 / 1 物品出 / 1 流体进 / 20 流体出、EU 输入、箭头进度条、浴场音效）；</li>
+ *   <li>三条配方（氮气 / 蒸汽 / 水）：电路 1/2/3，EU/t 120，300 tick，
  *       见 {@code data/gtlmodular/recipes/wood_distillation_with_*.json}；</li>
  *   <li>运行模式 = 线圈并行 {@code 2^(⌊温度/900⌋)} + 激光仓 + 模块口仓室
  *       （{@link WoodBiomassFactoryMachine}）。</li>
  * </ul>
  *
- * <h2>为什么不再是 GTO 的 {@code gtceu:} 配方表</h2>
- * <p>GTO 的 {@code wood_distillation} 表注册在 {@code gtceu:} 命名空间（它魔改了 GTCEu 的
- * {@code RecipeTypeRegisterUtils}）。本包没用 GTO，直接照 gtlcore/gtladditions 的做法规避：
- * 本模组自建同参数的表，机器与配方都指向它，<b>不与任何上游抢 id</b>。
+ * <h2>为什么不是 {@code gtceu:} 配方表</h2>
+ * <p>{@code wood_distillation} 表若注册在 {@code gtceu:} 命名空间，需要魔改 GTCEu 的
+ * {@code RecipeTypeRegisterUtils}。本包直接照 gtlcore/gtladditions 的做法规避：
+ * 本模组自建同参数的表，机器与配方都指向它，<b>不与整合包现有表抢 id</b>。
  *
  * <p>注册调用点：{@link GTLModularMachines#init()}。
  */
 public final class WoodFactoryMachines {
 
-    /** 控制器外观方块 = 高能机器外壳（GTO {@code .block(GTBlocks.HIGH_POWER_CASING)}）。 */
+    /** 控制器外观方块 = 高能机器外壳（{@code .block(GTBlocks.HIGH_POWER_CASING)}）。 */
     public static final ResourceLocation CASING_TEXTURE =
             new ResourceLocation("gtceu", "block/casings/hpca/high_power_casing");
-    /** 正面覆盖层 = {@code gtceu:block/multiblock/blast_furnace}（GTO 原机同一个覆盖层）。 */
+    /** 正面覆盖层 = {@code gtceu:block/multiblock/blast_furnace}。 */
     public static final ResourceLocation OVERLAY_TEXTURE =
             new ResourceLocation("gtceu", "block/multiblock/blast_furnace");
 
@@ -67,9 +66,9 @@ public final class WoodFactoryMachines {
                 .multiblock("wood_biomass_factory", holder -> new WoodBiomassFactoryMachine(holder,
                         () -> WoodFactoryStructures.buildUpgraded(WOOD_BIOMASS_FACTORY),
                         WoodFactoryStructures::upgradedSlices, "!#$%&012356789"))
-                // GTO 的 .nonYAxisRotation()
+                // .nonYAxisRotation()
                 .rotationState(RotationState.NON_Y_AXIS)
-                // 控制器外壳 = 高能机壳族（GTO 原机 .block(GTBlocks.HIGH_POWER_CASING)）
+                // 控制器外壳 = 高能机壳族（.block(GTBlocks.HIGH_POWER_CASING)）
                 .tier(GTValues.UEV)
                 .recipeType(recipeType)
                 // 不挂 GTRecipeModifiers.PARALLEL_HATCH：本机由跨配方线程引擎接管，
@@ -91,9 +90,8 @@ public final class WoodFactoryMachines {
     }
 
     /**
-     * 主机描述：<b>GTO 原机 5 行故事 + 1 行高亮逐字照搬</b>
-     * （{@code GTOMachineStories.WoodDistillationTooltips}，lang 键
-     * {@code gtocore.lang.wood_distillation.0..5}），其后补本机的运行模式 / 仓室 / 配方类型说明。
+     * 主机描述：<b>5 行故事 + 1 行高亮</b>（lang 键
+     * {@code gtlmodular.wood_biomass_factory.tooltip.0..7}），其后补本机的运行模式 / 仓室 / 配方类型说明。
      */
     private static Component[] tooltips() {
         Component[] lines = new Component[TOOLTIP_LINES];

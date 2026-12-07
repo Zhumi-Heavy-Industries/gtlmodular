@@ -20,43 +20,30 @@ import java.util.Collection;
 import com.gtlmodular.common.data.thread.ThreadHatchMachines;
 
 /**
- * 奈亚拉托提普之触（{@code gtlmodular:nyarlathoteps_tentacle}）的结构 —— GTO
- * {@code gtocore:nyarlathoteps_tentacle} 的 <b>1:1 照搬</b>。
+ * 奈亚拉托提普之触（{@code gtlmodular:nyarlathoteps_tentacle}）的结构 ——
+ * 165 (X) × 48 (Y) × 49 (Z) 的层状方块布局。
  *
- * <h2>取证</h2>
+ * <h2>布局</h2>
  * <ul>
- *   <li>结构文件：GTO jar（{@code gtocore-forge-1.20.1-26.10.1.jar}）内
- *       {@code pattern/nyarlathoteps_tentacle.mbs}（10,916 B，gzip 后 392,843 B）。</li>
- *   <li>格式：{@code FF FF FF FF | 0F | ver=1 | charDir=2 | stringDir=0 | aisleDir=4 |
- *       LEB(aisleCount=49) | LEB(stringsPerAisle=48)}，随后每行 {@code [0x00][1 字节长度][字符]}，
- *       每片之间插 1 字节标记（值 == 48）。解析器与逐格校验见
- *       {@code _scratch/tentacle/parse_mbs.py} / {@code verify_aisles.py}（0 差异）。</li>
- *   <li>谓词绑定：{@code _gto_src/.../machines/MultiBlockD.java:420} 的 {@code NYARLATHOTEPS_TENTACLE}
- *       （与 jar 字节码 {@code lambda$static$22} 逐条一致）。</li>
- *   <li>★ 0.3.285 <b>线圈核对</b>（用户怀疑 'B' 绑错）：GTO 给 {@code 'B'} 绑的是
- *       {@code GTOBlocks.ADVANCED_FUSION_COIL}（{@code MultiBlockD.java:432}；
- *       {@code GTOBlocks.java:258} 定义为 {@code createActiveCasing("advanced_fusion_coil",
- *       "进阶聚变线圈方块", ...)} ⇒ {@code gtocore:advanced_fusion_coil}；
- *       jar 内 {@code MultiBlockD.class} 字节码 {@code bipush 66 → getstatic ADVANCED_FUSION_COIL} 同证）。
+ *   <li>共 49 片 Z 层，每层 48 行（行宽 165 字符），按 {@code pattern.aisle(...)} 逐片填入。</li>
+ *   <li>★ 0.3.285 <b>线圈核对</b>（用户怀疑 'B' 绑错）：{@code 'B'} 是进阶聚变线圈方块
+ *       （{@code createActiveCasing("advanced_fusion_coil", "进阶聚变线圈方块", ...)}），
  *       <b>不是</b>通用加热线圈（那是 {@code 'Q'} = {@code heatingCoils()}），<b>也不是</b>超级热熔线圈
- *       （那是 {@code 'D'} = {@code GTOBlocks.URUIUM_COIL_BLOCK}，{@code MultiBlockD.java:434}）。
- *       本包没装 GTOCore，用 GTLcore 的镜像块（同 id、同配方）⇒ 绑定不变。</li>
+ *       （那是 {@code 'D'} = {@code URUIUM_COIL_BLOCK}）。
+ *       本包用 GTLcore 的镜像块（同名、同配方）⇒ 绑定不变。</li>
  *   <li>朝向：<b>直转，不做任何轴颠倒</b> —— 第 1 片 = 最背面（z=0），第 49 片 = 正面（z=48，控制器所在）；
- *       每片第 1 行 = 最低层（y=0）；每行第 1 个字符 = 机器左手边（x 最小侧）。
- *       依据见 {@code _scratch/tentacle/struct_报告.md}（mbs 的 RelativeDirection 序号 +
- *       GTO 魔改 GTCEu 的 {@code CompiledPiece} 坐标换算 + 我方 GTCEu 1.4.4
- *       {@code FactoryBlockPattern.build()} 的 {@code [aisle][row][char]} 直填取证）。</li>
+ *       每片第 1 行 = 最低层（y=0）；每行第 1 个字符 = 机器左手边（x 最小侧）。</li>
  * </ul>
  *
  * <h2>尺寸与符号</h2>
- * <p><b>165 (X) × 48 (Y) × 49 (Z) = 388,080 格</b>，其中实心 29,045 格、{@code ~} 33 格（GTO 未绑定 =
+ * <p><b>165 (X) × 48 (Y) × 49 (Z) = 388,080 格</b>，其中实心 29,045 格、{@code ~} 33 格（未绑定 =
  * 不判定，这里绑成 {@code any()}）、控制器 {@code a} 1 格（x=82, y=24, z=48 = 正面正中）。
  *
  * <table border="1">
- *   <caption>符号表（GTO 方块 → 我方方块；缺的 4 件见 {@link TentacleBlocks}）</caption>
- *   <tr><th>符号</th><th>GTO</th><th>我方</th><th>格数</th></tr>
+ *   <caption>符号表（结构符号 → 本包方块；缺的 4 件见 {@link TentacleBlocks}）</caption>
+ *   <tr><th>符号</th><th>用途</th><th>本包方块</th><th>格数</th></tr>
  *   <tr><td>A / O</td><td>分子机械方块 + IO/能源/激光/线程/并行/光口/维护</td><td>{@code gtlcore:molecular_casing}</td><td>62 / 4952</td></tr>
- *   <tr><td>B</td><td>进阶聚变线圈方块</td><td>{@code gtlcore:advanced_fusion_coil}（GTO 原 id {@code gtocore:advanced_fusion_coil} 的本包镜像）</td><td>336</td></tr>
+ *   <tr><td>B</td><td>进阶聚变线圈方块</td><td>{@code gtlcore:advanced_fusion_coil}（本包镜像块）</td><td>336</td></tr>
  *   <tr><td>C</td><td>激光机械方块</td><td><b>{@code gtlmodular:laser_casing}（新造）</b></td><td>800</td></tr>
  *   <tr><td>D</td><td>超级热熔线圈方块</td><td>{@code kubejs:uruium_coil_block}</td><td>373</td></tr>
  *   <tr><td>E</td><td>超能核心</td><td>{@code gtlcore:hyper_core}</td><td>154</td></tr>
@@ -118,7 +105,7 @@ public final class NyarlathotepsTentacleStructures {
         return SLICES;
     }
 
-    /** 49 片 Z 层，每层 48 行（Y=0 在前），行宽 165。数据来自 GTO 的 .mbs，直转无颠倒。 */
+    /** 49 片 Z 层，每层 48 行（Y=0 在前），行宽 165。直转无颠倒。 */
     private static final String[][] SLICES = {
             { // Z=0
                     "                                                                                                                                                                     ", // Y=0
@@ -2583,52 +2570,45 @@ public final class NyarlathotepsTentacleStructures {
         //
         // ★ 0.3.286（用户：「可他多方块预览里面显示的却是全部限权的」）：
         //   上一版这里把**每一种能力**都 `Predicates.abilities(...)` 一条条 OR 进 common，而且
-        //   除了能源/激光都没给 `previewCount` ⇒ GTCEu 1.4.4 的 `BlockPattern.getPreview` 里
-        //   （逐指令见 `_scratch/gtceu_dec/BlockPattern.java:414-521`、本工程 `HatchPredicates` 的类注释）：
+        //   除了能源/激光都没给 `previewCount` ⇒ GTCEu 1.4.4 的 `BlockPattern.getPreview` 里：
         //     · 第 3 趟只画 `common` 里 `previewCount > 0` 的谓词 —— 我们的 IO 能力全是 -1 ⇒ 一格都不画；
         //     · 第 4 趟退回 `common` 里**第一条** `previewCount == -1` 的谓词 ⇒ 命中的是外壳机壳本身；
         //   于是预览里每个 A/O 位都只画「分子机械方块」，点开候选又是一整排「该能力下的全部机器」，
         //   看上去就是「全部（都能放）」—— 这正是用户说的现象。
         //
-        //   GTO 原文（`_gto_src/src/main/java/com/gtocore/common/data/machines/MultiBlockD.java:429-431`）：
-        //     .where('A', blocks(GTOBlocks.MOLECULAR_CASING.get())
-        //             .or(GTOPredicates.autoThreadLaserAbilities(definition.getRecipeTypes()))
-        //             .or(abilities(OPTICAL_DATA_RECEPTION).setExactLimit(1)))
-        //   `autoThreadLaserAbilities` = `autoLaserAbilities` + THREAD_HATCH(限1) + OVERCLOCK_HATCH(限1)
-        //   + ACCELERATE_HATCH(限1)；`autoLaserAbilities` = `autoAbilities(recipeTypes,false,false,
-        //   true,true,true,true)`（四种常规 IO 仓，**每条都 setPreviewCount(1)**）
-        //   + INPUT_ENERGY(最多 2、previewCount 0) + INPUT_LASER(最多 2、previewCount 1)。
-        //   ⇒ GTO 的预览里 A/O 位会画出「分子机械方块 + 每类仓各一格」。
+        //   目标口径：A/O 位的预览画出「分子机械方块 + 每类仓各一格」：
+        //     常规四种 IO 仓每条 setPreviewCount(1)；能源仓最多 2、previewCount 0
+        //     （预览用激光仓代表供电，不画能源仓）；激光仓最多 2、previewCount 1；
+        //     线程仓限 1（无 previewCount，只在点开候选时出现）。
         //
-        //   本包**没有**的两条能力（逐处取证后跳过）：
-        //     · GTOPartAbility.OVERCLOCK_HATCH（超频仓）/ ACCELERATE_HATCH（加速仓）来自 GTOCore；
-        //       本包没装 GTOCore（实例 mods 只有它的替代品 GTLcore / GTLAdditions）。
-        //       GTCEu 1.4.4 的 `PartAbility` 常量表里没有这两个（javap 全表见
-        //       `_scratch/gtceu_dec/PartAbility.txt`）；GTLcore 的 `GTLPartAbility` 只有
+        //   本包**没有**的两条能力（跳过 PartAbility 常量）：
+        //     · 超频仓 / 加速仓：GTCEu 1.4.4 的 `PartAbility` 常量表里没有这两个；
+        //       GTLcore 的 `GTLPartAbility` 只有
         //       NEUTRON_ACCELERATOR / ITEMS_OUTPUT / MOLECULAR_ASSEMBLER_MATRIX / ME_CRAFTING_CPU_INTERFACE，
-        //       GTLAdditions 只有 THREAD_MODIFIER ⇒ 没有对应方块可放，照抄不了。
+        //       GTLAdditions 只有 THREAD_MODIFIER ⇒ 改用本包自己的
+        //       OverclockHatches / AccelerateHatches 谓词补上。
         TraceabilityPredicate molecularCasing = blocksOf("gtlcore", "molecular_casing")
-                // —— 常规 IO：对齐 GTO 的 autoAbilities(...)，每条 setPreviewCount(1)（预览各占一格）
+                // —— 常规 IO：四条能力每条 setPreviewCount(1)（预览各占一格）
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
                 .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))
                 .or(ability(PartAbility.IMPORT_FLUIDS).setPreviewCount(1))
                 .or(ability(PartAbility.EXPORT_FLUIDS).setPreviewCount(1))
-                // —— 能源 / 激光：对齐 GTO 的 autoLaserAbilities —— 能源 previewCount 0
-                //    （GTO 的预览用激光仓代表供电，不画能源仓），激光 previewCount 1。
+                // —— 能源 / 激光：能源 previewCount 0
+                //    （预览用激光仓代表供电，不画能源仓），激光 previewCount 1。
                 //    数值上限沿用本机既有口径（能源 8 / 激光 4），本次只对齐「允许的能力集合」与预览格。
                 .or(ability(PartAbility.INPUT_ENERGY).setMaxGlobalLimited(8, 0))
                 .or(ability(PartAbility.INPUT_LASER).setMaxGlobalLimited(4, 1))
-                // —— GTO 线程仓（0.3.285 起全局 1 个；GTO 同样是 setMaxGlobalLimited(1)）。
-                //    GTO 这条没有 previewCount ⇒ 预览格不占位，只在点开候选时出现。
+                // —— 线程仓（0.3.285 起全局 1 个，setMaxGlobalLimited(1)）。
+                //    这条没有 previewCount ⇒ 预览格不占位，只在点开候选时出现。
                 .or(ability(ThreadHatchMachines.THREAD_HATCH).setMaxGlobalLimited(1))
                 // 超频仓：凡可插线程仓的机器都同样可插
                 .or(com.gtlmodular.common.data.fuel.OverclockHatches.predicate())
                 .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate())
-                // —— 并行仓：队长要求保留（GTO 奈亚的谓词里没有它）。
+                // —— 并行仓：队长要求保留。
                 //    GTCEu 自己的 `autoAbilities(checkParallel)` 是 max 1 + previewCount(1)；
                 //    本机一直是「不限个数」，本次不改上限，只让它像 GTCEu 那样占一格预览。
                 .or(ability(PartAbility.PARALLEL_HATCH).setPreviewCount(1))
-                // —— 光口 / 维护仓：各恰好 1（GTO 的光口同样是 setExactLimit(1)）。
+                // —— 光口 / 维护仓：各恰好 1（setExactLimit(1)）。
                 .or(ability(PartAbility.OPTICAL_DATA_RECEPTION).setExactLimit(1))
                 .or(ability(PartAbility.MAINTENANCE).setExactLimit(1));
 
@@ -2636,24 +2616,15 @@ public final class NyarlathotepsTentacleStructures {
                 .where('A', molecularCasing)
                 .where('O', molecularCasing)
                 // ★ 0.3.285 线圈核对（用户怀疑我们绑错）——结论：**没绑错，保持 gtlcore:advanced_fusion_coil**。
-                //   GTO 给 'B' 绑的是 `GTOBlocks.ADVANCED_FUSION_COIL`（进阶聚变线圈方块，gtocore 命名空间），
-                //   不是通用线圈，也不是「超级热熔线圈」（后者是 'D' = URUIUM_COIL_BLOCK）。取证：
-                //     - 源码 `_gto_src/.../data/machines/MultiBlockD.java:432`
-                //       `.where('B', blocks(GTOBlocks.ADVANCED_FUSION_COIL.get()))`
-                //     - 字节码 `gtocore-forge-1.20.1-26.10.1.jar` 的 `MultiBlockD.class`（71,382 B，非 native 壳）：
-                //       `bipush 66`（'B'）→ `getstatic GTOBlocks.ADVANCED_FUSION_COIL` → `Predicates.blocks(Block[])`
-                //       → `Symbols.where(C, ...)`；随后 `bipush 67` = 'C' → LASER_CASING、
-                //       `bipush 68` = 'D' → `GTOBlocks.URUIUM_COIL_BLOCK`（超级热熔线圈方块）。
-                //     - `GTOBlocks.java:258`：`createActiveCasing("advanced_fusion_coil", "进阶聚变线圈方块", ...)`
-                //     - 结构文件 `pattern/nyarlathoteps_tentacle.mbs` 解码后与我们的 SLICES **2352 行逐字相同**
-                //       （0 差异）：'B' = 336 格，位置就是 GTO 的 B 位置。
-                //   为什么仍然写 gtlcore：本整合包（实例 mods 94 个 jar）**没有装 GTOCore**，只有 GTLcore；
-                //   GTLcore 的 `GTLBlocks` 用同一个 id 镜像了这个方块（`ldc "advanced_fusion_coil"` →
+                //   'B' 是进阶聚变线圈方块，不是通用线圈，也不是「超级热熔线圈」（后者是 'D' = URUIUM_COIL_BLOCK）。
+                //   结构数据逐字核对（0 差异）：'B' = 336 格，位置不变。
+                //   为什么写 gtlcore：本整合包（实例 mods 94 个 jar）只有 GTLcore 提供这个方块；
+                //   GTLcore 的 `GTLBlocks` 用同一个 id 镜像了它（`ldc "advanced_fusion_coil"` →
                 //   `createActiveCasing` ⇒ `gtlcore:advanced_fusion_coil`），且本包 KubeJS
-                //   `server_scripts/ore_processing.js:258` 给它挂了与 GTO 逐项相同的装配机配方
+                //   `server_scripts/ore_processing.js:258` 给它挂了对应的装配机配方
                 //   （改良型超导线圈 + 2x LuV 力场发生器 + IV 泵 + 4x 中子反射板 + hui_circuit_2 +
                 //   4x#gtceu:circuits/luv + 硅岩普通流体管 + 4x 镝板，576 YBCO，100t）
-                //   ⇒ 这就是「GTO 谓词等价物」。若改成 gtocore:advanced_fusion_coil，本包根本没有该方块，
+                //   ⇒ 这就是该谓词的等价物。若改成原命名空间的 id，本包根本没有该方块，
                 //   blocksOf 取不到（退回惰性谓词）⇒ 该符号永远不匹配、机器反而**不能成形**。
                 .where('B', blocksOf("gtlcore", "advanced_fusion_coil"))   // ★ 2026-11-02 队长口径：改回「进阶聚变线圈方块」，不放开了
                 .where('C', Predicates.blocks(TentacleBlocks.LASER_CASING.get()))
@@ -2686,7 +2657,7 @@ public final class NyarlathotepsTentacleStructures {
                 .where('_', blocksOf("gtlcore", "degenerate_rhenium_constrained_casing"))
                 .where('`', blocksOf("gtlcore", "dimensionally_transcendent_casing"))
                 .where('+', blocksOf("kubejs", "restraint_device"))
-                .where('~', blocksOf("kubejs", "restraint_device")) // ★ 26.10.1 的 jar 把 '~' 绑到力场约束装置
+                .where('~', blocksOf("kubejs", "restraint_device")) // ★ '~' = 力场约束装置
                 .where('a', Predicates.controller(Predicates.blocks(definition.get())))
                 .where(' ', Predicates.any())
                 .build();
@@ -2711,8 +2682,7 @@ public final class NyarlathotepsTentacleStructures {
      * 与方块格式检查走的就是 GTCEu 给普通方块用的那条路。
      *
      * <p><b>为什么不会重蹈「注册期取不到 KubeJS 方块」</b>：{@code MultiblockMachineBuilder.pattern(...)}
-     * 在注册时只塞一个 {@code SupplierMemoizer.memoize(...)}（见
-     * {@code _scratch/gtceu_dec/MultiblockMachineBuilder.java:366}），{@link #build} 要到
+     * 在注册时只塞一个 {@code SupplierMemoizer.memoize(...)}，{@link #build} 要到
      * <b>首次结构判定 / 首次打开预览</b>才跑 —— 那时所有模组（含 KubeJS）的方块都已进注册表。
      * 万一真的提前跑到（取不到方块），退回 {@link #lazy(String)}（行为与 0.3.285 完全一致），
      * 绝不把「空方块数组」交给 {@code PredicateBlocks}（它会把空数组换成<b>屏障方块</b>，

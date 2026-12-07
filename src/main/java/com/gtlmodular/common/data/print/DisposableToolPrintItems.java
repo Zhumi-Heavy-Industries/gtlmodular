@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * 10 个「一次性模具」物品（{@code gtlmodular:disposable_<tool>_mold}）。
  *
- * <p>贴图直接取自 GTO：{@code assets/gtocore/textures/item/disposable_<tool>_mold.png}
+ * <p>贴图为 {@code item/disposable_<tool>_mold.png}
  * （刀/研钵两张按同一风格补画）。这些物品只作为 3D 打印配方里的 <b>notConsumable</b> 模具；
  * 获得方式 = 流体固化机「576mB 钢 + 一把对应工具（forge:tools/<tag>）」浇铸（配方见
  * {@link DisposableToolPrintRecipes}）。

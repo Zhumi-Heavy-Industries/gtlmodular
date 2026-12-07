@@ -19,27 +19,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 力场压模零件工厂的注册（{@code gtlmodular:field_extruder_factory}）—— GTO
- * {@code gtocore:field_extruder_factory} 的移植体。
+ * 力场压模零件工厂的注册（{@code gtlmodular:field_extruder_factory}）。
  *
- * <h2>与 GTO 原机的差异（唯一一处实质改动）</h2>
- * <p>GTO 原机：{@code .recipeTypes(GTRecipeTypes.EXTRUDER_RECIPES)}（压模机表）。
- * <b>本机按队长 2026-11-14 口径改跑本模组自建的「零部件加工」表</b>
- * {@code gtlmodular:field_extruder_parts}（{@link FieldExtruderPartsRecipeTypes}），
- * <b>不再是 GTO 的压模机表</b>。</p>
+ * <h2>配方表（唯一一处实质改动）</h2>
+ * <p>本机不再跑压模机表 {@code GTRecipeTypes.EXTRUDER_RECIPES}，
+ * <b>按队长 2026-11-14 口径改跑本模组自建的「零部件加工」表</b>
+ * {@code gtlmodular:field_extruder_parts}（{@link FieldExtruderPartsRecipeTypes}）。</p>
  *
  * <p>{@code 2026-11-25}：这张表已从奈亚之触名下彻底剥离 —— 包从 {@code data.tentacle}
  * 搬到 {@code data.fieldforge}，类名与 id 都改掉，配方也改成由
  * {@link FieldExtruderPartsRecipes} 按材料注册表现场生成。本机与奈亚机再无任何共享。</p>
  *
- * <h2>与原机一致的注册口径</h2>
+ * <h2>注册口径</h2>
  * <ul>
  *   <li>{@code nonYAxisRotation} ⇒ {@link RotationState#NON_Y_AXIS}（只能水平朝向）；</li>
- *   <li>并行：GTO 用 {@code CrossRecipeMultiblockMachine::createHatchParallel} ⇒
- *       结构里并行仓的并行数即整机并行数（本机用 {@code GTRecipeModifiers.PARALLEL_HATCH} 表达同一语义）；</li>
+ *   <li>并行：结构里并行仓的并行数即整机并行数（本机用 {@code GTRecipeModifiers.PARALLEL_HATCH} 表达同一语义）；</li>
  *   <li>激光仓 / 多配方并发：见 {@code .laserTooltips()} 的等价物（结构 B 位已开放 INPUT_LASER）；</li>
  *   <li>控制器外观：{@code gtceu:block/casings/hpca/high_power_casing} +
- *       {@code gtocore:block/multiblock/general1}（GTO 同款；覆盖层贴图本模组已内置，见
+ *       {@code gtlmodular:block/multiblock/general1}（覆盖层贴图本模组已内置，见
  *       {@code assets/gtlmodular/textures/block/multiblock/general1/}）。</li>
  * </ul>
  *
@@ -52,10 +49,10 @@ import java.util.List;
  */
 public final class FieldExtruderFactoryMachines {
 
-    /** 控制器外观方块 = 高能机器外壳（GTO {@code .block(GTBlocks.HIGH_POWER_CASING)}）。 */
+    /** 控制器外观方块 = 高能机器外壳（{@code GTBlocks.HIGH_POWER_CASING}）。 */
     public static final ResourceLocation CASING_TEXTURE =
             new ResourceLocation("gtceu", "block/casings/hpca/high_power_casing");
-    /** 正面覆盖层 = GTO {@code gtocore:block/multiblock/general1}（本模组已镜像该贴图）。 */
+    /** 正面覆盖层 = {@code gtlmodular:block/multiblock/general1}（本模组内置该贴图）。 */
     public static final ResourceLocation OVERLAY_TEXTURE =
             new ResourceLocation(GTLModular.MOD_ID, "block/multiblock/general1");
 
@@ -69,7 +66,7 @@ public final class FieldExtruderFactoryMachines {
 
     public static void register() {
         List<GTRecipeType> types = new ArrayList<>();
-        // ★ 队长口径：跑「零部件加工」表，不跑 GTO 的压模机表。
+        // ★ 队长口径：跑「零部件加工」表，不跑压模机表。
         GTRecipeType partsType = FieldExtruderPartsRecipeTypes.RECIPES();
         if (partsType == null) {
             GTLModular.LOGGER.warn("[gtlmodular] 跳过力场压模零件工厂：零部件加工配方表未注册");
@@ -81,7 +78,7 @@ public final class FieldExtruderFactoryMachines {
 
         FIELD_EXTRUDER_FACTORY = GTLModularMachines.REGISTRATE
                 .multiblock("field_extruder_factory", FieldExtruderFactoryMachine::new)
-                // GTO 的 .nonYAxisRotation()
+                // .nonYAxisRotation()：只能水平朝向
                 .rotationState(RotationState.NON_Y_AXIS)
                 .tier(GTValues.UEV)
                 .recipeTypes(types.toArray(new GTRecipeType[0]))
@@ -111,8 +108,8 @@ public final class FieldExtruderFactoryMachines {
     }
 
     /**
-     * 主机描述：<b>GTO 原机 6 行逐字照搬</b>（{@code GTOMachineStories.FieldExtruderFactoryTooltips}），
-     * 其后补本机的仓室/配方类型说明 —— 因为改了配方表，必须让玩家一眼看到。
+     * 主机描述：前 6 行沿用既有文案，其后补本机的仓室/配方类型说明 ——
+     * 因为改了配方表，必须让玩家一眼看到。
      */
     private static Component[] tooltips() {
         Component[] lines = new Component[TOOLTIP_LINES];
@@ -123,7 +120,7 @@ public final class FieldExtruderFactoryMachines {
     }
 
     /**
-     * 控制器外观方块：优先用 GTCEu 的高能机器外壳 {@code gtceu:high_power_casing}（GTO 原机同款）。
+     * 控制器外观方块：优先用 GTCEu 的高能机器外壳 {@code gtceu:high_power_casing}。
      *
      * <p>取不到时退回<b>本包自己的</b>高能耐压机械方块 —— 它本来就是这个结构
      * {@code A} 符号（968 格）用的方块，同包同模组，不会牵出别的包。

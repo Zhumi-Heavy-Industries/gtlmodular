@@ -9,13 +9,13 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
  * 集成石油化工处理工厂 / 燃料精炼复合体 两套结构里<b>本整合包没有的方块</b> ——
- * GTO 用到、而 {@code gtceu} / {@code gtlcore} / {@code gtladditions} / Enhancedcore / 本模组
+ * {@code gtceu} / {@code gtlcore} / {@code gtladditions} / Enhancedcore / 本模组
  * 都没有的 <b>8 件</b>。
  *
- * <h2>清单（GTO 原 id → 本模组 id，贴图逐字节取自 GTO jar）</h2>
+ * <h2>清单（方块 id → 本模组 id）</h2>
  * <table border="1">
  *   <caption>8 件缺件；符号列是结构里的字符位</caption>
- *   <tr><th>符号</th><th>格数</th><th>GTO 方块</th><th>本模组 id</th></tr>
+ *   <tr><th>符号</th><th>格数</th><th>方块 id</th><th>本模组 id</th></tr>
  *   <tr><td>{@code B}</td><td>274</td><td>{@code supercritical_turbine_casing}（超临界涡轮外壳）</td>
  *       <td>{@code gtlmodular:supercritical_turbine_casing}</td></tr>
  *   <tr><td>{@code G}</td><td>40</td><td>{@code pikyonium_machine_casing}（皮基翁合金机械方块）</td>
@@ -38,8 +38,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
  * </table>
  *
  * <h2>贴图口径</h2>
- * <p>8 张 PNG 从 GTO jar 逐字节拷贝（16×16 本体贴图），<b>不拷 {@code .mcmeta}</b>：
- * 源 mcmeta 是 LDLib 的 CTM 声明（指向 {@code gtocore:..._ctm}），而 gtocore 不在整合包里，
+ * <p>8 张 PNG 使用同名贴图（16×16 本体贴图），<b>不拷 {@code .mcmeta}</b>：
+ * 源 mcmeta 是 LDLib 的 CTM 声明，整合包里没有对应的 CTM 目标，
  * 拷了反而会变成缺图（与木化工厂 / 恒星炎炀锻炉 / 高维等离子聚变核心同一处理）。
  *
  * <p>两件玻璃（{@code chemical_grade_glass} 透明度 150~255、{@code industrial_frameless_glass}
@@ -57,37 +57,37 @@ public final class PetrochemBlocks {
 
     // ------------------------------------------------------------------ 集成石油化工处理工厂
 
-    /** 超临界涡轮外壳（GTO 同名方块；结构符号 {@code B}，274 格）。 */
+    /** 超临界涡轮外壳（结构符号 {@code B}，274 格）。 */
     public static final BlockEntry<Block> SUPERCRITICAL_TURBINE_CASING =
             casing("supercritical_turbine_casing");
 
-    /** 皮基翁合金机械方块（GTO 同名方块；结构符号 {@code G}，40 格）。 */
+    /** 皮基翁合金机械方块（结构符号 {@code G}，40 格）。 */
     public static final BlockEntry<Block> PIKYONIUM_MACHINE_CASING =
             casing("pikyonium_machine_casing");
 
-    /** 化学级玻璃（GTO 同名方块；结构符号 {@code V}，20 格）。 */
+    /** 化学级玻璃（结构符号 {@code V}，20 格）。 */
     public static final BlockEntry<Block> CHEMICAL_GRADE_GLASS =
             glass("chemical_grade_glass");
 
-    /** 铱管道机械方块（GTO 同名方块；结构符号 {@code [}，27 格）。 */
+    /** 铱管道机械方块（结构符号 {@code [}，27 格）。 */
     public static final BlockEntry<Block> IRIDIUM_PIPE_CASING =
             casing("iridium_pipe_casing");
 
     // ------------------------------------------------------------------ 燃料精炼复合体
 
-    /** PPS 耐腐蚀机械外壳（GTO 同名方块；结构符号 {@code N}，424 格）。 */
+    /** PPS 耐腐蚀机械外壳（结构符号 {@code N}，424 格）。 */
     public static final BlockEntry<Block> PPS_CORROSION_RESISTANT_MECHANICAL_HOUSING =
             casing("pps_corrosion_resistant_mechanical_housing");
 
-    /** 高强度支撑机械方块（GTO 同名方块；结构符号 {@code R}，210 格）。 */
+    /** 高强度支撑机械方块（结构符号 {@code R}，210 格）。 */
     public static final BlockEntry<Block> HIGH_STRENGTH_SUPPORT_MECHANICAL_CASING =
             casing("high_strength_support_mechanical_casing");
 
-    /** 氧化钙陶瓷抗金属腐蚀机械方块（GTO 同名方块；结构符号 {@code V}，268 格）。 */
+    /** 氧化钙陶瓷抗金属腐蚀机械方块（结构符号 {@code V}，268 格）。 */
     public static final BlockEntry<Block> CALCIUM_OXIDE_CERAMIC_CASING =
             casing("calcium_oxide_ceramic_anti_metal_corrosion_mechanical_block");
 
-    /** 工业无框玻璃（GTO 同名方块；结构符号 {@code W}，24 格）。 */
+    /** 工业无框玻璃（结构符号 {@code W}，24 格）。 */
     public static final BlockEntry<Block> INDUSTRIAL_FRAMELESS_GLASS =
             glass("industrial_frameless_glass");
 

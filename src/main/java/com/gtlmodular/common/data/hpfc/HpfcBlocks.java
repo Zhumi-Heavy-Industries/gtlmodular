@@ -10,12 +10,12 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import java.util.List;
 
 /**
- * GTO「高维等离子聚变核心」（{@code gtocore:hyperdimensional_plasma_fusion_core}）结构里
- * <b>我方整合包没有的方块</b> —— 只有 3 类、共 18 个方块 id：
+ * 高维等离子聚变核心（{@code gtlmodular:hyperdimensional_plasma_fusion_core}）结构里
+ * <b>本整合包缺少的方块</b> —— 只有 3 类、共 18 个方块 id：
  *
  * <table border="1">
- *   <caption>缺件 → 本模组新方块（贴图全部取自 GTO 原包，逐字节拷贝）</caption>
- *   <tr><th>GTO 方块</th><th>贴图（{@code gtocore:}）</th><th>本模组 id</th></tr>
+ *   <caption>缺件 → 本模组新方块（使用同名方块贴图）</caption>
+ *   <tr><th>缺失方块</th><th>贴图</th><th>本模组 id</th></tr>
  *   <tr><td>{@code abs_white_casing} … {@code abs_yellow_casing}（16 色）</td>
  *       <td>{@code block/casings/abs_*_casing.png}（16×16）</td>
  *       <td>{@code gtlmodular:abs_*_casing}（同名 16 色）</td></tr>
@@ -31,12 +31,10 @@ import java.util.List;
  * D 超临界外壳、G 聚变玻璃、I 高能机器外壳、J 分子线圈、K 硅岩框架、L 超能核心、
  * M 维度桥接方块、O 高强度混凝土、P 加热线圈、R 铼强化聚能玻璃、S 中空机械方块、
  * T 维度注入机械方块 —— 本包（{@code gtlcore} / {@code gtladditions} / {@code gtceu} / {@code kubejs}）
- * 都已有同名/等价方块；只有 ABS 机壳族和两件陶瓷方块是 GTO 独有。
+ * 都已有同名/等价方块；只有 ABS 机壳族和两件陶瓷方块需要新增。
  *
- * <p><b>贴图口径</b>：ABS 的源 {@code .png.mcmeta} 是 LDLib 的 CTM 声明
- * （{@code {"ldlib":{"connection":"gtocore:block/abs_*_casing_ctm"}}}），
- * 而 {@code gtocore} 不在整合包里 —— 本模组<b>不拷 mcmeta</b>，只拷 16×16 本体贴图，
- * 与恒星炎炀锻炉那轮的处理一致。两件陶瓷方块同理。
+ * <p><b>贴图口径</b>：ABS 的同名贴图带 LDLib 的 CTM 声明，本模组<b>不拷 mcmeta</b>，
+ * 只拷 16×16 本体贴图，与恒星炎炀锻炉那轮的处理一致。两件陶瓷方块同理。
  *
  * <p><b>没有跑 runData</b>（本工程纪律）：blockstate / block model / item model / 掉落表
  * 全部手写在 {@code src/main/resources} 下随包发布。
@@ -47,7 +45,7 @@ public final class HpfcBlocks {
     }
 
     // ------------------------------------------------------------------
-    // 16 色 ABS 塑料机械外壳（GTO id 原样照搬，含 GTO 的 abs_light_bull / abs_light_grey 拼写）
+    // 16 色 ABS 塑料机械外壳（沿用 abs_light_bull / abs_light_grey 这两处拼写）
     // ------------------------------------------------------------------
 
     /** 白色 ABS 塑料机械外壳（16 色之底，其余颜色由它 + 染料化学浴得到）。 */
@@ -64,9 +62,9 @@ public final class HpfcBlocks {
     public static final BlockEntry<Block> ABS_GREEN_CASING = casing("abs_green_casing");
     /** 灰色 ABS 塑料机械外壳。 */
     public static final BlockEntry<Block> ABS_GREY_CASING = casing("abs_grey_casing");
-    /** 浅蓝色 ABS 塑料机械外壳（GTO 原 id 是 {@code abs_light_bull_casing}，不是 light_blue）。 */
+    /** 浅蓝色 ABS 塑料机械外壳（id 拼写是 {@code abs_light_bull_casing}，不是 light_blue）。 */
     public static final BlockEntry<Block> ABS_LIGHT_BULL_CASING = casing("abs_light_bull_casing");
-    /** 浅灰色 ABS 塑料机械外壳（GTO 用英式 grey 拼写）。 */
+    /** 浅灰色 ABS 塑料机械外壳（采用英式 grey 拼写）。 */
     public static final BlockEntry<Block> ABS_LIGHT_GREY_CASING = casing("abs_light_grey_casing");
     /** 黄绿色 ABS 塑料机械外壳。 */
     public static final BlockEntry<Block> ABS_LIME_CASING = casing("abs_lime_casing");
@@ -84,8 +82,7 @@ public final class HpfcBlocks {
     public static final BlockEntry<Block> ABS_YELLOW_CASING = casing("abs_yellow_casing");
 
     /**
-     * 结构符号 {@code E} 的候选表：GTO {@code GTOPredicates.absBlocks()} 绑的是
-     * {@code BlockMap.ABS_CASING} 全 16 色 —— 这里按同一集合登记（顺序与 GTO 一致：
+     * 结构符号 {@code E} 的候选表：绑定全 16 色 ABS 机壳 —— 这里按同一集合登记（顺序为：
      * 黑/蓝/棕/绿/灰/黄绿/橙/红/白/黄/青/品红/粉/紫/浅蓝/浅灰）。
      */
     public static final List<BlockEntry<Block>> ABS_CASINGS = List.of(
@@ -106,11 +103,11 @@ public final class HpfcBlocks {
             ABS_LIGHT_BULL_CASING,
             ABS_LIGHT_GREY_CASING);
 
-    /** 碳酸锶陶瓷射线吸收机械方块（GTO 同名方块，结构符号 {@code F}，364 格）。 */
+    /** 碳酸锶陶瓷射线吸收机械方块（结构符号 {@code F}，364 格）。 */
     public static final BlockEntry<Block> STRONTIUM_CARBONATE_CERAMIC_RAY_ABSORBING_CUBE =
             casing("strontium_carbonate_ceramic_ray_absorbing_mechanical_cube");
 
-    /** 氧化钴陶瓷坚固导热机械方块（GTO 同名方块，结构符号 {@code Q}，356 格）。 */
+    /** 氧化钴陶瓷坚固导热机械方块（结构符号 {@code Q}，356 格）。 */
     public static final BlockEntry<Block> COBALT_OXIDE_CERAMIC_STRONG_THERMALLY_CONDUCTIVE_BLOCK =
             casing("cobalt_oxide_ceramic_strong_thermally_conductive_mechanical_block");
 

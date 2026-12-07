@@ -28,65 +28,22 @@ import java.util.List;
 
 /**
  * ★ 2026-11-01（0.3.282）<b>线程仓</b>（{@code gtlmodular:thread_hatch_<tier>}）——
- * GTO {@code gtocore:thread_hatch_<tier>}（部件类 {@code com.gtolib.api.machine.impl.part.ThreadPartMachine}）
- * 的<b>交互级</b>移植件。
+ * 给多方块控制器提供可配置跨配方线程数的部件仓。
  *
- * <p>★ 0.3.285：界面按 GTO 取证重做 —— 数量面板回到<b>部件主页</b>
- * （GTO 的 {@code AmountConfigurationPartMachine#createUIWidget()} 位置），左列配置页
- * <b>只留两个开关</b>（GTO 的 {@code attachConfigurators} 也只有这两个），并去掉「重 / 独」单字图标。
+ * <p>★ 0.3.285：界面重做 —— 数量面板放在<b>部件主页</b>，左列配置页
+ * <b>只留两个开关</b>，并去掉「重 / 独」单字图标。
  *
  * <h2>它是什么</h2>
  * <p>一台 GTCEu 的<b>部件仓（PartMachine）</b>：贴着多方块外壳放，给控制器提供<b>跨配方线程数</b>。
- * GTO 原机注册 UV / UHV / UEV / UIV / UXV / OpV / MAX 共 7 档（{@code GTOMachines.java:281}）。
+ * 注册 UV / UHV / UEV / UIV / UXV / OpV / MAX 共 7 档。
  *
- * <h2>GTO 原机长什么样（本工程取证）</h2>
- * <p>取证源：{@code _census/gto-server/mods/gtocore-forge-1.20.1-26.10.1.jar} 内
- * {@code com/gtolib/api/machine/impl/part/ThreadPartMachine.class}（2,092 B 壳类）与父类
- * {@code com/gtolib/api/machine/part/AmountConfigurationPartMachine.class}。用
- * {@code javap -p -c -constants -v} 现读：
- * <pre>
- * public final class ThreadPartMachine extends AmountConfigurationPartMachine {
- *   public static final String INDEPENDENT_THREAD;   // "gtocore.machine.independent_thread"
- *   private static final String REPEATED_RECIPES;    // "gtocore.machine.repeated_recipes"
- *   private static final String WIRELESS;            // "gtocore.machine.wireless_enable"
- *   private boolean repeatedRecipes;   // @SaveToDisk(defaultValue = "true")
- *   private boolean iThread;           // @SaveToDisk(defaultValue = "true")
- *   public native int  getCurrentThread();
- *   public native void attachConfigurators(ConfiguratorPanel);
- *   public native boolean isRepeatedRecipes();
- *   public native boolean isIThread();
- *   // attachConfigurators 的 6 个 lambda 声明 —— 恰好两组 Toggle：
- *   //   $0 ()Z / $1 (ClickData,Boolean)V / $2 (Boolean)List
- *   //   $3 ()Z / $4 (ClickData,Boolean)V / $5 (Boolean)List
- * }
- * </pre>
- * 三个语言键的原文案（同一 class 的 {@code @RegisterLanguage} 注解）：
- * <ul>
- *   <li>{@code gtocore.machine.independent_thread} = 「独立线程[%s]」</li>
- *   <li>{@code gtocore.machine.repeated_recipes} = 「并行重复配方[%s]」</li>
- *   <li>{@code gtocore.machine.wireless_enable} = 「独立线程需要安装无线能源仓才能启用」</li>
- * </ul>
- * 父类的数量面板（{@code javap -p -constants} 逐条现读）：
- * <pre>
- * protected AmountConfigurationPartMachine(MetaMachineBlockEntity, int, long min, long max);
- * public    native Widget    createUIWidget();     // ← 「数量配置」在这里（部件主页）
- * protected native Component getSettingTitle();    // ← 主页标题
- * protected native long      getCurrent();
- * private   native void      setCurrent(long);
- * protected native void      onAmountChange(long);
- * public    native boolean   canShared();
- * </pre>
- * 结论（★ 0.3.285 改正上一版的错误认知）：
- * <b>GTO 线程仓确实有数量配置面板，但它不是左列配置页，而是部件自带的 main UI 一页</b>
- * （{@code AmountConfigurationPartMachine#createUIWidget()}，min/max/current 三元组）；
- * {@link #attachConfigurators(ConfiguratorPanel)} 只挂<b>两个 Toggle</b>，<b>没有</b>数量页。
- * 两个开关默认都是<b>开</b>。★ 0.3.286：GTO 额外有一条「独立线程需要安装无线能源仓」的前置
- * （{@code gtocore.machine.wireless_enable}），<b>本模组按用户要求不保留</b> —— 见下。
+ * <h2>部件主页与左列配置页</h2>
+ * <p>部件自带的 main UI 主页 = 数量配置面板（min / max / current 三元组，1 ~ 本档上限），
+ * 不是左列配置页；{@link #attachConfigurators(ConfiguratorPanel)} 只挂<b>两个 Toggle</b>，
+ * <b>没有</b>数量页。两个开关默认都是<b>开</b>。★ 0.3.286：「独立线程需要安装无线能源仓」
+ * 这条前置<b>本模组按用户要求不保留</b> —— 见下。
  *
- * <p><b>为什么 attachConfigurators 的图标/顺序不可逐字取证</b>：这两个方法在 jar 里是
- * {@code native}（真码在 {@code native0/native/.../ThreadPartMachine.prod.bin}，加密），壳类常量池
- * 只有 Toggle 类与 3 个 lang key，没有任何贴图常量；GTOCore jar 也没有线程专用 gui 贴图。
- * 所以图标用 GTCEu 公共开关底图，顺序按 lambda 组（$0 组在前 = 并行重复配方）。
+ * <p>开关图标用 GTCEu 公共开关底图，顺序按字段声明（并行重复配方在前）。
  *
  * <h2>本类怎么落（GTCEu 1.4.4 实际 API）</h2>
  * <p>GTCEu 1.4.4 <b>没有</b> {@code ToggleConfigurator} / {@code IntConfigurator} /
@@ -97,13 +54,11 @@ import java.util.List;
  * <ul>
  *   <li><b>数量配置</b>：{@link IntInputWidget}（{@code com.gregtechceu.gtceu.api.gui.widget}，
  *       自带 {@code setMin/setMax} 与 +/− 按钮、Ctrl/Shift 加速）放在部件主页
- *       {@link #createUIWidget()} —— 与 GTO 的
- *       {@code AmountConfigurationPartMachine.createUIWidget()} <b>同一位置、同一职责</b>；</li>
- *   <li><b>两个开关</b>：{@link IFancyConfiguratorButton#Toggle}（GTO 的字节码里用的就是它：
- *       {@code ThreadPartMachine.class} 常量池 #7/#8 = {@code IFancyConfiguratorButton$Toggle}），
- *       文案用 GTO 的 lang key 原文（「并行重复配方[%s]」/「独立线程[%s]」；
- *       第三句「独立线程需要安装无线能源仓才能启用」按用户要求 0.3.286 起不再使用）；</li>
- *   <li><b>界面入口</b>：GTO 走 gtolib 给部件加的 {@code createUIWidget()}；本模组走 GTCEu 自带的
+ *       {@link #createUIWidget()}；</li>
+ *   <li><b>两个开关</b>：{@link IFancyConfiguratorButton#Toggle}，
+ *       文案用「并行重复配方[%s]」/「独立线程[%s]」；
+ *       第三句「独立线程需要安装无线能源仓才能启用」按用户要求 0.3.286 起不再使用；</li>
+ *   <li><b>界面入口</b>：本模组走 GTCEu 自带的
  *       {@code IMultiPart → IFancyUIMachine}：右手空手右键这台仓就能开界面，主页 = 数量输入框，
  *       左列就是 {@link ConfiguratorPanel}，{@link #attachConfigurators(ConfiguratorPanel)}
  *       只挂两个开关页（与 {@code NanochipPortPartMachine} 同一条已验证的路）。</li>
@@ -114,28 +69,28 @@ import java.util.List;
  *   <li>三个字段带 LDLib 的 {@code @DescSynced}（服务端权威 → 客户端显示；控件回调在服务端执行）；</li>
  *   <li>落盘走 {@link #saveCustomPersistedData}/{@link #loadCustomPersistedData} 的<b>追加键</b>
  *       （{@code GTLModularThreadCount} / {@code GTLModularRepeatedRecipes} /
- *       {@code GTLModularIndependentThread}），老存档没有这些键 ⇒ 回落成「上限 / 开 / 关」，独立线程默认关（GTO 口径：没装无线能源仓时不生效）；</li>
+ *       {@code GTLModularIndependentThread}），老存档没有这些键 ⇒ 回落成「上限 / 开 / 关」，独立线程默认关；</li>
  *   <li>读档夹区间 {@code 1..上限}（上限由电压档位决定，见 {@link #threadsForTier(int)}）。</li>
  * </ul>
  *
  * <h2>线程数口径</h2>
- * <p>上限与 GTO 逐字一致：{@code 1 << (tier - LuV)}
+ * <p>上限公式：{@code 1 << (tier - LuV)}
  * ⇒ <b>UV=4 / UHV=8 / UEV=16 / UIV=32 / UXV=64 / OpV=128 / MAX=256</b>；
  * {@link #getThreads()} 返回的是<b>当前设定值</b>（不是满档），控制器按它求和。
  *
- * <h2>两个开关到底改了什么（★ 2026-11-07 按 GTO 语义改回）</h2>
+ * <h2>两个开关到底改了什么（★ 2026-11-07）</h2>
  * <ul>
  *   <li><b>并行重复配方</b>（{@code repeatedRecipes}，默认开）：
  *       开 = <b>同一条配方可以被多条线程同时跑</b>（吞吐优先；只有一种配方时也能吃满线程）；
  *       关 = 同一配方只占一条线程，多余线程去跑别的配方（<b>只有一种配方时这些线程会空转</b>）。</li>
- *   <li><b>独立线程</b>（{@code independentThread}，★ 0.3.524 起<b>默认关</b>，对齐 GTO 线程仓）：
- *       开 = N 条线程并发，每条各一份完整并行/功率额度（GTO：「每个线程都能独立拉取机器最大功率」）；
+ *   <li><b>独立线程</b>（{@code independentThread}，★ 0.3.524 起<b>默认关</b>）：
+ *       开 = N 条线程并发，每条各一份完整并行/功率额度（每个线程都能独立拉取机器最大功率）；
  *       关 = <b>只有 1 条线程、1 条进度条</b>，但它的并行额度 = 每线程额度 × N
- *       （GTO Wiki：「不再有多线程，最大并行数乘以线程数」，产能守恒、只是不并发跑多条）。
+ *       （关掉多线程、最大并行数乘以线程数，产能守恒、只是不并发跑多条）。
  *       ★ 跨配方要同时满足「独立线程开 + 并行重复配方关」：一条线程只做一个配方，
- *       再来一种材料才解锁第 2 条线程（玩家截图逐字口径）。
- *       不再要求无线能源仓（0.3.286 起，{@code gtocore.machine.wireless_enable} 前置已删）；
- *       默认值改用「关」来表达 GTO 那句「独立线程需要安装无线能源仓后启用」的效果。</li>
+ *       再来一种材料才解锁第 2 条线程。
+ *       不再要求无线能源仓（0.3.286 起前置已删）；
+ *       默认值改用「关」来表达「独立线程需要安装无线能源仓后启用」的效果。</li>
  * </ul>
  * 落地位置：两开关都由引擎统一从部件现读（{@code IThreadedRecipeMachine#threadHatchRepeatedRecipes()} /
  * {@code threadHatchIndependent()}）—— 机器只要在结构里允许线程仓就直接生效，不需要任何额外适配。
@@ -174,11 +129,11 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     @DescSynced
     private int threadCount;
 
-    /** 「重复配方」开关（GTO {@code repeatedRecipes}，默认开）。 */
+    /** 「重复配方」开关（默认开）。 */
     @DescSynced
     private boolean repeatedRecipes = true;
 
-    /** 「独立线程」开关（GTO {@code iThread}；★ 0.3.524 起默认关，对齐 GTO 未装无线能源仓的初始态）。 */
+    /** 「独立线程」开关（★ 0.3.524 起默认关）。 */
     @DescSynced
     private boolean independentThread = false;
 
@@ -283,14 +238,14 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
                 ? Math.max(1, Math.min(max, tag.getInt(TAG_THREADS)))
                 : max;
         this.repeatedRecipes = !tag.contains(TAG_REPEATED) || tag.getBoolean(TAG_REPEATED);
-        // ★ 0.3.524：缺键 ⇒ 回落成「关」（对齐 GTO 未装无线能源仓的初始态）；有键 ⇒ 尊重玩家已有设定。
+        // ★ 0.3.524：缺键 ⇒ 回落成「关」；有键 ⇒ 尊重玩家已有设定。
         this.independentThread = tag.contains(TAG_INDEPENDENT) && tag.getBoolean(TAG_INDEPENDENT);
     }
 
     // ---------------- 控制器界面里的补行（IThreadHatchPart 的信息口径） ----------------
 
     /**
-     * 控制器界面里显示：GTO 原话「可为机器提供 %s 线程的并行」+ 当前设定值。
+     * 控制器界面里显示：「可为机器提供 %s 线程的并行」+ 当前设定值。
      *
      * <p>★ 0.3.285：<b>只留这两行</b>。上一版这里还补了「重复配方[开] · 独立线程[开]」和
      * 无线能源仓状态，而控制器 {@code NyarlathotepsTentacleMachine#addDisplayText} 又各补一遍
@@ -315,22 +270,10 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     // ---------------- 界面 ----------------
 
     /**
-     * 部件自带的 fancy UI 主页（右手空手右键本仓打开）—— GTO 的
-     * {@code AmountConfigurationPartMachine#createUIWidget()} 同款：
+     * 部件自带的 fancy UI 主页（右手空手右键本仓打开）：
      * 一页「标题 + 数量输入框（1 ~ 本档上限）」，没有别的说明行。
      *
-     * <p>取证（{@code javap -p -constants} 现读 GTOCore 26.10.1 的
-     * {@code com/gtolib/api/machine/part/AmountConfigurationPartMachine.class}）：
-     * <pre>
-     * protected AmountConfigurationPartMachine(MetaMachineBlockEntity, int, long min, long max);
-     * public    native Widget createUIWidget();      // ← 数量面板就挂在部件主页
-     * protected native Component getSettingTitle();   // ← 主页标题
-     * protected native long getCurrent();
-     * private   native void setCurrent(long);
-     * protected native void onAmountChange(long);
-     * public    native boolean canShared();
-     * </pre>
-     * 也就是说 GTO 的「数量配置」<b>不是</b>左列配置页，而是部件自带的这一页；
+     * <p>「数量配置」<b>不是</b>左列配置页，而是部件自带的这一页；
      * 左列配置页只有下面 {@link #attachConfigurators} 的两个开关。
      */
     @Override
@@ -339,7 +282,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
         // 本 LDLib 版本的 LabelWidget 只收 String / Component / Supplier&lt;String&gt;（javap 现读）。
         group.addWidget(new LabelWidget(6, 4,
                 Component.translatable("gtlmodular.thread_hatch.config.title").getString()));
-        // GTO 同职责控件：1 ~ 本档上限 的数量输入框（+/− 按钮 + Ctrl/Shift 加速由控件自带）。
+        // 1 ~ 本档上限 的数量输入框（+/− 按钮 + Ctrl/Shift 加速由控件自带）。
         group.addWidget(new IntInputWidget(6, 18, 118, 18,
                 this::getThreads, this::setThreadCount)
                 .setMin(1).setMax(getMaxThreads()));
@@ -347,27 +290,14 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     }
 
     /**
-     * 往左列配置面板挂页 —— <b>与 GTO 逐条对齐：只有两个开关，没有数量页</b>。
+     * 往左列配置面板挂页 —— <b>只有两个开关，没有数量页</b>。
      *
-     * <p>取证：{@code javap -p -constants ThreadPartMachine.class} 里
-     * {@code attachConfigurators(ConfiguratorPanel)} 是 native（真码在
-     * {@code native0/native/.../ThreadPartMachine.prod.bin}，加密不可反编译），
-     * 但壳类把它的 <b>lambda 声明</b>全留下来了：
-     * <pre>
-     * lambda$attachConfigurators$0 ()Z                     ← 开关 1 getter
-     * lambda$attachConfigurators$1 (ClickData, Boolean)V   ← 开关 1 setter
-     * lambda$attachConfigurators$2 (Boolean)List           ← 开关 1 tooltip（static）
-     * lambda$attachConfigurators$3 ()Z                     ← 开关 2 getter
-     * lambda$attachConfigurators$4 (ClickData, Boolean)V   ← 开关 2 setter
-     * lambda$attachConfigurators$5 (Boolean)List           ← 开关 2 tooltip（static）
-     * </pre>
-     * ⇒ <b>恰好两页 {@code IFancyConfiguratorButton$Toggle}</b>（常量池 #7/#8 直接引用该类），
-     * <b>没有</b>数量配置页；tooltip lambda 都是 static（不带 this）⇒ 只回「标题[开/关]」一行，
+     * <p><b>恰好两页 {@code IFancyConfiguratorButton$Toggle}</b>，
+     * <b>没有</b>数量配置页；tooltip 只回「标题[开/关]」一行，
      * 不按结构状态动态追加。
      *
-     * <p>★ 0.3.286：GTO 的独立线程页还带一句 {@code gtocore.machine.wireless_enable}
-     * （「独立线程需要安装无线能源仓才能启用」）；用户要求去掉这个前置，
-     * 所以本模组的独立线程页<b>不再</b>追加那句 tooltip，也不再有对应的 lang key。
+     * <p>★ 0.3.286：独立线程页不再追加「独立线程需要安装无线能源仓才能启用」这句 tooltip，
+     * 也不再需要对应的 lang key。
      *
      * <p>{@code super.attachConfigurators} 保留（与本工程 {@code NanochipVacuumHatchMachine} 同写法）：
      * GTCEu 的默认实现在部件上只会补「电源开关 / 超频」两种页，本仓两种情况都不命中 ⇒ 实际无副作用。
@@ -375,8 +305,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     @Override
     public void attachConfigurators(ConfiguratorPanel panel) {
         super.attachConfigurators(panel);
-        // 顺序：GTO 的 lambda 是两组（$0..$2 先挂、$3..$5 后挂），但哪一组是哪个开关
-        // 在加密的 prod.bin 里读不到 ⇒ 按 GTO 的字段声明顺序（repeatedRecipes → iThread）摆。
+        // 顺序：按字段声明顺序摆（repeatedRecipes → iThread）。
         panel.attachConfigurators(createToggle("gtlmodular.thread_hatch.repeated", true,
                 this::isRepeatedRecipes, this::setRepeatedRecipes));
         panel.attachConfigurators(createToggle("gtlmodular.thread_hatch.independent", false,
@@ -384,16 +313,12 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     }
 
     /**
-     * 造一个 GTO 同款开关页（{@code IFancyConfiguratorButton$Toggle}）。
+     * 造一个开关页（{@code IFancyConfiguratorButton$Toggle}）。
      *
-     * <p><b>图标</b>：GTO 的这两个开关贴图存在 {@code ThreadPartMachine.prod.bin}（加密原生码）里，
-     * {@code javap} 读不到任何贴图常量（壳类常量池 #1–#71 只有 Toggle 类与三个 lang key，
-     * 没有 {@code ResourceTexture} / {@code GuiTextures} 引用），GTOCore jar 里也没有对应的
-     * 线程专用 gui 贴图（{@code unzip -l ... | grep -i thread} 只有方块 overlay）⇒ 无法逐字复刻。
-     * 这里用 GTCEu 的公共开关底图 {@link GuiTextures#TOGGLE_BUTTON_BACK}（18×36，上下两态），
+     * <p><b>图标</b>：用 GTCEu 的公共开关底图 {@link GuiTextures#TOGGLE_BUTTON_BACK}（18×36，上下两态），
      * <b>不再叠「重/独」单字</b>（0.3.284 及以前的做法，用户要求去掉）；两页靠 tooltip 区分。
      *
-     * <p>tooltip 回调里的 {@code clickData.isRemote} 判断照抄 GTCEu 自己（客户端那次点击只做视觉反馈）。
+     * <p>tooltip 回调里的 {@code clickData.isRemote} 判断沿用 GTCEu 自己（客户端那次点击只做视觉反馈）。
      */
     private IFancyConfiguratorButton.Toggle createToggle(String titleKey, boolean gear,
                                                          java.util.function.BooleanSupplier getter,
@@ -428,7 +353,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     }
 
     /**
-     * GTO 线程数公式：{@code 1 << (tier - LuV)}，恒 &ge; 1。
+     * 线程数公式：{@code 1 << (tier - LuV)}，恒 &ge; 1。
      *
      * <p>档位低于 LuV（正常注册不会出现）时按 1 条处理，避免负数移位；
      * {@code steps >= 30} 时夹到 int 上限，免得以后接进 {@code MAX} 之后的新档位时移位炸掉。

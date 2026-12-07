@@ -14,27 +14,26 @@ import net.minecraft.world.level.block.Blocks;
 
 
 /**
- * 燃料精炼复合体（{@code gtlmodular:fuel_refining_complex}）的结构 —— GTO
- * {@code gtocore:fuel_refining_complex}（中文名「燃料精炼复合体」）的 <b>1:1 照搬</b>。
+ * 燃料精炼复合体（{@code gtlmodular:fuel_refining_complex}）的结构。
  *
- * <h2>取证</h2>
+ * <h2>结构布局</h2>
  * <ul>
- *   <li>结构文件：GTO jar 内 {@code pattern/fuel_refining_complex.mbs}
+ *   <li>结构文件：{@code pattern/fuel_refining_complex.mbs}
  *       （3,133 B，gzip 解开 56,206 B，<b>0 字节剩余</b> = 解析完整）。</li>
  *   <li>格式：{@code FF FF FF FF | 0F | ver=1 | charDir=2(LEFT) | stringDir=0(UP) | aisleDir=4(FRONT) |
  *       LEB(aisleCount=63) | LEB(stringsPerAisle=27)}。</li>
  *   <li>尺寸：<b>31 (X) × 27 (Y) × 63 (Z) = 52,731 格</b>，实心 <b>10,597 格</b>
  *       （空气 42,134；控制器 {@code `} 1 格）。</li>
- *   <li>朝向：直转，不重排（同 {@link PetrochemicalPlantStructures} 的取证口径）。</li>
- *   <li>谓词绑定：GTO {@code MultiBlockB.java:79} 的 {@code FUEL_REFINING_COMPLEX}
+ *   <li>朝向：直转，不重排（同 {@link PetrochemicalPlantStructures} 的口径）。</li>
+ *   <li>谓词绑定：{@code FUEL_REFINING_COMPLEX}
  *       （{@code CoilCrossRecipeMultiblockMachine.createCheckedTemperatureParallel(true)}）。</li>
  *   <li>控制器位置（mbs 坐标 → 本文件下标）：{@code [Z=61][Y=2][X=7]}。</li>
  * </ul>
  *
- * <h2>符号表（GTO → 我方；★ = 新增方块，见 {@link PetrochemBlocks}；✚ = 木化工厂那轮已造）</h2>
+ * <h2>符号表（★ = 新增方块，见 {@link PetrochemBlocks}；✚ = 木化工厂那轮已造）</h2>
  * <table border="1">
  *   <caption>31 个符号位 + 空格；格数取本文件实测</caption>
- *   <tr><th>符号</th><th>格数</th><th>GTO</th><th>我方</th></tr>
+ *   <tr><th>符号</th><th>格数</th><th>方块 / 谓词</th><th>我方绑定</th></tr>
  *   <tr><td>{@code `}</td><td>1</td><td>控制器</td><td>{@code gtlmodular:fuel_refining_complex}</td></tr>
  *   <tr><td>{@code A}</td><td>2265</td><td>应力结构外壳（GCYM）</td><td>{@code gtceu:stress_proof_casing}</td></tr>
  *   <tr><td>{@code H}</td><td>1470</td><td>惰性聚四氟乙烯外壳</td><td>{@code gtceu:inert_machine_casing}</td></tr>
@@ -68,7 +67,7 @@ import net.minecraft.world.level.block.Blocks;
  *   <tr><td>{@code C}</td><td>107</td><td>坚固钨钢机械方块</td><td>{@code gtceu:robust_machine_casing}</td></tr>
  *   <tr><td>{@code T}</td><td>75</td><td>油气输送密封管道机械方块</td>
  *       <td>✚{@code gtlmodular:oil_gas_transportation_pipe_casing}</td></tr>
- *   <tr><td>{@code D}</td><td>28</td><td>灯（{@code GTOPredicates.light()} = GT 灯全集）</td>
+ *   <tr><td>{@code D}</td><td>28</td><td>灯（GT 灯全集）</td>
  *       <td>{@code GTBlocks.LAMPS} 全部灯</td></tr>
  *   <tr><td>{@code ^}</td><td>26</td><td>高能机壳 + 激光仓 + 维护仓</td>
  *       <td>{@code gtceu:high_power_casing} + 进出仓 / 能源 / 激光 / 维护 / 线程 / 超频 舱面</td></tr>
@@ -78,8 +77,8 @@ import net.minecraft.world.level.block.Blocks;
  *   <tr><td>{@code Y}</td><td>8</td><td>消音仓</td><td>{@code PartAbility.MUFFLER}</td></tr>
  * </table>
  *
- * <h2>✚ 附属模块（GTO 的 module 口 → 本模组的可装仓舱面）</h2>
- * <p>GTO 原机在控制器背后挂 {@code pattern/fuel_refining_crossrecipe.mbs}（{@code .port('`',
+ * <h2>✚ 附属模块（模块口 → 本模组的可装仓舱面）</h2>
+ * <p>该结构在控制器背后挂 {@code pattern/fuel_refining_crossrecipe.mbs}（{@code .port('`',
  * StructureModuleKeys.MODULE_OUT, BACK)} + {@code .atPort(MODULE_OUT, Slot.optional(piece(
  * "fuel_refining_crossrecipe", ...)).count(CROSS_RECIPE_MODULE))}）—— 同
  * {@code petrochemical_plant} 的「模块口」框架，本包没有，改为主结构 {@code ^} 那 26 格舱面开放
@@ -92,7 +91,7 @@ public final class FuelRefiningComplexStructures {
     public static final int WIDTH = 31;
     /** Y 跨度：每片 27 行。 */
     public static final int HEIGHT = 27;
-    /** GTO 模块并入后的升级结构维度。 */
+    /** 模块并入后的升级结构维度。 */
     public static final int UPGRADED_WIDTH = 31;
     public static final int UPGRADED_LENGTH = 63;
     /** Z 跨度：共 63 片。 */
@@ -1936,7 +1935,7 @@ public final class FuelRefiningComplexStructures {
             },
     };
     /** 结构数据里允许出现的符号全集（必须与 {@link #build} 里的 {@code .where(...)} 一一对应）。 */
-    /** GTO 模块并入后新增的结构符号（数字/标点，都有对应 .where 绑定）。 */
+    /** 模块并入后新增的结构符号（数字/标点，都有对应 .where 绑定）。 */
     private static final String UPGRADED_EXTRA_SYMBOLS = "!#$%&()*0123456789=?~@";
 
     private static final String DECLARED_SYMBOLS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`";
@@ -1949,7 +1948,7 @@ public final class FuelRefiningComplexStructures {
      * 所以<b>直填，不重排</b>。 */
     public static BlockPattern build(MultiblockMachineDefinition definition) {
         verifySymbols(SLICES, "基础", WIDTH, LENGTH, "");
-        // ── 附属模块口：线程仓 / 超频仓 / 加速仓 / 并行仓（GTO 模块 'd'/'c' 位的语义）──
+        // ── 附属模块口：线程仓 / 超频仓 / 加速仓 / 并行仓（模块 'd'/'c' 位的语义）──
         TraceabilityPredicate moduleHatches =
                 ability(com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH)
                         .setMaxGlobalLimited(1)
@@ -1957,7 +1956,7 @@ public final class FuelRefiningComplexStructures {
                         .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate())
                         .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1).setPreviewCount(1));
 
-        // ── 主结构正面舱面（GTO 的 autoLaserAbilities + MAINTENANCE + 附属模块口）──
+        // ── 主结构正面舱面（autoLaserAbilities + MAINTENANCE + 附属模块口）──
         TraceabilityPredicate hatchFace = blocksOf("gtceu", "high_power_casing")
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
                 .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))
@@ -2010,7 +2009,7 @@ public final class FuelRefiningComplexStructures {
     /** 结构自检：数据里出现的每个字符都必须在 {@link #DECLARED_SYMBOLS} 里。 */
     /**
      * 结构自检：数据里出现的每个字符都必须在 {@link #DECLARED_SYMBOLS} 里。
-     * 基础与升级切片各自校验：二者的宽度/片数可能不同（GTO 模块并入后扩展了结构）。
+     * 基础与升级切片各自校验：二者的宽度/片数可能不同（模块并入后扩展了结构）。
      */
     private static void verifySymbols(String[][] slices, String tag, int width, int length,
                                       String extraSymbols) {
@@ -2065,7 +2064,7 @@ public final class FuelRefiningComplexStructures {
         return HatchPredicates.lowCostAbilities(ability);
     }
 
-    /** GTO 的 {@code GTOPredicates.light()} = GT 灯全集（{@code GTBlocks.LAMPS}）；为空时 any()。 */
+    /** 灯谓词 = GT 灯全集（{@code GTBlocks.LAMPS}）；为空时 any()。 */
     private static TraceabilityPredicate lights() {
         TraceabilityPredicate predicate = null;
         for (com.tterrag.registrate.util.entry.BlockEntry<com.gregtechceu.gtceu.common.block.LampBlock> lamp
@@ -2080,7 +2079,7 @@ public final class FuelRefiningComplexStructures {
         return predicate;
     }
 
-    /** GTO 可选模块并入后的切片：下列数字/符号格为二级结构格。 */
+    /** 可选模块并入后的切片：下列数字/符号格为二级结构格。 */
     private static final String[][] UPGRADED_SLICES = {
             {
                     "444AAAAAAAAA         AAAAA     ",
@@ -3915,7 +3914,7 @@ public final class FuelRefiningComplexStructures {
 
     public static BlockPattern buildUpgraded(MultiblockMachineDefinition definition) {
         verifySymbols(UPGRADED_SLICES, "升级", UPGRADED_WIDTH, UPGRADED_LENGTH, UPGRADED_EXTRA_SYMBOLS);
-        // ── 附属模块口：线程仓 / 超频仓 / 加速仓 / 并行仓（GTO 模块 'd'/'c' 位的语义）──
+        // ── 附属模块口：线程仓 / 超频仓 / 加速仓 / 并行仓（模块 'd'/'c' 位的语义）──
         TraceabilityPredicate moduleHatches =
                 ability(com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH)
                         .setMaxGlobalLimited(1)
@@ -3923,7 +3922,7 @@ public final class FuelRefiningComplexStructures {
                         .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate())
                         .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1).setPreviewCount(1));
 
-        // ── 主结构正面舱面（GTO 的 autoLaserAbilities + MAINTENANCE + 附属模块口）──
+        // ── 主结构正面舱面（autoLaserAbilities + MAINTENANCE + 附属模块口）──
         TraceabilityPredicate hatchFace = blocksOf("gtceu", "high_power_casing")
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
                 .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))

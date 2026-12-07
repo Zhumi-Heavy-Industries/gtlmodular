@@ -257,7 +257,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         return (int) total;
     }
 
-    /** 线程仓「并行重复配方」：全部仓都允许才算允许；没有仓 ⇒ 允许（GTO 默认）。 */
+    /** 线程仓「并行重复配方」：全部仓都允许才算允许；没有仓 ⇒ 允许（默认）。 */
     public boolean threadHatchRepeatedRecipes() {
         for (IMultiPart part : getParts()) {
             if (part instanceof IThreadHatchPart hatch && !hatch.isRepeatedRecipes()) {
@@ -338,13 +338,13 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         return !threadHatchRepeatedRecipes();
     }
 
-    /** 多表机器一律全表找配方（与「独立线程」开关解耦，GTO 语义）。 */
+    /** 多表机器一律全表找配方（与「独立线程」开关解耦）。 */
     public final boolean engineCrossTable() {
         return true;
     }
 
     /**
-     * 「独立线程」（GTO 语义）：开 = N 条线程各有一份完整并行额度；
+     * 「独立线程」：开 = N 条线程各有一份完整并行额度；
      * 关 = 只有 1 条线程，但它的并行额度 = {@code engineParallelPerBatch() × 线程数}
      * （单线程大并行，产能守恒）。
      */

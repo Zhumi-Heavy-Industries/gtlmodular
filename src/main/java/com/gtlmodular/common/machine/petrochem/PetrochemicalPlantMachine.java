@@ -24,22 +24,21 @@ import java.util.function.Supplier;
 
 
 /**
- * 集成石油化工处理工厂（{@code gtlmodular:petrochemical_plant}）—— GTO「石化工厂」
- * （{@code gtocore:petrochemical_plant}）的移植体。
+ * 集成石油化工处理工厂（{@code gtlmodular:petrochemical_plant}）。
  *
- * <h2>运行模式（照搬 GTO 的 {@code CoilCrossRecipeMultiblockMachine::createCoilParallel}）</h2>
+ * <h2>运行模式</h2>
  * <ul>
- *   <li><b>线圈并行</b>：并行 = <b>2^(⌊线圈温度 / 900⌋)</b>。GTO 的公式在木化工厂那轮已按
- *       {@code MultiBlockA.java:180} 逐字取证（{@code return 1L << (int) ((double) m.getTemperature() / 900.0);}），
+ *   <li><b>线圈并行</b>：并行 = <b>2^(⌊线圈温度 / 900⌋)</b>，等价于
+ *       {@code 1L << (int) ((double) temperature / 900.0)}，
  *       机器 tooltip 也写死了同一句：「线圈温度每高出 900K，并行数 ×2；
  *       公式：2^(向下取整(温度 / 900))」。铜镍 1800K ⇒ 并行 4；坎塔尔 2700K ⇒ 8；
  *       HSS-G 5400K ⇒ 64；最高档 12600K ⇒ 16384。</li>
- *   <li><b>自带并行、不强制装并行仓</b>（GTO tooltip：「机器自带并行机制，无需安装并行控制仓」）。
+ *   <li><b>自带并行、不强制装并行仓</b>（tooltip：「机器自带并行机制，无需安装并行控制仓」）。
  *       结构 {@code H} 面若装了并行仓，按本模组引擎口径<b>再乘一次</b>
  *       （{@link #usesParallelHatch()} 为 {@code true}）；不装也照跑。</li>
- *   <li><b>激光仓</b>：{@code H} 面开放 {@code INPUT_LASER}（≤4），即 GTO 的 {@code .laserTooltips()}。</li>
+ *   <li><b>激光仓</b>：{@code H} 面开放 {@code INPUT_LASER}（≤4），并提供激光仓工具提示。</li>
  *   <li><b>附属模块口</b>：{@code H} 那 26 格舱面开放 线程仓（≤1）/ 超频仓 / 加速仓 / 并行仓（≤1）——
- *       GTO 原机的 {@code petrochem_crossrecipe} 模块语义，见
+ *       跨配方模块语义，见
  *       {@link com.gtlmodular.common.data.petrochem.PetrochemicalPlantStructures} 类注释。</li>
  *   <li><b>超频口径</b>：挂 {@code OverclockProfiles.apply}（默认完美超频 + 亚 tick），
  *       它内部读结构里的<b>超频仓 / 加速仓</b>；与木化工厂 / 力场压模零件工厂 / 冷却塔同一口径。
@@ -69,7 +68,7 @@ public class PetrochemicalPlantMachine extends CoilWorkableElectricMultiblockMac
     /** 没有线程仓时的并发线程数（一颗线程仓都不装只有 1 条）。 */
     public static final int BASE_THREADS = 1;
 
-    /** GTO 并行公式的分母：线圈温度每高 900K，并行 ×2。 */
+    /** 并行公式的温度分母：线圈温度每高 900K，并行 ×2。 */
     public static final int PARALLEL_TEMPERATURE_STEP = 900;
 
     public PetrochemicalPlantMachine(IMachineBlockEntity holder,
@@ -154,7 +153,7 @@ public class PetrochemicalPlantMachine extends CoilWorkableElectricMultiblockMac
     }
 
     /**
-     * 线圈并行倍率：<b>2^(⌊线圈温度 / 900⌋)</b>（GTO 原式）。
+     * 线圈并行倍率：<b>2^(⌊线圈温度 / 900⌋)</b>。
      *
      * <p>未成形 / 没有线圈时 GT 给的是铜镍 1800K（父类字段初值），所以这里不会因为「没成形」而除以零；
      * 温度 ≤ 0 时才退回 1。上限按 {@code int} 收口：温度/900 ≥ 30 时直接给 {@link Integer#MAX_VALUE}。
@@ -176,7 +175,7 @@ public class PetrochemicalPlantMachine extends CoilWorkableElectricMultiblockMac
         return 1 << exponent;
     }
 
-    /** 结构里若装了并行仓，在本机并行上再乘一次（GTO 原机不强制装，本机照本模组引擎口径可选乘）。 */
+    /** 结构里若装了并行仓，在本机并行上再乘一次（不强制装，按本模组引擎口径可选乘）。 */
     @Override
     public boolean usesParallelHatch() {
         return true;

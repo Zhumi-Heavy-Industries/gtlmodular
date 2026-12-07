@@ -22,20 +22,15 @@ import java.util.Set;
 import com.gtlmodular.common.machine.thread.IThreadHatchPart;
 
 /**
- * 奈亚拉托提普之触（{@code gtlmodular:nyarlathoteps_tentacle}）—— GTO
- * {@code gtocore:nyarlathoteps_tentacle} 的移植体。
+ * 奈亚拉托提普之触（{@code gtlmodular:nyarlathoteps_tentacle}）。
  *
- * <h2>GTO 原机是什么</h2>
- * <p>取证：{@code _gto_src/.../machines/MultiBlockD.java:420}
- * {@code .allRotation()} + {@code CoilCrossRecipeMultiblockMachine::createCoilParallel} +
- * {@code .recipeTypes(SUPRACHRONAL_ASSEMBLY_LINE_RECIPES, ASSEMBLY_LINE_RECIPES, CIRCUIT_ASSEMBLY_LINE_RECIPES)}
- * + {@code .laserTooltips()} + {@code .multipleRecipesTooltips()}。
- * 也就是：<b>一台能跑「超时空组装线 / 组装线 / 电路组装线」三张表的线圈多方块</b>，
- * 并行按线圈温度翻倍、能上激光仓、同时推进多条配方。
+ * <h2>机器构成</h2>
+ * <p>一台能跑「超时空组装线 / 组装线 / 电路组装线」三张表的线圈多方块：
+ * 全向旋转，并行按线圈温度翻倍，能上激光仓，同时推进多条配方。
  *
  * <h2>本机口径</h2>
  * <ul>
- *   <li><b>三张表照搬</b>：注册时按 id 现取 {@code gtceu:suprachronal_assembly_line}、
+ *   <li><b>三张表</b>：注册时按 id 现取 {@code gtceu:suprachronal_assembly_line}、
  *       {@code gtceu:assembly_line}、{@code gtceu:circuit_assembly_line}（本整合包三张都在；
  *       取不到的自动跳过并告警，见 {@link com.gtlmodular.common.data.tentacle.NyarlathotepsTentacleMachines}）。
  *       表间切换走 GTCEu 原生的 {@code getActiveRecipeType()/setActiveRecipeType(int)}。</li>
@@ -45,22 +40,22 @@ import com.gtlmodular.common.machine.thread.IThreadHatchPart;
  *       乘积钳到 int 上限 21 亿（{@link #MAX_PARALLEL}）。
  *       Jade 的「同时处理至多 N 个配方」与引擎的并行额度共用这一套口径。</li>
  *   <li><b>多条配方并发</b>：走本模组跨配方线程引擎 {@link AddThreadedRecipeLogic}；
- *       <b>2026-11-01（0.3.281）起线程数 = 结构里 GTO 线程仓的线程数之和</b>，
+ *       <b>2026-11-01（0.3.281）起线程数 = 结构里线程仓的线程数之和</b>，
  *       没有线程仓时 = 1，见 {@link #baseThreads()}。</li>
- *   <li><b>线程仓交互（0.3.282，0.3.285 收敛界面行，0.3.286 去无线前置）</b>：与 GTO 一致 ——
+ *   <li><b>线程仓交互（0.3.282，0.3.285 收敛界面行，0.3.286 去无线前置）</b>：
  *       线程仓主页里可调 1~该档上限，左列配置页有两个开关「并行重复配方 / 独立线程」；
  *       本机在 {@link #fullModifyRecipe} 里落地这两个开关：<b>独立线程打开</b>（0.3.286 起不再要求
  *       无线能源仓）或关掉重复配方时，<b>同一配方不再被两条线程占用</b>，
  *       各线程改挑不同配方，取不到就留空线程。控制器面板<b>只显示</b>线程仓部件补的两行
- *       （GTO 原话「可为机器提供 N 线程的并行」+「当前设定 N / M 线程」），不再重复开关状态。</li>
+ *       （「可为机器提供 N 线程的并行」+「当前设定 N / M 线程」），不再重复开关状态。</li>
  *   <li><b>激光 / 光学</b>：结构里开放 {@code INPUT_LASER}（激光仓）与
- *       {@code OPTICAL_DATA_RECEPTION}（光口，恰好 1 个），与 GTO 原结构一致。</li>
+ *       {@code OPTICAL_DATA_RECEPTION}（光口，恰好 1 个）。</li>
  * </ul>
  *
  * <p>线程仓接入方式：结构里的 {@code gtlmodular:thread_hatch_<tier>} 都实现
  * {@link IThreadHatchPart}，本机成形后遍历 {@code getParts()} 把它们的
  * {@link IThreadHatchPart#getThreads()} 加起来 —— <b>没有 gtladditions 依赖</b>。
- * GTO 奈亚只允许装 1 个线程仓（结构谓词 {@code setMaxGlobalLimited(1)}）。
+ * 本机只允许装 1 个线程仓（结构谓词 {@code setMaxGlobalLimited(1)}）。
  */
 public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblockMachine
         implements IThreadedRecipeMachine, IIndependentThreadHost, org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine,
@@ -94,7 +89,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
     /**
      * 没有线程仓时的并发线程数。
      *
-     * <p>2026-11-01（0.3.281）队长口径：线程数改由结构里的<b>GTO 线程仓</b>
+     * <p>2026-11-01（0.3.281）队长口径：线程数改由结构里的<b>线程仓</b>
      * （{@code gtlmodular:thread_hatch_<tier>}，UV=4 … MAX=256）给出；
      * 一颗线程仓都不装时只有这 1 条。
      */
@@ -103,7 +98,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
     /** 并行基准温度 = 第一档线圈（白铜 1800K）。 */
     public static final int BASE_COIL_TEMPERATURE = 1800;
 
-    /** 每高出 900K，并行 ×2（GTO 文案原文：「线圈温度每高出 900K，并行 x2」）。 */
+    /** 每高出 900K，并行 ×2（文案：「线圈温度每高出 900K，并行 x2」）。 */
     public static final int TEMPERATURE_STEP = 900;
 
     /** 并行封顶：int 上限 2,147,483,647（21 亿）。线圈倍率与并行仓的乘积累加后由引擎钳到 int 上限。 */
@@ -111,7 +106,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
 
     /**
      * GTCEu 1.4.4 的 {@code CoilWorkableElectricMultiblockMachine} 只有
-     * {@code (IMachineBlockEntity)} 一个构造器（javap 现读，没有 varargs 版本），
+     * {@code (IMachineBlockEntity)} 一个构造器（没有 varargs 版本），
      * 所以这里必须只透传 holder，不能写 {@code super(holder, args)}。
      */
     public NyarlathotepsTentacleMachine(IMachineBlockEntity holder, Object... args) {
@@ -137,7 +132,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
     // ------------------------------------------------------------------ 线程仓（IThreadHatchPart）
 
     /**
-     * 没装线程仓时的固定线程数（GTO：1）。装了线程仓时由引擎统一读仓
+     * 没装线程仓时的固定线程数（默认 1）。装了线程仓时由引擎统一读仓
      * （{@link IThreadedRecipeMachine#effectiveThreads()}），本方法不再自己扫部件。
      */
     @Override
@@ -280,7 +275,7 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
      * <p>上一版这里补了「跨配方线程：N」「重复配方[开] · 独立线程[开]」和无线能源仓提示，
      * 而线程仓自己的 {@code addMultiText} 又会补一句同样的开关状态 ⇒ 面板上整行重复
      * （用户截图）。0.3.285 起控制器面板只留线程仓部件补的两行：
-     * GTO 原话「可为机器提供 N 线程的并行」+「当前设定 N / M 线程」。
+     * 线程仓部件补的两行：「可为机器提供 N 线程的并行」+「当前设定 N / M 线程」。
      * 开关实况只在<b>线程仓界面</b>的配置页里看；{@code dedupeSkips} 仍保留给日志/诊断
      * （{@link #threadStateSummary()}）。
      */

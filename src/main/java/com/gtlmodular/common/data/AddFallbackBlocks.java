@@ -16,10 +16,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
  * 老存档里放的是哪一块都认。
  *
  * <table border="1">
- *   <caption>缺件 → 本模组替身（贴图逐字节取自 GTO / ADD 3.6.2Custom，未自绘）</caption>
+ *   <caption>缺件 → 本模组替身（贴图逐字节取自同名资源，未自绘）</caption>
  *   <tr><th>ADD 方块</th><th>贴图来源</th><th>本模组 id</th></tr>
  *   <tr><td>{@code gtladditions:extreme_density_casing} 极密机械方块</td>
- *       <td>{@code gtocore:block/extreme_density_casing.png}（16×16，411 B）</td>
+ *       <td>{@code block/extreme_density_casing.png}（16×16，411 B）</td>
  *       <td>{@code gtlmodular:extreme_density_casing}</td></tr>
  *   <tr><td>{@code gtladditions:quantum_glass} 量子玻璃</td>
  *       <td>{@code gtladditions:block/casings/quantum_glass.png}（16×16，1147 B）</td>

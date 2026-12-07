@@ -20,11 +20,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 奈亚拉托提普之触的注册（{@code gtlmodular:nyarlathoteps_tentacle}）—— GTO
- * {@code gtocore:nyarlathoteps_tentacle} 的移植体。
+ * 奈亚拉托提普之触的注册（{@code gtlmodular:nyarlathoteps_tentacle}）。
  *
- * <h2>配方表（GTO 原机的 {@code recipeTypes}，外加本包增补）</h2>
- * <p>GTO：{@code SUPRACHRONAL_ASSEMBLY_LINE_RECIPES, ASSEMBLY_LINE_RECIPES, CIRCUIT_ASSEMBLY_LINE_RECIPES}。
+ * <h2>配方表（三张装配线表，外加本包增补）</h2>
+ * <p>配方表：{@code SUPRACHRONAL_ASSEMBLY_LINE_RECIPES, ASSEMBLY_LINE_RECIPES, CIRCUIT_ASSEMBLY_LINE_RECIPES}。
  * 本整合包这几张表都在（gtlcore 注册了前两张的 {@code gtceu:} 命名空间版本：
  * {@code gtceu:suprachronal_assembly_line} / {@code gtceu:circuit_assembly_line}，
  * {@code gtceu:assembly_line} 是 GTCEu 原版），按 id 现取；取不到的自动跳过并告警，
@@ -35,11 +34,10 @@ import java.util.List;
  *
  * <h2>与原机一致的注册口径</h2>
  * <ul>
- *   <li>{@code .allRotation()} ⇒ {@link RotationState#ALL}（六面可旋转，与 GTO 同）；</li>
+ *   <li>{@code .allRotation()} ⇒ {@link RotationState#ALL}（六面可旋转）；</li>
  *   <li>{@code .overclock()} ⇒ {@link OverclockingLogic#PERFECT_OVERCLOCK}（完美超频）；</li>
- *   <li>控制器外壳 = 分子机械方块（{@code gtlcore:molecular_casing}，与 GTO 的
- *       {@code MOLECULAR_CASING} 对应）；正面覆盖层用 {@code gtceu:block/multiblock/fusion_reactor}
- *       （GTO 也是这张，因为它就是台聚变级巨构）；</li>
+ *   <li>控制器外壳 = 分子机械方块（{@code gtlcore:molecular_casing}）；正面覆盖层用
+ *       {@code gtceu:block/multiblock/fusion_reactor}（聚变级巨构的惯用外观）；</li>
  *   <li>并行：见 {@link NyarlathotepsTentacleMachine#parallelMultiplier()}（线圈温度口径）；</li>
  *   <li>线程：不再固定 —— 结构外壳位接受 {@code gtladditions:thread_modifier_hatch}
  *       （Ω-天球分歧引擎），线程数由该仓给出；无线程仓时 1 条
@@ -51,7 +49,7 @@ import java.util.List;
 public final class NyarlathotepsTentacleMachines {
 
     /**
-     * GTO 原机的三张配方表。
+     * 三张配方表。
      *
      * <p>按 id 现取而不是直接引用 {@code GTLRecipeTypes}，是为了在本模组未与 gtlcore 同时加载时
      * 也能正常注册（取不到的那张会在 {@link #register()} 里被跳过）。</p>
@@ -62,10 +60,10 @@ public final class NyarlathotepsTentacleMachines {
             new ResourceLocation("gtceu", "circuit_assembly_line"),
     };
 
-    /** 控制器外壳贴图 = 分子机械方块（与 GTO 的 {@code workableCasingRenderer} 一致）。 */
+    /** 控制器外壳贴图 = 分子机械方块。 */
     public static final ResourceLocation CASING_TEXTURE =
             new ResourceLocation("gtlcore", "block/molecular_casing");
-    /** 正面覆盖层 = 聚变反应堆（GTO 同款）。 */
+    /** 正面覆盖层 = 聚变反应堆。 */
     public static final ResourceLocation OVERLAY_TEXTURE =
             new ResourceLocation("gtceu", "block/multiblock/fusion_reactor");
 
@@ -87,7 +85,7 @@ public final class NyarlathotepsTentacleMachines {
         // ★ 2026-11-14：**撤下「零部件加工」**。
         //   2026-11-14 早先这张表是挂给奈亚的（当时还没有别的机器用它）；
         //   现在队长把这张表划给了新移植的「力场压模工厂」(gtlmodular:field_extruder_factory)，
-        //   奈亚回到 GTO 原样：只跑 超时空装配线 / 装配线 / 电路装配线 三张表。
+        //   奈亚只跑 超时空装配线 / 装配线 / 电路装配线 三张表。
         //   表本身已搬到 FieldExtruderPartsRecipeTypes（fieldforge 包），由 FieldExtruderFactoryMachines 引用。
         if (types.isEmpty()) {
             GTLModular.LOGGER.warn("[gtlmodular] 跳过奈亚拉托提普之触：配方表一张都取不到");
@@ -124,9 +122,9 @@ public final class NyarlathotepsTentacleMachines {
     }
 
     /**
-     * 主机描述：<b>GTO 原机 19 行工具提示逐行照搬</b>（2026-11-01 把此前删掉的
+     * 主机描述：19 行工具提示（2026-11-01 把此前删掉的
      * 「允许安装线程仓实现多线程配方并行处理。」一行补回 —— 本机重新支持线程仓），
-     * 只在末尾补一行「§7结构来源：§bGTO」。
+     * 末尾再补一行结构说明（共 20 行）。
      *
      * <p>行序：8 行设定文案 → 可特殊并行(2) → 并行数(2) → 激光仓(2) → 多线程(3) → 配方类型(1) → 结构来源(1)。
      */

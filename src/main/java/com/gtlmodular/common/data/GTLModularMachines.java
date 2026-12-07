@@ -44,11 +44,11 @@ import static com.gregtechceu.gtceu.api.pattern.Predicates.controller;
 /**
  * 机器注册（M1：熔岩高炉单元，结构/机制与 GTM 电力高炉同族）。
  *
- * <p>注册 API 依据 GTM 1.4.4（gtceu jar 字节码核对）：
+ * <p>注册 API（GTM 1.4.4）：
  * GTRegistrate.multiblock → MultiblockMachineBuilder：recipeType / recipeModifier /
  * appearanceBlock / pattern / workableCasingRenderer / tooltips / register。
  *
- * <p><b>注册时机（关键，依据 gtlcore/gtladditions 同款做法的字节码核对）：</b><br>
+ * <p><b>注册时机（关键）：</b><br>
  * 不要在任何“类加载即注册”或 IGTAddon.initializeAddon 阶段调用 REGISTRATE.multiblock。
  * GTM 在 {@code GTMachines.init()}（gtceu CommonProxy.init 的延迟队列内）末尾执行：
  * {@code MACHINES.unfreeze → ModLoader.postEvent(new GTCEuAPI.RegisterEvent<>(MACHINES,
@@ -120,7 +120,7 @@ public final class GTLModularMachines {
      * ★ 2026-09-22 晚 <b>退役</b>：本模组自制的「ME通配符样板总成」已删除注册。
      *
      * <p>原因（队长裁决）：真正需要的那条路走不通，而整合包里本来就有现成实现 ——
-     * 队长提供了第三方 mod <b>{@code wildcard_pattern-0.1.2-gtl.jar}</b>（LeoDreamer，"Wildcard Pattern"），
+     * 队长提供了第三方 mod <b>Wildcard Pattern（{@code wildcard_pattern}，LeoDreamer）</b>，
      * 并且 <b>gtlcore 自带按"是否装了该 mod"开关的兼容层</b>（{@code WildcardPatternCompat.isLoaded()} →
      * {@code registerMachines()}，注册 {@code ME_WILDCARD_PATTERN_BUFFER} 与
      * {@code ME_STOCKING_WILDCARD_PATTERN_BUFFER} 两台上位机器，内部调该 mod 的
@@ -170,55 +170,55 @@ public final class GTLModularMachines {
         registerBufferedOutputAssembly();
         // ★ 2026-09-22 晚：自制通配符样板总成已退役（见上方注释）——改用第三方 mod
         //   `wildcard_pattern` + gtlcore 的官方兼容机器，这里不再注册任何通配符机器。
-        // ★ 2026-11-01（0.3.281）：GTO 线程仓 7 档（uv/uhv/uev/uiv/uxv/opv/max，UV=4…MAX=256 线程）。
+        // ★ 2026-11-01（0.3.281）：线程仓 7 档（uv/uhv/uev/uiv/uxv/opv/max，UV=4…MAX=256 线程）。
         //   ★ 必须排在 NAC / 奈亚拉托提普之触**之前**：PartAbility.getAllBlocks() 是 memoize 的，
         //     而 Predicates.abilities(...) 在构建结构谓词时就把方块表取走了 ⇒ 后注册的话
         //     线程仓谓词会拿到空表（7 台仓永远放不进结构）。
         com.gtlmodular.common.data.thread.ThreadHatchMachines.register();
-        // ★ 超频仓 17 档（对齐 GTO）：与线程仓同一条「必须先于使用它的结构谓词注册」的要求。
+        // ★ 超频仓 17 档：与线程仓同一条「必须先于使用它的结构谓词注册」的要求。
         com.gtlmodular.common.data.fuel.OverclockHatches.register();
-        // ★ 加速仓 14 档（LV~MAX，对齐 GTO）：与线程仓同一条「必须先于使用它的结构谓词注册」。
+        // ★ 加速仓 14 档（LV~MAX）：与线程仓同一条「必须先于使用它的结构谓词注册」。
         com.gtlmodular.common.data.fuel.AccelerateHatches.register();
         // ★ 自适配加速仓 / 自适配超频仓：复用上面两张 PartAbility，档位由自适配电网终端下发。
         com.gtlmodular.common.data.fuel.AdaptiveBoostHatches.register();
         // NAC（纳米芯片组装复合体，GTNH 移植）：控制器 + 11 个模块
         com.gtlmodular.common.data.nanochip.NanochipMachines.register();
-        // ★ 2026-10-30：一次性工具 3D 打印 —— GTO 3D 打印机「一次性工具」分支剥离
+        // ★ 2026-10-30：一次性工具 3D 打印 —— 3D 打印机的「一次性工具」分支
         //   （基础/进阶单方块 + 8 线程多方块；配方表与模具见 common/data/print）
         com.gtlmodular.common.data.print.DisposableToolPrintMachines.register();
-        // GTO「部件组装机」两台静态多方块（本体 IV/4线程；本体+ASSEMBLY 扩展 UV/8线程/激光仓）。
+        // 「部件组装机」两台静态多方块（本体 IV/4线程；本体+ASSEMBLY 扩展 UV/8线程/激光仓）。
         // 配方表按 id 取 gtceu:component_assembly_line；不继承 / 不 import gtlcore、gtladditions 的类。
         com.gtlmodular.common.data.component.ComponentAssemblerMachines.register();
         // ★ 2026-10-31：小型 PCB 工厂 —— 增强版核心把 gtceu:pcb_factory 换成 77×34×45 巨构后，
         //   用 gtlcore 原始 17×10×15 结构补一台 EV 期可用的 PCB 机器（2 线程 / 自带并行 1024 / 无激光仓）。
         com.gtlmodular.common.data.pcb.SmallPcbFactoryMachines.register();
-        // ★ 2026-10-31：GTO 奈亚拉托提普之触 —— 165×48×49 结构 1:1 照搬，
+        // ★ 2026-10-31：奈亚拉托提普之触 —— 165×48×49 结构 1:1 直转，
         //   三张配方表（超时空组装线/组装线/电路组装线）可切、线圈并行、
-        //   线程数由结构里的 GTO 线程仓（7 档）给出，没有线程仓时 1 条。
+        //   线程数由结构里的线程仓（7 档）给出，没有线程仓时 1 条。
         //   结构里缺的 4 件方块见 common/data/tentacle/TentacleBlocks（在 initBlocks 里建）。
         com.gtlmodular.common.data.tentacle.NyarlathotepsTentacleMachines.register();
-        // ★ 2026-11-14：GTO 力场压模工厂 —— 29×15×15 结构 1:1 照搬（缺的 3 件方块换成
+        // ★ 2026-11-14：力场压模工厂 —— 29×15×15 结构 1:1 直转（缺的 3 件方块换成
         //   本整合包的语义等价物，见 FieldExtruderFactoryStructures 类注释的符号表）。
         //   ★ 配方表按队长口径改为本模组自建的「零部件加工」(gtlmodular:component_parts)，
-        //   不再是 GTO 的压模机表。结构 B 位开放 线程/超频/加速/并行/维护 仓。
+        //   不再跑压模机表。结构 B 位开放 线程/超频/加速/并行/维护 仓。
         com.gtlmodular.common.data.fieldforge.FieldExtruderFactoryMachines.register();
 
-        // ★ 2026-11-24：集成木质生物质工厂 —— GTO「木化工厂」(gtocore:wood_distillation) 的移植体。
-        //   结构 28×56×60 逐片直转（1:1）；运行模式照搬：线圈并行 2^(⌊温度/900⌋) + 激光仓 +
+        // ★ 2026-11-24：集成木质生物质工厂 —— 「木化工厂」结构。
+        //   结构 28×56×60 逐片直转（1:1）；运行模式：线圈并行 2^(⌊温度/900⌋) + 激光仓 +
         //   附属模块口（线程/超频/加速/并行仓）；配方 = 本模组自建表 gtlmodular:wood_distillation
-        //   + 三条照搬配方（氮气/蒸汽/水）。缺的 5 件机壳见 common/data/woodfactory/WoodFactoryBlocks。
+        //   + 三条配方（氮气/蒸汽/水）。缺的 5 件机壳见 common/data/woodfactory/WoodFactoryBlocks。
         com.gtlmodular.common.data.woodfactory.WoodFactoryMachines.register();
-        // ★ 2026-11-26：石化线两台 GTO 机器 ——
-        //   (1) 集成石油化工处理工厂 gtlmodular:petrochemical_plant（= GTO「石化工厂」，
-        //       按队长口径改名；结构 28×60×65 逐片直转 1:1；线圈并行 2^(⌊温度/900⌋) + 激光仓 +
+        // ★ 2026-11-26：石化线两台机器 ——
+        //   (1) 集成石油化工处理工厂 gtlmodular:petrochemical_plant（按队长口径改名；
+        //       结构 28×60×65 逐片直转 1:1；线圈并行 2^(⌊温度/900⌋) + 激光仓 +
         //       H 面线程/超频/加速/并行仓；配方表沿用整合包 gtlcore 的 gtceu:petrochemical_plant，
-        //       本模组只补 GTO 的 4 条氢化配方）；
-        //   (2) 燃料精炼复合体 gtlmodular:fuel_refining_complex（= GTO 同名机器，本体不改；
+        //       本模组只补 4 条氢化配方）；
+        //   (2) 燃料精炼复合体 gtlmodular:fuel_refining_complex（本体不改；
         //       结构 31×27×63 直转；并行 2^(⌊有效温度/900⌋)，有效温度 = 线圈温度 + 100×(档位-MV)，
         //       配方表沿用整合包的 gtceu:fuel_refining）。
         //   缺的 8 件机壳见 common/data/petrochem/PetrochemBlocks（在 initBlocks 里建）。
         com.gtlmodular.common.data.petrochem.PetrochemMachines.register();
-        // ★ 2026-11-02：GTO 高维等离子聚变核心 —— 63×83×47 结构 1:1 照搬（新增独立机器，
+        // ★ 2026-11-02：高维等离子聚变核心 —— 63×83×47 结构 1:1 直转（新增独立机器，
         //   与 gtlcore 的 gtceu:dimensionally_transcendent_plasma_forge 并存）；
         //   配方表 = gtceu:dimensionally_transcendent_plasma_forge + gtceu:stellar_forge；
         //   结构里缺的 18 件方块见 common/data/hpfc/HpfcBlocks（在 initBlocks 里建）。
@@ -238,7 +238,7 @@ public final class GTLModularMachines {
         com.gtlmodular.common.data.stellar.StellarForgeDefinitionSetup.configureNow(true);
 
         // ★ 2026-11-09：大型化学反应釜「吃线圈加成」—— 同样必须在这个窗口里换 definition 字段
-        //   （改机器类 + 把 C 位白铜线圈放开成任意加热线圈 + 追加 GTO 口径的耗时修正器）。
+        //   （改机器类 + 把 C 位白铜线圈放开成任意加热线圈 + 追加按线圈选择的耗时修正器）。
         //   说明见 LargeChemicalReactorCoilSetup 类注释；配置开关 lcrCoil.enabled。
         com.gtlmodular.common.data.LargeChemicalReactorCoilSetup.configureNow();
     }
@@ -262,14 +262,14 @@ public final class GTLModularMachines {
         com.gtlmodular.common.data.tentacle.TentacleBlocks.init();
         // 奈亚配套物品（大脑/超级大脑/神经矩阵）—— 同样必须在 RegisterEvent<Item> 之前建条目
         com.gtlmodular.common.data.tentacle.TentacleItems.init();
-        // ★ 2026-10-31：GTO 恒星炎炀锻炉（gtceu:stellar_forge 换壳）结构里我方缺的 6 件机壳
+        // ★ 2026-10-31：恒星炎炀锻炉（gtceu:stellar_forge 换壳）结构里我方缺的 6 件机壳
         //   （辐射吸收 / 碳化硼陶瓷 / 氧化镁陶瓷 / 磁力 / 等离子加热 / 中子稳定）—— 时序要求同上。
         com.gtlmodular.common.data.stellar.StellarForgeBlocks.init();
-        // ★ 2026-11-14：GTO 力场压模工厂结构里我方缺的 2 件机壳
+        // ★ 2026-11-14：力场压模工厂结构里我方缺的 2 件机壳
         //   （高能耐压 / 氧化锂陶瓷防热抗震；加速管道复用 kubejs:accelerated_pipeline）—— 时序要求同上。
         com.gtlmodular.common.data.fieldforge.FieldExtruderFactoryBlocks.init();
 
-        // ★ 2026-11-24：GTO 木化工厂（本模组名「集成木质生物质工厂」）结构里我方缺的 5 件机壳
+        // ★ 2026-11-24：木化工厂（本模组名「集成木质生物质工厂」）结构里我方缺的 5 件机壳
         //   （压力容器 / 哈氏合金-N75 油膜管道 / 耐化学腐蚀管道 / 耐高压管道 / 油气输送密封管道）
         //   —— 时序要求同上：必须在 Forge 的 RegisterEvent<Block> 之前建好 Registrate 条目。
         com.gtlmodular.common.data.woodfactory.WoodFactoryBlocks.init();
@@ -291,10 +291,10 @@ public final class GTLModularMachines {
         // ★ 2026-10-31：恒星炎炀锻炉材料链的 8 件陶瓷中间品（粗坯/块/砖/薄片 × 碳化硼、氧化镁）——
         //   时序要求同上（必须在 Forge 的 RegisterEvent<Item> 之前建好 Registrate 条目）。
         com.gtlmodular.common.data.stellar.StellarForgeCeramicItems.init();
-        // ★ 2026-11-02：GTO 高维等离子聚变核心材料链的 10 件物品（催化剂基底 / 铪催化剂 /
+        // ★ 2026-11-02：高维等离子聚变核心材料链的 10 件物品（催化剂基底 / 铪催化剂 /
         //   两套陶瓷 粗坯·块·砖·薄片）—— 时序要求同上。
         com.gtlmodular.common.data.hpfc.HpfcItems.init();
-        // ★ 2026-11-02：GTO 高维等离子聚变核心结构里我方缺的 18 件方块（16 色 ABS 机壳 +
+        // ★ 2026-11-02：高维等离子聚变核心结构里我方缺的 18 件方块（16 色 ABS 机壳 +
         //   碳酸锶陶瓷射线吸收方块 + 氧化钴陶瓷导热方块）—— 必须在 RegisterEvent<Block> 之前建条目。
         com.gtlmodular.common.data.hpfc.HpfcBlocks.init();
         // ★ P2：样板仓「归档」工具物品（gtlmodular:pattern_archive）—— 时序要求同上：

@@ -27,7 +27,7 @@ import net.minecraft.resources.ResourceLocation;
  *   <tr><th>id</th><th>形态</th><th>说明</th></tr>
  *   <tr><td>{@code lv_disposable_tool_printer}</td><td>单方块 LV</td><td>基础3D工具打印机，30 EU/t 原速</td></tr>
  *   <tr><td>{@code mv_disposable_tool_printer}</td><td>单方块 MV</td><td>进阶3D工具打印机，MV 电压（GTCEu 标准超频）</td></tr>
- *   <tr><td>{@code disposable_tool_printing_array}</td><td>多方块 5×8×7</td><td>8 线程；结构 = GTO 3D 打印机原结构；并行数由标准并行仓决定</td></tr>
+ *   <tr><td>{@code disposable_tool_printing_array}</td><td>多方块 5×8×7</td><td>8 线程；结构见 {@link #arrayPattern}；并行数由标准并行仓决定</td></tr>
  * </table>
  *
  * <p>注册调用点：{@link GTLModularMachines#init()} 末尾（GTM 机器注册窗口内）。
@@ -35,7 +35,7 @@ import net.minecraft.resources.ResourceLocation;
  * <ul>
  *   <li>单方块：正面 {@code gtlmodular:block/machines/disposable_tool_printer}（自绘 3D 打印机脸 +
  *       工作动画），其余面自动用 LV/MV 电压机壳；</li>
- *   <li>多方块：GTO gtocore 的 {@code three_dimensional_printer} 原结构（5 宽 × 8 高 × 7 深），
+ *   <li>多方块：3D 打印机结构（5 宽 × 8 高 × 7 深，见 {@link #arrayPattern}），
  *       正面覆盖层 {@code gtlmodular:block/multiblock/disposable_tool_printer}。</li>
  * </ul>
  *
@@ -134,11 +134,9 @@ public final class DisposableToolPrintMachines {
     }
 
     /**
-     * ★ 2026-10-30：改用 <b>GTO 自己的 3D 打印机结构</b>（gtocore 的
-     * {@code pattern/three_dimensional_printer.mbs}，5 宽 × 8 高 × 7 深）。
+     * ★ 2026-10-30：3D 打印机结构（5 宽 × 8 高 × 7 深）。
      *
-     * <p>原文件解码后的逐层内容（与 GTO {@code MultiBlockC.THREE_DIMENSIONAL_PRINTER} 的
-     * 符号表一一对应；第 1 个字符串 = 最底层、第 1 个 aisle = 背面）：
+     * <p>逐层内容（第 1 个字符串 = 最底层、第 1 个 aisle = 背面）：
      * <pre>
      * 层0(背面): AAAAA / ABBBA / AAAAA / CEEEC / CEEEC / CEEEC / CCCCC / (空)
      * 层1:       ACCCA / BBBBB / B   B / C   C / E   E / E   E / CFFFC /  D D
@@ -149,13 +147,13 @@ public final class DisposableToolPrintMachines {
      * 层6(正面): AAAAA /  AHA  /  AAA  /  CCC  /  CCC  /  CCC  /  CCC  / (空)
      * </pre>
      *
-     * <p>符号映射（GTO → 本包）：
+     * <p>符号映射：
      * <ul>
-     *   <li>A 钛稳定机壳（可换 IO/能量/维护/并行仓，GTO 的 {@code wherePart} 同义）；</li>
+     *   <li>A 钛稳定机壳（可换 IO/能量/维护/并行仓）；</li>
      *   <li>B 不锈钢清洁机壳；C 钛稳定机壳（固定）；</li>
      *   <li>D 不锈钢框架（{@code Predicates.frames(StainlessSteel)}）；</li>
-     *   <li>E 钢化玻璃；G 铁栏杆（GTO 原结构就是 {@code Blocks.IRON_BARS}）；</li>
-     *   <li>F GTO 的「多功能机械方块」在本包不存在 ⇒ 用不锈钢清洁机壳平替；</li>
+     *   <li>E 钢化玻璃；G 铁栏杆（{@code Blocks.IRON_BARS}）；</li>
+     *   <li>F 多功能机械方块（本包不存在 ⇒ 用不锈钢清洁机壳平替）；</li>
      *   <li>H 控制器；I 钛管道机壳。</li>
      * </ul>
      */

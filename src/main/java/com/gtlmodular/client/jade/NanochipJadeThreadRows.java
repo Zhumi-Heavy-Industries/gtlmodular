@@ -11,9 +11,9 @@ import snownee.jade.api.ui.BoxStyle;
 import java.util.Locale;
 
 /**
- * ★★★ 2026-11-02【独立线程 · Jade 显示：<b>GTO 标准形态 —— 每条线程「标签一行 + 整行宽进度条一行」</b>】★★★
+ * ★★★ 2026-11-02【独立线程 · Jade 显示：<b>标准形态 —— 每条线程「标签一行 + 整行宽进度条一行」</b>】★★★
  *
- * <h2>目标形态（用户给的截图，逐字照抄）</h2>
+ * <h2>目标形态（按用户给的截图）</h2>
  * <pre>
  * 木化工厂
  * 硬度: 3.5; 爆炸抗性: 3.5
@@ -48,9 +48,9 @@ import java.util.Locale;
  * </pre>
  * <ul>
  *   <li><b>标签行</b>：{@link #LANG_THREAD_LABEL}（{@code 线程0:} / {@code Thread 0:}），
- *       与 GTO 的 {@code 线程0:} 一字同形（<b>不再带 {@code #}</b>）；</li>
- *   <li><b>条行</b>：条内文字 = {@link #LANG_BAR} 的 {@code 2/4 s}（GTO 同款：<b>秒</b>），
- *       填充比 = {@code clamp(progress / duration, 0, 1)}（与 GTO 那条同一个口径）；</li>
+ *       形如 {@code 线程0:}（<b>不再带 {@code #}</b>）；</li>
+ *   <li><b>条行</b>：条内文字 = {@link #LANG_BAR} 的 {@code 2/4 s}（单位：<b>秒</b>），
+ *       填充比 = {@code clamp(progress / duration, 0, 1)}（同一口径）；</li>
  *   <li><b>并行行</b>：{@link #LANG_PARALLEL}（{@code 并行 128}）——
  *       并行信息<b>从条内移到条外的单独一行</b>（移出的理由见 {@link #appendThreadBar}）；</li>
  *   <li><b>条宽</b>：<b>不需要我们传宽度</b> —— Jade 的 {@code ProgressElement} 用
@@ -73,9 +73,9 @@ import java.util.Locale;
  * 「各线程产物」= {@link NanochipJadeKeys#OUTPUT_LINES} = <b>6</b>（队长要「每条线程的产物都得看到」）。
  * 上一轮把两节共用的那个常量由 3 提到 6 ⇒ 进度条也跟着变 6 条（队长当场否掉）。
  * <b>要改产物条数请改 OUTPUT_LINES，绝不要动这里读的 DISPLAY_LINES</b>。
- * <p>★ <b>标签编号口径（GTO 对齐）</b>：画出来的第 1 组永远叫 {@code 线程0}、
+ * <p>★ <b>标签编号口径</b>：画出来的第 1 组永远叫 {@code 线程0}、
  * 第 2 组 {@code 线程1}…（= <b>本次列表内的下标</b>，与内部那个全局递增的
- * {@code seq} / {@code KEY_SLOT} <b>解耦</b>）—— 逐字照 GTO 截图的 {@code 线程0/1/2}。
+ * {@code seq} / {@code KEY_SLOT} <b>解耦</b>）—— 形如 {@code 线程0/1/2}。
  *
  * <h2>数字口径（显示即事实，不许夸大）</h2>
  * <ul>
@@ -147,7 +147,7 @@ public final class NanochipJadeThreadRows {
     public static final boolean NATIVE_BAR_CAPTION = true;
 
     /**
-     * 条上的文字是「压在条上的 overlay」（{@code true}，用户要的形态：条内就是 GTO 的 {@code 2/4 s}）
+     * 条上的文字是「压在条上的 overlay」（{@code true}，用户要的形态：条内就是 {@code 2/4 s}）
      * 还是「条上只有标签 + 数字并列在条后」（{@code false}，改前行为）。
      */
     public static final boolean OVERLAY_TEXT = true;
@@ -159,8 +159,8 @@ public final class NanochipJadeThreadRows {
     public static final int TEXT_ARGB = 0xFFFFFFFF;
 
     /**
-     * ★ <b>1 秒 = 多少 tick</b>（= 20）：条内文字的单位从 tick 换成<b>秒</b>才与 GTO 的
-     * {@code 2/4 s} 同形（GTCEu/MC 固定 20 t/s，不是可配置值）。
+     * ★ <b>1 秒 = 多少 tick</b>（= 20）：条内文字的单位从 tick 换成<b>秒</b>才与 {@code 2/4 s}
+     * 同形（GTCEu/MC 固定 20 t/s，不是可配置值）。
      *
      * <p>它<b>只用于显示</b>：填充比例仍然用 tick 原值算（{@code progress / duration}），
      * 换算不影响条长、也不改任何数字口径。
@@ -170,7 +170,7 @@ public final class NanochipJadeThreadRows {
     /**
      * ★ <b>条内文字键</b>（overlay，2 个占位符：进度 / 时长）。
      *
-     * <p>口径 = GTO 截图里的 {@code 2/4 s}：<b>进度 / 时长 + 单位</b>，就这一小段
+     * <p>口径 = {@code 2/4 s}：<b>进度 / 时长 + 单位</b>，就这一小段
      * ⇒ 它不会把提示框撑宽（条宽 = 提示框内容宽度，见类注释的「条宽」一条）。
      * 改前这一键是 {@code "#%s  %s/%s t  并行 %s"}（4 个占位符、很长，正是「条太长」的成因之一）；
      * 现在两个占位符都是<b>已经算好的秒数字符串</b>（{@link #appendThreadBar} 里换算），
@@ -191,15 +191,15 @@ public final class NanochipJadeThreadRows {
 
     /**
      * ★ <b>线程标签行键</b>（1 个占位符：<b>本次列表内的下标</b>，从 0 起）—— 形如 {@code 线程0:} / {@code Thread 0:}，
-     * <b>逐字照 GTO</b> 的 {@code 线程0:}。
+     * <b>形如</b> {@code 线程0:}。
      *
      * <p>★ 2026-11-02 起占位符的取值 = 显示下标（{@link #appendAllRows} 的 {@code i}）；
      * <b>改前</b>传的是服务端开批次时钉死的<b>全局递增稳定编号</b>
      * （旧世代逻辑类的 {@code threadLabelOf}，该类已随 P1 删除）⇒ 实机显示 {@code 线程1 / 线程5 / 线程16 …}
-     * 一路往上涨，与 GTO 不同形。内部那个 {@code seq} 与 {@code KEY_SLOT} <b>一字未动</b>
+     * 一路往上涨，与目标形态不同形。内部那个 {@code seq} 与 {@code KEY_SLOT} <b>一字未动</b>
      * （只在显示这一处解耦）。
      * 键名沿用 {@code ....bar.short}（历史名；改前它渲染 {@code #编号}）：<b>语义不变</b>
-     * ——「这一条线程的短标签」，只是形态从 {@code #0} 改成 GTO 的 {@code 线程0:}。
+     * ——「这一条线程的短标签」，只是形态从 {@code #0} 改成 {@code 线程0:}。
      */
     public static final String LANG_THREAD_LABEL = "gtlmodular.nanochip.threads.bar.short";
 
@@ -215,9 +215,9 @@ public final class NanochipJadeThreadRows {
     public static final String LANG_MORE = "gtlmodular.nanochip.threads.more";
 
     /**
-     * ★ <b>【GTO 界面口径 · 折叠行】「还有 M 条未列出」那一行的键</b>（<b>1 个占位符</b>：未列条数 M）。
+     * ★ <b>【界面口径 · 折叠行】「还有 M 条未列出」那一行的键</b>（<b>1 个占位符</b>：未列条数 M）。
      *
-     * <p>与 {@link #LANG_MORE} 的区别：本键<b>逐字照用户给的 GTO 口径</b>
+     * <p>与 {@link #LANG_MORE} 的区别：本键<b>按用户给的界面口径</b>
      * （中文「还有 %s 条未列出」、英文 "and %s more not listed"），<b>没有</b>那个
      * 「（上方只列进度最快的 %s 条）」尾巴 —— 提示框宽度由最长的一行决定
      * （见类注释的「条宽」一条），去掉长尾巴才不会把框撑宽。
@@ -253,10 +253,7 @@ public final class NanochipJadeThreadRows {
      * 原生进度条的「服务端是否报了进度」判据 —— 用来决定<b>要不要跳过第 0 条</b>。
      *
      * <p>原生 {@code WorkableBlockProvider.addTooltip} 只有在它拿到的 {@code capData} 里有
-     * {@code Progress} / {@code MaxProgress} 时才画条（键名取证：
-     * {@code _census/_probe_nacmat_evidence/classstr_gtceu-1.20.1-1.4.4.txt:50928-50933}
-     * 的 {@code WorkableBlockProvider} 常量池：{@code workable_provider} / {@code Progress} /
-     * {@code MaxProgress} / {@code Research}）。
+     * {@code Progress} / {@code MaxProgress} 时才画条（判据就是这两个键是否存在）。
      *
      * <p><b>为什么必须判它</b>：机器在跑但那一刻原生条没画出来（例如它只在「在工作」时画，
      * 而我们的批次可能处于 WAITING）时，如果我们仍然跳过第 0 条，那条线程就会<b>在任何地方都不显示</b>。
@@ -276,7 +273,7 @@ public final class NanochipJadeThreadRows {
      * 并在末尾补 {@link #appendEquivalenceLine}（口径行）与超限交代行（{@link #LANG_MORE_UNLISTED}）
      * —— 两条路径的数字与文案同源。
      *
-     * <p>★【GTO 界面口径 · 标签】这一支的标签同样用<b>列表下标</b>：原生条 = 第 0 条
+     * <p>★【界面口径 · 标签】这一支的标签同样用<b>列表下标</b>：原生条 = 第 0 条
      * ⇒ 它后面追加的第一组就是 {@code 线程1}（与默认形态的编号连续，不跳号）。
      *
      * @param nativeBarDrawn 原生条这一刻是否真的画了（{@link #hasNativeProgressKeys} 的结论）
@@ -300,7 +297,7 @@ public final class NanochipJadeThreadRows {
                     FormattingUtil.formatNumbers(data.getLong(NanochipJadeKeys.KEY_MIRRORED_PARALLELS))));
         }
         int appended = 0;
-        // ★【GTO 界面口径】标签改用「本次列表内的下标（从 0 起）」：原生条代表第 0 条
+        // ★【界面口径】标签改用「本次列表内的下标（从 0 起）」：原生条代表第 0 条
         //   ⇒ 它后面追加的第一组就是「线程1」（见 appendAllRows 的同款说明）。
         int labelIndex = nativeBarDrawn ? 1 : 0;
         for (int i = 0; i < list.size() && appended < cap; i++) {
@@ -348,8 +345,8 @@ public final class NanochipJadeThreadRows {
         int shown = 0;
         for (int i = 0; i < list.size() && shown < NanochipJadeKeys.DISPLAY_LINES; i++) {
             CompoundTag entry = list.getCompound(i);
-            // ★【GTO 界面口径 · 标签】用「本次列表内的下标（从 0 起）」= 线程0 / 线程1 / 线程2，
-            //   与 GTO 截图逐字同形；**不再**用服务端开批次时钉死的全局递增稳定编号
+            // ★【界面口径 · 标签】用「本次列表内的下标（从 0 起）」= 线程0 / 线程1 / 线程2，
+            //   与目标形态一致；**不再**用服务端开批次时钉死的全局递增稳定编号
             //   （那会显示成 线程1 / 线程5 / 线程16 … 一路往上涨，用户实机看到的就是它）。
             //   内部 seq（KEY_SLOT / threadLabelOf / 原生条归属判定）**一律未动**，只有这一处显示解耦。
             appendThreadLabel(tooltip, i);
@@ -360,25 +357,25 @@ public final class NanochipJadeThreadRows {
         appendEquivalenceLine(tooltip, running,
                 data.getLong(NanochipJadeKeys.KEY_THREAD_RUNS));
         if (shown < running) {
-            // ★【GTO 界面口径 · 折叠】第 4 条起不画进度条（循环上限 = DISPLAY_LINES = 3），
+            // ★【界面口径 · 折叠】第 4 条起不画进度条（循环上限 = DISPLAY_LINES = 3），
             //   在这里补一行「还有 M 条未列出」（M = 在用总数 − 已画条数；shown == running 时本行不出现）。
             tooltip.add(Component.translatable(LANG_MORE_UNLISTED, running - shown));
         }
     }
 
     /**
-     * ★ <b>标签行</b>：单独一行 {@code 线程0:} / {@code Thread 0:}（GTO 的层次：<b>标签一行、条一行</b>）。
+     * ★ <b>标签行</b>：单独一行 {@code 线程0:} / {@code Thread 0:}（层次：<b>标签一行、条一行</b>）。
      *
      * <p>为什么要独占一行、而不是放进条内文字：Jade 的 {@code ProgressElement} 只有一个文字槽
      * （就是 overlay 那段），把编号塞进条里会<b>同时</b>把提示框与条一起撑宽
      * （{@code getSize().width += font.width(text) + 3}，而框宽 = 最宽的一行）——
      * 那正是用户说的「你为什么会是这么长条呢」。标签单独成行后，条内只剩 {@code 2/4 s}。
      *
-     * <p>★ <b>2026-11-02 起编号口径 = 「本次列表内的下标」（从 0 起）</b>，与 GTO 截图的
-     * {@code 线程0: / 线程1: / 线程2:} <b>逐字同形</b>。
+     * <p>★ <b>2026-11-02 起编号口径 = 「本次列表内的下标」（从 0 起）</b>，形如
+     * {@code 线程0: / 线程1: / 线程2:}。
      * <p>改前传的是服务端开批次时钉死的<b>全局递增稳定编号</b>
      * （旧世代逻辑类的 {@code threadLabelOf}，该类已随 P1 删除）⇒ 玩家实机看到 {@code 线程1}、
-     * {@code 线程5/6}、{@code 线程16/17} 一路往上涨，与 GTO 不同形。
+     * {@code 线程5/6}、{@code 线程16/17} 一路往上涨，与目标形态不同形。
      * <b>本轮回退到「显示下标」</b>：显示层与内部 {@code seq} <b>解耦</b>，
      * {@code KEY_SLOT} / {@code threadLabelOf} / 原生条归属判定 <b>一字未动</b>
      * （内部的全局递增编号仍可能在别处使用）。
@@ -426,17 +423,17 @@ public final class NanochipJadeThreadRows {
     }
 
     /**
-     * ★ <b>一条线程 = 三行</b>（GTO 的层次 + 并行单独一行）：{@link #appendThreadLabel} 画标签行
+     * ★ <b>一条线程 = 三行</b>（标签行 + 条行 + 并行单独一行）：{@link #appendThreadLabel} 画标签行
      * （{@code 线程0:}），本方法画<b>一整行宽的进度条</b>，随后 {@link #appendThreadParallel}
      * 画并行行 —— <b>条内文字只剩 {@code 2/4 s}</b>
      * （改前是 {@code #0  2/4 t  并行 128}，4 段文字，正是把框撑宽的主因）。
      *
-     * <h3>条内文字 = {@code x/y s}（逐字照 GTO 那张图）</h3>
+     * <h3>条内文字 = {@code x/y s}（按目标形态）</h3>
      * <ul>
-     *   <li><b>单位是秒</b>：GTO 截图里就是 {@code 2/4 s} ⇒
+     *   <li><b>单位是秒</b>：目标形态就是 {@code 2/4 s} ⇒
      *       {@code NanochipJadeKeys.KEY_DURATION} 是 <b>tick</b>（{@code ThreadRec.duration()}
      *       来自配方时长），所以要 {@code /}{@value #TICKS_PER_SECOND}（GTCEu/MC 的 20 t = 1 s）；</li>
-     *   <li><b>取整</b>：默认<b>整数秒</b>（照 GTO 的 {@code 2/4 s} 风格）——
+     *   <li><b>取整</b>：默认<b>整数秒</b>（{@code 2/4 s} 风格）——
      *       但整条配方不足 1 秒时整数秒会是 {@code 0}（{@code 0/0 s} 什么信息都没有）⇒
      *       只有<b>这种短配方</b>才显示 <b>1 位小数</b>（{@code 0.4/0.7 s}），格式写死 {@code Locale.ROOT}
      *       （不随客户端语言把小数点变成逗号）；</li>
@@ -465,7 +462,7 @@ public final class NanochipJadeThreadRows {
      *       <b>条 = 提示框内容整宽 = 与其它文字行同宽</b>。</li>
      * </ul>
      * ⇒ 所以「条宽与文字同宽」不是靠传参，而是靠<b>把框宽交还给文字</b>：
-     * 条内文字越短 ⇒ 框宽由最宽的文字行决定 ⇒ 条与文字行同宽（GTO 那条就是这个形态）。
+     * 条内文字越短 ⇒ 框宽由最宽的文字行决定 ⇒ 条与文字行同宽（目标形态就是这样）。
      * ⚠️ 诚实边界：条<b>恰好</b>与哪一行等宽，取决于那一刻哪一行文字最长（Jade 不提供「指定条宽」的 API）。
      *
      * <p><b>「文字压在条上」同样有源码依据</b>：第 2 个参数就是条内文字，
@@ -489,7 +486,7 @@ public final class NanochipJadeThreadRows {
         } else if (ratio > 1.0F) {
             ratio = 1.0F;
         }
-        // 条内文字 = GTO 的 `x/y s`：先按秒取整，整条不足 1 秒时才用 1 位小数（理由见 javadoc）
+        // 条内文字 = `x/y s`：先按秒取整，整条不足 1 秒时才用 1 位小数（理由见 javadoc）
         String progressText;
         String durationText;
         if (duration > TICKS_PER_SECOND) {

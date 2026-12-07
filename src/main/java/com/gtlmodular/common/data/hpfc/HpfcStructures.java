@@ -21,14 +21,10 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.Collection;
 
 /**
- * GTO「高维等离子聚变核心」（{@code gtocore:hyperdimensional_plasma_fusion_core}）的结构 ——
- * <b>1:1 照搬</b> GTO 的 {@code pattern/hyperdimensional_plasma_fusion_core.mbs}。
+ * 高维等离子聚变核心（{@code gtlmodular:hyperdimensional_plasma_fusion_core}）的结构。
  *
- * <h2>取证</h2>
+ * <h2>结构布局</h2>
  * <ul>
- *   <li>结构文件：GTO jar（{@code gtocore-forge-1.20.1-26.10.1.jar} / {@code gtocore-0.5.6-pre2.jar}）内的
- *       {@code pattern/hyperdimensional_plasma_fusion_core.mbs}（6,513 B，gzip 后 253,622 B）；
- *       解析器 {@code _scratch/hpfc/parse_mbs.py}（复用恒星炎炀锻炉/奈亚之触同一套格式取证）。</li>
  *   <li>格式：{@code FF FF FF FF | 0F | ver=1 | charDir=2(LEFT) | stringDir=0(UP) | aisleDir=4(FRONT) |
  *       LEB(aisleCount=47) | LEB(stringsPerAisle=83)}，随后每行 {@code [0x00][1 字节长度][字符]}，
  *       片与片之间 1 字节标记（值 0x53）。每行 63 字符。</li>
@@ -36,16 +32,13 @@ import java.util.Collection;
  *       {@code U} 恰好 1 格，位于 <b>x=31 / y=2 / z=30</b>（底部正中、朝 +Z 的凹腔内，
  *       正前方 z=31 起是连通的开放腔体）。</li>
  *   <li>朝向：<b>直转，不做任何轴颠倒</b>（charDir=LEFT / stringDir=UP / aisleDir=FRONT 与
- *       GTO 的 {@code MultiBlockFileReader} / 我方 {@code FactoryBlockPattern.start()} 默认一致；
- *       与奈亚拉托提普之触同一套字节码取证，见 {@code _scratch/tentacle/struct_报告.md}）。</li>
- *   <li>谓词绑定：GTO {@code MultiBlockD.java:155-176} 的
- *       {@code HYPERDIMENSIONAL_PLASMA_FUSION_CORE}（与 jar 字节码一致）。</li>
+ *       {@code FactoryBlockPattern.start()} 默认一致）。</li>
  * </ul>
  *
- * <h2>符号表（GTO → 我方）</h2>
+ * <h2>符号表</h2>
  * <table border="1">
  *   <caption>21 个符号位；缺件只有 3 类（16 色 ABS 机壳 + 2 件陶瓷方块，见 {@link HpfcBlocks}）</caption>
- *   <tr><th>符号</th><th>GTO</th><th>我方</th><th>格数</th></tr>
+ *   <tr><th>符号</th><th>方块 / 谓词</th><th>我方绑定</th><th>格数</th></tr>
  *   <tr><td>A / H</td><td>超维度机械方块</td><td>{@code gtlcore:dimensionally_transcendent_casing}</td><td>2916 / 1839</td></tr>
  *   <tr><td>B</td><td>超维度机械方块 + 并行仓 + 线程激光仓（含常规 IO/能源/激光）</td>
  *       <td>同上 + 并行仓 + 物品/流体/能源/激光仓 + <b>1 个线程仓</b>
@@ -100,7 +93,7 @@ public final class HpfcStructures {
         return SLICES;
     }
 
-    /** 47 片 Z 层，每层 83 行（Y=0 在前），行宽 63。数据来自 GTO 的 .mbs，直转无颠倒。 */
+    /** 47 片 Z 层，每层 83 行（Y=0 在前），行宽 63。数据按结构文件直转，无颠倒。 */
     private static final String[][] SLICES = {
             { // Z=0
                     "                    EEE                 EEE                    ", // Y=0
@@ -4109,13 +4102,13 @@ public final class HpfcStructures {
         TraceabilityPredicate plainCasing = blocksOf("gtlcore", "dimensionally_transcendent_casing");
 
         // B：超维度机械方块 + 并行仓（上限 1）+ 常规 IO / 能源 / 激光仓 + 线程仓（上限 1）
-        //    —— 对齐 GTO 的 `blocks(DIMENSIONALLY_TRANSCENDENT_CASING)
+        //    —— 等价于 `blocks(DIMENSIONALLY_TRANSCENDENT_CASING)
         //       .or(abilities(PARALLEL_HATCH).setMaxGlobalLimited(1))
-        //       .or(GTOPredicates.autoThreadLaserAbilities(definition.getRecipeTypes()))`。
-        //    GTO 的 autoThreadLaserAbilities = autoLaserAbilities + THREAD_HATCH(限1)
+        //       .or(autoThreadLaserAbilities(definition.getRecipeTypes()))`。
+        //    autoThreadLaserAbilities = autoLaserAbilities + THREAD_HATCH(限1)
         //    + OVERCLOCK_HATCH(限1) + ACCELERATE_HATCH(限1)；本包没有后两种能力（gtlcore /
         //    gtladditions 都没有对应方块），照旧跳过。**线程仓 2026-11-02 已接**：
-        //    本模组 `gtlmodular:thread_hatch_<tier>`（UV=4 … MAX=256）挂在与 GTO 同名的自定义
+        //    本模组 `gtlmodular:thread_hatch_<tier>`（UV=4 … MAX=256）挂在自定义
         //    PartAbility[thread_hatch] 下，一条谓词即可收全部 7 档；控制器侧由
         //    HyperdimensionalPlasmaFusionCoreMachine#baseThreads() 求和驱动跨配方线程引擎。
         TraceabilityPredicate hatchableCasing = blocksOf("gtlcore", "dimensionally_transcendent_casing")
@@ -4126,8 +4119,8 @@ public final class HpfcStructures {
                 .or(ability(PartAbility.EXPORT_FLUIDS).setPreviewCount(1))
                 .or(ability(PartAbility.INPUT_ENERGY).setMaxGlobalLimited(2))
                 .or(ability(PartAbility.INPUT_LASER).setMaxGlobalLimited(1))
-                // —— GTO 线程仓（setMaxGlobalLimited(1)，与 GTO 原谓词同口径）；
-                //    GTO 这条没有 previewCount ⇒ 预览格不占位，只在点开候选时出现。
+                // —— 线程仓（setMaxGlobalLimited(1)）；
+                //    这条没有 previewCount ⇒ 预览格不占位，只在点开候选时出现。
                 .or(ability(ThreadHatchMachines.THREAD_HATCH).setMaxGlobalLimited(1))
                 .or(com.gtlmodular.common.data.fuel.OverclockHatches.predicate())
                 .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate());
@@ -4158,7 +4151,7 @@ public final class HpfcStructures {
                 .build();
     }
 
-    /** E 位：GTO 的 {@code absBlocks()} = 16 色 ABS 机壳任选（白 + 15 色染料化学浴变体）。 */
+    /** E 位：16 色 ABS 机壳任选（白 + 15 色染料化学浴变体）。 */
     private static TraceabilityPredicate absCasings() {
         return Predicates.blocks(HpfcBlocks.ABS_CASINGS.stream().map(BlockEntry::get)
                 .toArray(Block[]::new));

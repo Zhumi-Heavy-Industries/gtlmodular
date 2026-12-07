@@ -259,13 +259,9 @@ public final class GTLModularConfig {
      * <b>2000 个</b>才有 1 像素、湿件第一档（20%）要 <b>20000 个</b> ⇒ 「条不动」是分母压出来的。
      * 队长据此拍板「<b>改</b>」⇒ 默认切成 {@code false}。
      *
-     * <p>原版出处（GTNH 2.9.0-beta-2 的 {@code gregtech-5.09.54.20.jar}，仍然保留作为可回退口径）：
-     * {@code gregtech.common.tileentities.machines.multi.nanochip.util.CircuitCalibration.getCurrentCalibration}
-     * 里把分母<b>硬编码</b>成 {@code 100000.0d}（三处 {@code ldc2_w #88 // double 100000.0d} + {@code ddiv}），
-     * 即 {@code ratio = 该族数量 / 100000.0} 与阈值比大小；配合「历史窗口 = 100 批 × 每批 1000 = 100,000 个电路」
-     * （{@code CircuitBatch.isFull()} 的 {@code sipush 1000} + {@code addToHistory} 的 {@code bipush 100}），
+     * <p>原版口径（仍然保留作为可回退口径）：分母<b>硬编码</b>成 {@code 100000.0d}，
+     * 即 {@code ratio = 该族数量 / 100000.0} 与阈值比大小；配合「历史窗口 = 100 批 × 每批 1000 = 100,000 个电路」，
      * 也就是「阈值占比 × 整个历史窗口」——第一档 20% 需要攒够 <b>20,000 个</b>对应电路。
-     * 原版 lang 原文互证：{@code The specific amount is the calibration tiers threshold * the total circuit history (100,000).}
      *
      * <p>两种取值的手感差别（只差分母，其余规格一律相同）：
      * <ul>
@@ -281,8 +277,8 @@ public final class GTLModularConfig {
      * （Mods → GTL更多实用设备 → 配置 → 第 7 组「NAC 校准与排障 → 校准分母用原版10万」）。
      * 点「保存并关闭」<b>当场生效、不用重启</b>（{@code NanochipCalibration.useFullWindowDenominator()}
      * 每次算占比都现读本项），同一次保存还会<b>立刻写回</b> {@code config/gtlmodular-common.toml}
-     * —— Forge 的 TOML 配置器建文件时链了 nightconfig {@code autosave()}（javap 取证于
-     * {@code ConfigFileTypeHandler}）⇒ <b>不用再手改 toml</b>；反过来说，<b>手改 toml 才需要重启游戏</b>。
+     * —— Forge 的 TOML 配置器建文件时链了 nightconfig {@code autosave()}（{@code ConfigFileTypeHandler}）
+     * ⇒ <b>不用再手改 toml</b>；反过来说，<b>手改 toml 才需要重启游戏</b>。
      */
     private static final ForgeConfigSpec.BooleanValue NANOCHIP_CALIBRATION_USE_FULL_WINDOW =
             BUILDER.comment("NAC 纳米校准「判定分母」模式（2026-09-21 队长令「改」⇒ 默认 false = 已记录数）",
@@ -377,8 +373,8 @@ public final class GTLModularConfig {
      *       里点一下改成 {@code false}、再点「保存并关闭」<b>当场生效、不用重启</b>
      *       （{@code NanochipStructureLogGate.shouldEmitInfo} 每次结构判定都现读本项）；
      *       同一次保存还会<b>立刻写回</b> {@code config/gtlmodular-common.toml}
-     *       —— Forge 的 TOML 配置器建文件时链了 nightconfig {@code autosave()}（javap 取证于
-     *       {@code ConfigFileTypeHandler}）⇒ 不用再手改 toml；<b>只有手改 toml 才需要重启游戏</b>
+     *       —— Forge 的 TOML 配置器建文件时链了 nightconfig {@code autosave()}（{@code ConfigFileTypeHandler}）
+     *       ⇒ 不用再手改 toml；<b>只有手改 toml 才需要重启游戏</b>
      *       （Forge 只在启动时读文件）。不碰任何其它代码；</li>
      *   <li><b>异常回落 = {@code true}（照打）</b>：配置还没加载（构造期 / 测试环境）时按"能看见"那一侧走
      *       —— 排障期宁可多打，也不要因为配置读不到又把原因藏起来。</li>
@@ -611,7 +607,7 @@ public final class GTLModularConfig {
      * <h4>治的是什么</h4>
      * gtladditions 分支 {@code 3.2.8Custom_SubSpace-fix2} 自带
      * {@code RecipesModify.initSpaceOreProcessor()}，意图就是「同族矿石处理配方每造一条，
-     * 就 {@code copyFrom} 一条到 {@code space_ore_processor}」，但它（以及我们第一版照抄它的写法）
+     * 就 {@code copyFrom} 一条到 {@code space_ore_processor}」，但它（以及我们第一版沿用它的写法）
      * 挂的 {@code onRecipeBuild} 回调<b>一次都没被触发</b> ⇒ {@code space_ore_processor} <b>0 条配方</b> ⇒
      * 「天基无尽集成矿石处理厂」（{@code gtladditions:space_infinity_integrated_ore_processor}）
      * 与我们的模块C（{@code gtlmodular:molten_space_ore_module}，共用同一张表）都没配方可跑。
@@ -733,7 +729,7 @@ public final class GTLModularConfig {
      * <blockquote>「<b>那就弄白名单，把他们的ID手动添加到校准的名册里，只有被允许的才能增加校准的数量</b>」<br>
      * 「<b>只有最终产出电路才算</b>」</blockquote>
      *
-     * <h4>为什么（已取证的根因）</h4>
+     * <h4>为什么（根因）</h4>
      * 队长「一个寰宇电路都没做过」，但校准里寰宇在涨。实机日志逐字：
      * 线程样本 {@code #8 …/conversion/cc_cosmic_processing_unit_core ×1000 31%}；
      * 同刻记账 {@code 寰宇电路 +1000 ⇒ 本族 1064 / 历史 1080}。
@@ -873,7 +869,7 @@ public final class GTLModularConfig {
     // ==================================================================
     // 跨配方线程引擎 · 调度（threading）
     //
-    // ★ 2026-11-08：GTO 式按需订阅。机器没批次、没料、没 ME 样板仓时退订；
+    // ★ 2026-11-08：按需订阅。机器没批次、没料、没 ME 样板仓时退订；
     //   来料 / AE 推样板 / 换配方表 / 结构成形时重订；巡检器每 N tick 兜底补订阅。
     //   关掉 demandSubscribe ⇒ 回到“永久订阅”（旧行为），一行回退。
     // ⚠️ 本节必须在 SPEC = BUILDER.build() 之前。
@@ -915,7 +911,7 @@ public final class GTLModularConfig {
                             "电网身份 = 放置者 UUID（IMachineLife.onMachinePlaced 记录，随机器存档）。")
                     .define("threading.gridPower", true);
 
-    /** ★ 0.3.529：独立线程开时「一次性从电网拉全程总电」预付（追平 GTO 每线程独立拉满功率）。 */
+    /** ★ 0.3.529：独立线程开时「一次性从电网拉全程总电」预付（追平每线程独立拉满功率的吞吐）。 */
     private static final ForgeConfigSpec.BooleanValue THREADING_GRID_PREPAY =
             BUILDER.comment("跨配方线程引擎：电网预付费（追平 GTO 吞吐，默认开）",
                             "开：独立线程开时，开每条线程就一次性把该批全程总电（EU/t×时长）从无线电网",
@@ -985,19 +981,17 @@ public final class GTLModularConfig {
     // ==================================================================
     // 大型化学反应釜 · 线圈加成（lcrCoil）
     //
-    // ★ 2026-11-09（玩家口径：照抄 GTO 的大型化学反应釜）：
-    //   GTO 的 LargeChemicalReactorMachine 继承 CoilMultiblockMachine，getRealRecipe 里是
-    //     RecipeModifier.overclocking(this, unit, recipe, false, 1, 1,
-    //         (getCoilTier() + 2 > recipe.tier) ? 0.25 : 0.5)
-    //   这个 0.25/0.5 是 GTCEu 26.x RecipeModifier#overclocking(holder, unit, recipe,
-    //   boolean generator, double euMultiplier, double durationMultiplier, double durationFactor)
-    //   的最后一个参数 —— **「每一次超频的耗时倍率」**（euMultiplier / durationMultiplier 都是 1，
+    // ★ 2026-11-09（玩家口径：大型化学反应釜的线圈加成）：
+    //   调用 GTCEu 26.x 的 RecipeModifier#overclocking(holder, unit, recipe,
+    //   boolean generator, double euMultiplier, double durationMultiplier, double durationFactor)，
+    //   按 (getCoilTier() + 2 > recipe.tier) ? 0.25 : 0.5 传入最后一个参数 ——
+    //   这个 0.25/0.5 就是 **「每一次超频的耗时倍率」**（euMultiplier / durationMultiplier 都是 1，
     //   即不额外省电、不额外加速）：
     //     线圈等级 + 2 > 配方等级 ⇒ 每次超频耗时 ×0.25 = 无损超频（4 倍速/档）
     //     否则                   ⇒ 每次超频耗时 ×0.5  = 普通超频（2 倍速/档）
-    //   对应 GTO 自己的描述「线圈等级不低于运行的配方等级时启用无损超频」。
+    //   即「线圈等级不低于运行的配方等级时启用无损超频」。
     //   （★ 2026-11-09 修正：上一版 0.3.362 把它误读成「整单耗时的固定倍率」，本轮已改成
-    //     与 GTO 一致的「每次超频倍率」。）
+    //     「每次超频倍率」的口径。）
     //   本包 gtceu 1.4.4 的大型化学反应釜结构里只有一个「白铜线圈」位置、机器本体不读线圈
     //   （WorkableElectricMultiblockMachine），线圈纯装饰；本模组在机器注册窗口把机器类换成
     //   CoilLargeChemicalReactorMachine，并把结构 C 位放开成任意加热线圈，按上面口径超频。
@@ -1470,7 +1464,7 @@ public final class GTLModularConfig {
      * （{@link #isNanochipComplexEnabled()} / {@link #isNanochipOriginalMode()} 同款纪律）。
      *
      * <p>本方法被高频读（每次 {@code getEnergyContainer()}）：Forge 的 {@code ConfigValue.get()}
-     * 是哈希查表 + 现读缓存值，无分配、无锁竞争 ⇒ 可忽略（同 {@link #isNanochipOriginalMode()} 的取证）。
+     * 是哈希查表 + 现读缓存值，无分配、无锁竞争 ⇒ 可忽略（同 {@link #isNanochipOriginalMode()} 的读法）。
      */
     public static boolean isNanochipGridPowerEnabled() {
         try {

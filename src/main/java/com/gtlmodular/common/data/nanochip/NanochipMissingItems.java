@@ -217,14 +217,14 @@ public final class NanochipMissingItems {
      * 本包同档都有真件 {@code #gtceu:circuits/uxv|opv|max} 与 {@code kubejs:suprachronal_uxv|opv|max}。
      * <p>退役落点（逐处）：本表 4 行 + {@link NanochipCircuitComponents} 的 7 条（4 未处理 + 3 机箱）+
      * 8 条配方（4 换算 + 4 组装矩阵 R20..R23）+ 资产 + 语言键 + {@code _census/dup_audit.json} 的 retired 块。
-     * 原始数据（{@code _census/_nac_cc_raw.json} / NH javap 转储）是取证件，<b>一个字不改</b>。
+     * 原始数据（{@code _census/_nac_cc_raw.json} / NH 物品清单）<b>一个字不改</b>。
      * <p>★ <b>不要动</b> PIC 芯片阶梯（{@code ChipPikoPIC/QuantumPIC/AttoPIC/ZeptoPIC/YoctoPIC/PlanckPIC}
      * 与它们的 {@code ProcessedChip*}）—— 那是切割室的芯片阶梯，玩家明确保留。
      */
     private static void addRows() {
         // ---------------- G3 超导线材七档（CC 1200..1206）★ 本轮整组退役 ----------------
         // 玩家裁决（2026-09-18）：包内**每一档**超导线都早已存在（LuV/ZPM/UV/UHV/UEV/UIV/UXV 全档齐，
-        // 见 _census/冗余审查_2026-09-18.md §2.2 的 12 味字节码实证表），我们新造的 7 味是同档重复
+        // 见 _census/冗余审查_2026-09-18.md §2.2 的 12 味全档表），我们新造的 7 味是同档重复
         // ⇒ 材料注册整组删除（NanochipMissingMaterials），换算配方改引用包内线材。
         // 7 个包内 id 的权威清单留在 NanochipMissingMaterials.IN_PACK_SUPERCONDUCTOR_WIRES（供自检 C5 对账）。
         //

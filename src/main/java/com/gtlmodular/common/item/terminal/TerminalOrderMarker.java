@@ -12,7 +12,7 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 
 /**
- * GTO 式订单标记：不生成真实样板物品，只作为临时处理样板的隐藏产物。
+ * 订单标记：不生成真实样板物品，只作为临时处理样板的隐藏产物。
  *
  * <p>有两种形态：
  * <ul>

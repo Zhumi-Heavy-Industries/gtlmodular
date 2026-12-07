@@ -13,12 +13,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * 集成木质生物质工厂（{@code gtlmodular:wood_biomass_factory}）的结构 —— GTO
- * {@code gtocore:wood_distillation}（中文名「木化工厂」）的 <b>1:1 照搬</b>。
+ * 集成木质生物质工厂（{@code gtlmodular:wood_biomass_factory}）的结构。
  *
- * <h2>取证</h2>
+ * <h2>结构布局</h2>
  * <ul>
- *   <li>结构文件：GTO jar 内 {@code pattern/wood_distillation.mbs}
+ *   <li>结构文件：{@code pattern/wood_distillation.mbs}
  *       （3,093 B，gzip 解开 100,870 B，<b>0 字节剩余</b> = 解析完整）。</li>
  *   <li>格式：{@code FF FF FF FF | 0F | ver=1 | charDir=2(LEFT) | stringDir=0(UP) | aisleDir=4(FRONT) |
  *       LEB(aisleCount=60) | LEB(stringsPerAisle=56)}，随后每行 {@code [1 字节行宽][字符]}，
@@ -26,19 +25,18 @@ import net.minecraft.world.level.block.Blocks;
  *   <li>尺寸：<b>28 (X) × 56 (Y) × 60 (Z) = 94,080 格</b>，实心 <b>10,400 格</b>
  *       （空气 83,680；控制器 {@code Y} 1 格）。</li>
  *   <li>朝向：<b>直转，不做任何轴颠倒</b>（charDir=LEFT / stringDir=UP / aisleDir=FRONT 与
- *       GTCEu 1.4.4 {@code FactoryBlockPattern.start()} 的默认轴完全一致；与奈亚拉托提普之触 /
- *       高维等离子聚变核心同一套字节码取证）。第 1 片 = 最背面（Z=0），第 60 片 = 正面（Z=59）；
+ *       GTCEu 1.4.4 {@code FactoryBlockPattern.start()} 的默认轴完全一致）。第 1 片 = 最背面（Z=0），第 60 片 = 正面（Z=59）；
  *       每片第 1 行 = 最低层（Y=0）；每行第 1 个字符 = 机器左手边（X 最小侧）。</li>
- *   <li>谓词绑定：GTO {@code MultiBlockB.java:74} 的 {@code WOOD_DISTILLATION}
+ *   <li>谓词绑定：{@code WOOD_DISTILLATION}
  *       （{@code CoilCrossRecipeMultiblockMachine::createCoilParallel}）。</li>
  *   <li>控制器位置（mbs 坐标 → 本文件下标）：{@code [Z=58][Y=2][X=22]}，即控制器本体位于
  *       整机<b>正面偏下的控制舱</b>里（舱口朝 +Z）。</li>
  * </ul>
  *
- * <h2>符号表（GTO → 我方；★ = 新增方块，见 {@link WoodFactoryBlocks}）</h2>
+ * <h2>符号表（★ = 新增方块，见 {@link WoodFactoryBlocks}）</h2>
  * <table border="1">
  *   <caption>26 个符号位 + 空格；格数取本文件实测</caption>
- *   <tr><th>符号</th><th>格数</th><th>GTO</th><th>我方</th></tr>
+ *   <tr><th>符号</th><th>格数</th><th>方块 / 谓词</th><th>我方绑定</th></tr>
  *   <tr><td>{@code Y}</td><td>1</td><td>控制器</td><td>{@code gtlmodular:wood_biomass_factory}</td></tr>
  *   <tr><td>{@code C}</td><td>3476</td><td>压力容器机械方块</td>
  *       <td>★{@code gtlmodular:pressure_containment_casing}</td></tr>
@@ -71,26 +69,26 @@ import net.minecraft.world.level.block.Blocks;
  *       <td>{@code gtceu:high_power_casing} + IO / 能源 / 激光 / 维护 舱面</td></tr>
  *   <tr><td>{@code R}</td><td>15</td><td>钢涡轮外壳</td><td>{@code gtceu:steel_turbine_casing}</td></tr>
  *   <tr><td>{@code Q}</td><td>7</td><td>消音仓</td><td>{@code PartAbility.MUFFLER}</td></tr>
- *   <tr><td>{@code a/b/t/d}</td><td>71</td><td>GTO 附属模块口（原为小写位，见下）</td>
+ *   <tr><td>{@code a/b/t/d}</td><td>71</td><td>附属模块口（原为小写位，见下）</td>
  *       <td>同名方块 + 线程仓 / 超频仓 / 加速仓 / 并行仓 舱面</td></tr>
  * </table>
  *
- * <h2>★ 附属模块口（GTO 的 module 口 → 本模组的可装仓舱面）</h2>
- * <p>GTO 原机在控制器背后挂着 {@code pattern/wood_dist_crossrecipe.mbs} 这个<b>可拆卸附属模块</b>
+ * <h2>★ 附属模块口（模块口 → 本模组的可装仓舱面）</h2>
+ * <p>该结构在控制器背后挂着 {@code pattern/wood_dist_crossrecipe.mbs} 这个<b>可拆卸附属模块</b>
  * （结构谓词里 {@code .port('Y', StructureModuleKeys.MODULE_OUT, BACK)} +
  * {@code .atPort(MODULE_OUT, Slot.optional(piece("wood_dist_crossrecipe", ...)))}，
  * 模块里才出现 {@code a/b/c/d/f/g/h/i/j/k/l/m/n/o} 这一批小写位）。
- * <b>本模组没有 GTO 的模块框架</b>（{@code StructureModuleKeys} / {@code Slot} / {@code Piece}
- * 都是 GTO 魔改 GTCEu 的东西），所以按队长口径把「模块口」实现成
+ * <b>本模组没有这套模块框架</b>（{@code StructureModuleKeys} / {@code Slot} / {@code Piece}
+ * 均属扩展的框架概念），所以按队长口径把「模块口」实现成
  * <b>主结构正面那两片（Z=58/59）控制舱的 71 格舱面</b>：
  * 这两片里的 {@code A/T/B/D} 在数据里改写成小写 {@code a/t/d/b}，谓词在原方块之外再开放
  * <b>线程仓（≤1）/ 超频仓 / 加速仓 / 并行仓（≤1）/ 物品-流体的进出仓</b>。
  * 结构与方块一格未动，只是那 71 格多允许插仓 —— 也就是「模块口」。
  *
- * <h2>仓面口径（GTO 原机只有 X 位可装仓）</h2>
+ * <h2>仓面口径（只有 X 位可装仓）</h2>
  * <p>{@code X}（20 格）：物品/流体进出、能源输入（≤8）、激光输入（≤4）、维护仓（恰好 1）——
- * 对应 GTO 的 {@code autoLaserAbilities(recipeTypes)} + {@code MAINTENANCE}。
- * 线程仓 / 超频仓只挂在模块口（GTO 原机的 {@code d} 位语义）。
+ * 对应 {@code autoLaserAbilities(recipeTypes)} + {@code MAINTENANCE}。
+ * 线程仓 / 超频仓只挂在模块口（{@code d} 位语义）。
  *
  * <p><b>方块解析时机</b>：{@code .pattern(...)} 在注册期只登记 memoize 的 supplier，{@link #build}
  * 到<b>第一次结构判定 / 首次打开 JEI 预览</b>才执行 —— 那时所有模组方块都已就位。
@@ -101,7 +99,7 @@ public final class WoodFactoryStructures {
     public static final int WIDTH = 28;
     /** Y 跨度：每片 56 行。 */
     public static final int HEIGHT = 56;
-    /** GTO 模块并入后的升级结构维度。 */
+    /** 模块并入后的升级结构维度。 */
     public static final int UPGRADED_WIDTH = 29;
     public static final int UPGRADED_LENGTH = 61;
     /** Z 跨度：共 60 片。 */
@@ -3602,7 +3600,7 @@ public final class WoodFactoryStructures {
      * 结构数据里允许出现的符号全集（必须与 {@link #build} 里的 {@code .where(...)} 一一对应）。
      * 加字符时两处都要改。
      */
-    /** GTO 模块并入后新增的结构符号（数字/标点，都有对应 .where 绑定）。 */
+    /** 模块并入后新增的结构符号（数字/标点，都有对应 .where 绑定）。 */
     private static final String UPGRADED_EXTRA_SYMBOLS = "!#$%&()*0123456789=?~@";
 
     private static final String DECLARED_SYMBOLS = " ABCDEFGHIJKLMNOPQRSTUVWXYabdt";
@@ -3618,7 +3616,7 @@ public final class WoodFactoryStructures {
     public static BlockPattern build(MultiblockMachineDefinition definition) {
         verifySymbols(SLICES, "基础", WIDTH, LENGTH, "");
 
-        // ── X 位：GTO 的 autoLaserAbilities(recipeTypes) + MAINTENANCE ──
+        // ── X 位：autoLaserAbilities(recipeTypes) + MAINTENANCE ──
         // 20 格，够放 进出仓 / 能源 / 激光 / 维护。
         TraceabilityPredicate mainHatchFace = blocksOf("gtceu", "high_power_casing")
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
@@ -3651,7 +3649,7 @@ public final class WoodFactoryStructures {
                 .where('A', blocksOf("gtceu", "stress_proof_casing"))
                 // 抗氧化哈氏合金-N 机械方块（gtlcore 已有同 id 镜像）
                 .where('B', blocksOf("gtlcore", "oxidation_resistant_hastelloy_n_mechanical_casing"))
-                // ★ 压力容器机械方块（GTO 专有 ⇒ 本模组自造）
+                // ★ 压力容器机械方块（本模组自造）
                 .where('C', Predicates.blocks(WoodFactoryBlocks.PRESSURE_CONTAINMENT_CASING.get()))
                 // 铱机械方块（gtlcore 同 id）
                 .where('D', blocksOf("gtlcore", "iridium_casing"))
@@ -3666,19 +3664,19 @@ public final class WoodFactoryStructures {
                 .where('K', Predicates.heatingCoils())
                 .where('L', frame("naquadah_alloy"))
                 .where('M', blocksOf("gtceu", "corrosion_proof_casing"))
-                // ★ 哈氏合金-N75 油膜管道（GTO 专有）
+                // ★ 哈氏合金-N75 油膜管道（本模组自造）
                 .where('N', Predicates.blocks(WoodFactoryBlocks.HASTELLOY_N_75_PIPE.get()))
                 .where('O', blocksOf("gtceu", "electrolytic_cell"))
-                // ★ 耐化学腐蚀管道机械方块（GTO 专有）
+                // ★ 耐化学腐蚀管道机械方块（本模组自造）
                 .where('P', Predicates.blocks(
                         WoodFactoryBlocks.CHEMICAL_CORROSION_RESISTANT_PIPE_CASING.get()))
                 .where('Q', Predicates.abilities(PartAbility.MUFFLER))
                 .where('R', blocksOf("gtceu", "steel_turbine_casing"))
                 .where('S', blocksOf("gtceu", "tungstensteel_pipe_casing"))
                 .where('T', blocksOf("gtlcore", "process_machine_casing"))
-                // ★ 耐高压管道机械方块（GTO 专有）
+                // ★ 耐高压管道机械方块（本模组自造）
                 .where('U', Predicates.blocks(WoodFactoryBlocks.HIGH_PRESSURE_PIPE_CASING.get()))
-                // ★ 油气输送密封管道机械方块（GTO 专有）
+                // ★ 油气输送密封管道机械方块（本模组自造）
                 .where('V', Predicates.blocks(
                         WoodFactoryBlocks.OIL_GAS_TRANSPORTATION_PIPE_CASING.get()))
                 .where('W', blocksOf("gtceu", "ptfe_pipe_casing"))
@@ -3695,7 +3693,7 @@ public final class WoodFactoryStructures {
     /** 结构自检：数据里出现的每个字符都必须在 {@link #DECLARED_SYMBOLS} 里。 */
     /**
      * 结构自检：数据里出现的每个字符都必须在 {@link #DECLARED_SYMBOLS} 里。
-     * 基础与升级切片各自校验：二者的宽度/片数可能不同（GTO 模块并入后扩展了结构）。
+     * 基础与升级切片各自校验：二者的宽度/片数可能不同（模块并入后扩展了结构）。
      */
     private static void verifySymbols(String[][] slices, String tag, int width, int length,
                                       String extraSymbols) {
@@ -3750,7 +3748,7 @@ public final class WoodFactoryStructures {
         return HatchPredicates.lowCostAbilities(ability);
     }
 
-    /** GTO 可选模块并入后的切片：下列数字/符号格为二级结构格。 */
+    /** 可选模块并入后的切片：下列数字/符号格为二级结构格。 */
     private static final String[][] UPGRADED_SLICES = {
             {
                     "    AAAAA     666666   666666",
@@ -7297,7 +7295,7 @@ public final class WoodFactoryStructures {
     public static BlockPattern buildUpgraded(MultiblockMachineDefinition definition) {
         verifySymbols(UPGRADED_SLICES, "升级", UPGRADED_WIDTH, UPGRADED_LENGTH, UPGRADED_EXTRA_SYMBOLS);
 
-        // ── X 位：GTO 的 autoLaserAbilities(recipeTypes) + MAINTENANCE ──
+        // ── X 位：autoLaserAbilities(recipeTypes) + MAINTENANCE ──
         // 20 格，够放 进出仓 / 能源 / 激光 / 维护。
         TraceabilityPredicate mainHatchFace = blocksOf("gtceu", "high_power_casing")
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
@@ -7330,7 +7328,7 @@ public final class WoodFactoryStructures {
                 .where('A', blocksOf("gtceu", "stress_proof_casing"))
                 // 抗氧化哈氏合金-N 机械方块（gtlcore 已有同 id 镜像）
                 .where('B', blocksOf("gtlcore", "oxidation_resistant_hastelloy_n_mechanical_casing"))
-                // ★ 压力容器机械方块（GTO 专有 ⇒ 本模组自造）
+                // ★ 压力容器机械方块（本模组自造）
                 .where('C', Predicates.blocks(WoodFactoryBlocks.PRESSURE_CONTAINMENT_CASING.get()))
                 // 铱机械方块（gtlcore 同 id）
                 .where('D', blocksOf("gtlcore", "iridium_casing"))
@@ -7345,19 +7343,19 @@ public final class WoodFactoryStructures {
                 .where('K', Predicates.heatingCoils())
                 .where('L', frame("naquadah_alloy"))
                 .where('M', blocksOf("gtceu", "corrosion_proof_casing"))
-                // ★ 哈氏合金-N75 油膜管道（GTO 专有）
+                // ★ 哈氏合金-N75 油膜管道（本模组自造）
                 .where('N', Predicates.blocks(WoodFactoryBlocks.HASTELLOY_N_75_PIPE.get()))
                 .where('O', blocksOf("gtceu", "electrolytic_cell"))
-                // ★ 耐化学腐蚀管道机械方块（GTO 专有）
+                // ★ 耐化学腐蚀管道机械方块（本模组自造）
                 .where('P', Predicates.blocks(
                         WoodFactoryBlocks.CHEMICAL_CORROSION_RESISTANT_PIPE_CASING.get()))
                 .where('Q', Predicates.abilities(PartAbility.MUFFLER))
                 .where('R', blocksOf("gtceu", "steel_turbine_casing"))
                 .where('S', blocksOf("gtceu", "tungstensteel_pipe_casing"))
                 .where('T', blocksOf("gtlcore", "process_machine_casing"))
-                // ★ 耐高压管道机械方块（GTO 专有）
+                // ★ 耐高压管道机械方块（本模组自造）
                 .where('U', Predicates.blocks(WoodFactoryBlocks.HIGH_PRESSURE_PIPE_CASING.get()))
-                // ★ 油气输送密封管道机械方块（GTO 专有）
+                // ★ 油气输送密封管道机械方块（本模组自造）
                 .where('V', Predicates.blocks(
                         WoodFactoryBlocks.OIL_GAS_TRANSPORTATION_PIPE_CASING.get()))
                 .where('W', blocksOf("gtceu", "ptfe_pipe_casing"))

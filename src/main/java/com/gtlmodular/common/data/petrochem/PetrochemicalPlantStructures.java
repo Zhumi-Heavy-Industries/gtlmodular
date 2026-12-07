@@ -14,12 +14,11 @@ import net.minecraft.world.level.block.Blocks;
 
 
 /**
- * 集成石油化工处理工厂（{@code gtlmodular:petrochemical_plant}）的结构 —— GTO
- * {@code gtocore:petrochemical_plant}（中文名「石化工厂」）的 <b>1:1 照搬</b>。
+ * 集成石油化工处理工厂（{@code gtlmodular:petrochemical_plant}）的结构（旧名「石化工厂」）。
  *
- * <h2>取证</h2>
+ * <h2>结构布局</h2>
  * <ul>
- *   <li>结构文件：GTO jar 内 {@code pattern/petrochemical_plant.mbs}
+ *   <li>结构文件：{@code pattern/petrochemical_plant.mbs}
  *       （4,068 B，gzip 解开 117,075 B，<b>0 字节剩余</b> = 解析完整）。</li>
  *   <li>格式：{@code FF FF FF FF | 0F | ver=1 | charDir=2(LEFT) | stringDir=0(UP) | aisleDir=4(FRONT) |
  *       LEB(aisleCount=65) | LEB(stringsPerAisle=60)}，随后每行 {@code [1 字节行宽][字符]}；
@@ -29,16 +28,16 @@ import net.minecraft.world.level.block.Blocks;
  *   <li>朝向：直转（charDir=LEFT / stringDir=UP / aisleDir=FRONT 与 GTCEu 1.4.4
  *       {@code FactoryBlockPattern.start()} 默认轴完全一致）。第 1 片 = 最背面（Z=0），
  *       第 65 片 = 正面（Z=64）；每片第 1 行 = 最低层（Y=0）；每行第 1 个字符 = 机器左手边。</li>
- *   <li>谓词绑定：GTO {@code MultiBlockA.java:162} 的 {@code PETROCHEMICAL_PLANT}
+ *   <li>谓词绑定：{@code PETROCHEMICAL_PLANT}
  *       （{@code CoilCrossRecipeMultiblockMachine::createCoilParallel}）。</li>
  *   <li>控制器位置（mbs 坐标 → 本文件下标）：{@code [Z=64][Y=3][X=22]}，即控制器本体嵌在
  *       整机<b>正面偏下（Y=3）的 5×5 计算机舱</b>里，舱口朝 +Z。</li>
  * </ul>
  *
- * <h2>符号表（GTO → 我方；★ = 新增方块，见 {@link PetrochemBlocks}；✚ = 木化工厂那轮已造）</h2>
+ * <h2>符号表（★ = 新增方块，见 {@link PetrochemBlocks}；✚ = 木化工厂那轮已造）</h2>
  * <table border="1">
  *   <caption>29 个符号位 + 空格；格数取本文件实测</caption>
- *   <tr><th>符号</th><th>格数</th><th>GTO</th><th>我方</th></tr>
+ *   <tr><th>符号</th><th>格数</th><th>方块 / 谓词</th><th>我方绑定</th></tr>
  *   <tr><td>{@code U}</td><td>1</td><td>控制器</td><td>{@code gtlmodular:petrochemical_plant}</td></tr>
  *   <tr><td>{@code I}</td><td>2552</td><td>水密外壳（GCYM）</td><td>{@code gtceu:watertight_casing}</td></tr>
  *   <tr><td>{@code A}</td><td>2438</td><td>应力结构外壳（GCYM）</td><td>{@code gtceu:stress_proof_casing}</td></tr>
@@ -78,22 +77,21 @@ import net.minecraft.world.level.block.Blocks;
  *   <tr><td>{@code ]}</td><td>6</td><td>聚四氟乙烯管道外壳</td><td>{@code gtceu:ptfe_pipe_casing}</td></tr>
  * </table>
  *
- * <h2>✚ 附属模块（GTO 的 module 口 → 本模组的可装仓舱面）</h2>
- * <p>GTO 原机在控制器背后挂 {@code pattern/petrochem_crossrecipe.mbs} 这个<b>可拆可叠</b>的
+ * <h2>✚ 附属模块（模块口 → 本模组的可装仓舱面）</h2>
+ * <p>原结构在控制器背后挂 {@code pattern/petrochem_crossrecipe.mbs} 这个<b>可拆可叠</b>的
  * 「多线程扩展段」（结构谓词 {@code .port('U', StructureModuleKeys.EXT_OUT, BACK)} +
  * {@code .atPort(EXT_OUT, Slot.optional(piece("petrochem_crossrecipe", ...).port('@', EXT_IN, FRONT))
  * .count(PETROCHEMICAL_PLANT_EXTENSION))}；工具提示写「搭建后可在其外壳上安装线程仓与超频仓」）。
- * <b>本模组没有 GTO 的模块框架</b>（{@code StructureModuleKeys} / {@code Slot} / {@code Piece} 都是 GTO
- * 魔改 GTCEu 的东西），所以按队长口径把「模块口」实现成 <b>主结构正面那 26 格 {@code H} 舱面</b>：
+ * <b>本模组没有这套模块框架</b>（{@code StructureModuleKeys} / {@code Slot} / {@code Piece} 均属
+ * 扩展的框架概念），所以按队长口径把「模块口」实现成 <b>主结构正面那 26 格 {@code H} 舱面</b>：
  * 方块一格未动，只是这 26 格在原谓词（高能机壳 ≥5 + 激光 + 加速仓）之外再开放
  * <b>物品/流体进出仓、能源输入、维护仓、线程仓（≤1）、超频仓、并行仓（≤1）</b>。
  *
- * <h2>与上游的已知偏差</h2>
+ * <h2>已知偏差</h2>
  * <ul>
- *   <li>附属模块子结构（{@code petrochem_crossrecipe.mbs}，29×51×65）不移植，见上。</li>
- *   <li>{@code N} 位 GTO 用 <b>不锈钢 GC4</b> 框架（{@code GTOMaterials.StainlessSteelGC4}），
- *       该材料是 GTOCore 独有、本包（gtceu 1.4.4 + gtlcore + gtladditions + Enhancedcore）没有，
- *       退回 {@code gtceu:stainless_steel_frame}（同族、同形状）。</li>
+ *   <li>附属模块子结构（{@code petrochem_crossrecipe.mbs}，29×51×65）本包不实现，见上。</li>
+ *   <li>{@code N} 位需要 <b>不锈钢 GC4</b> 框架，该材料本包（gtceu 1.4.4 + gtlcore + gtladditions
+ *       + Enhancedcore）没有，退回 {@code gtceu:stainless_steel_frame}（同族、同形状）。</li>
  * </ul>
  */
 public final class PetrochemicalPlantStructures {
@@ -103,7 +101,7 @@ public final class PetrochemicalPlantStructures {
     public static final int WIDTH = 28;
     /** Y 跨度：每片 60 行。 */
     public static final int HEIGHT = 60;
-    /** GTO 模块并入后的升级结构维度。 */
+    /** 模块并入后的升级结构维度。 */
     public static final int UPGRADED_WIDTH = 29;
     public static final int UPGRADED_LENGTH = 65;
     /** Z 跨度：共 65 片。 */
@@ -4150,7 +4148,7 @@ public final class PetrochemicalPlantStructures {
             },
     };
     /** 结构数据里允许出现的符号全集（必须与 {@link #build} 里的 {@code .where(...)} 一一对应）。 */
-    /** GTO 模块并入后新增的结构符号（数字/标点，都有对应 .where 绑定）。 */
+    /** 模块并入后新增的结构符号（数字/标点，都有对应 .where 绑定）。 */
     private static final String UPGRADED_EXTRA_SYMBOLS = "!#$%&()*0123456789=?~@";
 
     private static final String DECLARED_SYMBOLS = " ABCDEFGHIJKLMNOPRSTUVWXYZ[]^r";
@@ -4163,7 +4161,7 @@ public final class PetrochemicalPlantStructures {
      * 所以<b>直填，不重排</b>。 */
     public static BlockPattern build(MultiblockMachineDefinition definition) {
         verifySymbols(SLICES, "基础", WIDTH, LENGTH, "");
-        // ── 附属模块口：线程仓 / 超频仓 / 加速仓 / 并行仓（GTO 模块 'd'/'c' 位的语义）──
+        // ── 附属模块口：线程仓 / 超频仓 / 加速仓 / 并行仓（模块 'd'/'c' 位的语义）──
         TraceabilityPredicate moduleHatches =
                 ability(com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH)
                         .setMaxGlobalLimited(1)
@@ -4171,7 +4169,7 @@ public final class PetrochemicalPlantStructures {
                         .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate())
                         .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1).setPreviewCount(1));
 
-        // ── 主结构正面舱面（GTO 的 autoLaserAbilities + MAINTENANCE + 附属模块口）──
+        // ── 主结构正面舱面（autoLaserAbilities + MAINTENANCE + 附属模块口）──
         TraceabilityPredicate hatchFace = blocksOf("gtceu", "high_power_casing").setMinGlobalLimited(5)
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
                 .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))
@@ -4222,7 +4220,7 @@ public final class PetrochemicalPlantStructures {
     /** 结构自检：数据里出现的每个字符都必须在 {@link #DECLARED_SYMBOLS} 里。 */
     /**
      * 结构自检：数据里出现的每个字符都必须在 {@link #DECLARED_SYMBOLS} 里。
-     * 基础与升级切片各自校验：二者的宽度/片数可能不同（GTO 模块并入后扩展了结构）。
+     * 基础与升级切片各自校验：二者的宽度/片数可能不同（模块并入后扩展了结构）。
      */
     private static void verifySymbols(String[][] slices, String tag, int width, int length,
                                       String extraSymbols) {
@@ -4277,7 +4275,7 @@ public final class PetrochemicalPlantStructures {
         return HatchPredicates.lowCostAbilities(ability);
     }
 
-    /** GTO 的 {@code GTOPredicates.light()} = GT 灯全集（{@code GTBlocks.LAMPS}）；为空时 any()。 */
+    /** 灯谓词 = GT 灯全集（{@code GTBlocks.LAMPS}）；为空时 any()。 */
     private static TraceabilityPredicate lights() {
         TraceabilityPredicate predicate = null;
         for (com.tterrag.registrate.util.entry.BlockEntry<com.gregtechceu.gtceu.common.block.LampBlock> lamp
@@ -4292,7 +4290,7 @@ public final class PetrochemicalPlantStructures {
         return predicate;
     }
 
-    /** GTO 可选模块并入后的切片：下列数字/符号格为二级结构格。 */
+    /** 可选模块并入后的切片：下列数字/符号格为二级结构格。 */
     private static final String[][] UPGRADED_SLICES = {
             {
                     "AAAAAAAAAAAAAAA 44AAAAAAAAA44",
@@ -8330,7 +8328,7 @@ public final class PetrochemicalPlantStructures {
 
     public static BlockPattern buildUpgraded(MultiblockMachineDefinition definition) {
         verifySymbols(UPGRADED_SLICES, "升级", UPGRADED_WIDTH, UPGRADED_LENGTH, UPGRADED_EXTRA_SYMBOLS);
-        // ── 附属模块口：线程仓 / 超频仓 / 加速仓 / 并行仓（GTO 模块 'd'/'c' 位的语义）──
+        // ── 附属模块口：线程仓 / 超频仓 / 加速仓 / 并行仓（模块 'd'/'c' 位的语义）──
         TraceabilityPredicate moduleHatches =
                 ability(com.gtlmodular.common.data.thread.ThreadHatchMachines.THREAD_HATCH)
                         .setMaxGlobalLimited(1)
@@ -8338,7 +8336,7 @@ public final class PetrochemicalPlantStructures {
                         .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate())
                         .or(ability(PartAbility.PARALLEL_HATCH).setMaxGlobalLimited(1).setPreviewCount(1));
 
-        // ── 主结构正面舱面（GTO 的 autoLaserAbilities + MAINTENANCE + 附属模块口）──
+        // ── 主结构正面舱面（autoLaserAbilities + MAINTENANCE + 附属模块口）──
         TraceabilityPredicate hatchFace = blocksOf("gtceu", "high_power_casing").setMinGlobalLimited(5)
                 .or(ability(PartAbility.IMPORT_ITEMS).setPreviewCount(1))
                 .or(ability(PartAbility.EXPORT_ITEMS).setPreviewCount(1))

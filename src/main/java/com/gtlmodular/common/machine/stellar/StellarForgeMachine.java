@@ -21,12 +21,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * 恒星炎炀锻炉（{@code gtceu:stellar_forge}）的机器类 —— 把 GTO {@code StellarForgeMachine} 的
- * <b>运行模式</b>搬到本包（结构/配方表/换壳仍走 gtlcore 原机的那一套）。
+ * 恒星炎炀锻炉（{@code gtceu:stellar_forge}）的机器类。
  *
- * <h2>来源与口径</h2>
- * <p>GTO 源码：{@code gtocore/common/machine/multiblock/electric/StellarForgeMachine.java}
- * （{@code gtocore-forge-1.20.1-26.10.1.jar} 字节码同形）。它的三条可见机制：
+ * <h2>运行口径</h2>
+ * <p>三条机制：
  * <ol>
  *   <li><b>配方等级不受能源仓限制</b>：{@code onStructureFormed()} 里把 {@code tier} 从
  *       「能源仓电压档」改成「恒星热力容器（SCTier）档 → 12/13/14（UXV/OpV/MAX）}」。</li>
@@ -44,10 +42,10 @@ import java.util.List;
  * 玩家在那一页点选配方表即可；切换走 {@code WorkableMultiblockMachine#setActiveRecipeType(int)}
  * （字段 {@code activeRecipeType} 自带 {@code @Persisted}，存盘/重进保留）。
  *
- * <p><b>不移植的部分</b>：GTO 的「魔法模块」（{@code ManaTrait} / {@code MAGIC_MODULE} 结构件 /
+ * <p><b>未实现的部分</b>：魔法模块（{@code ManaTrait} / {@code MAGIC_MODULE} 结构件 /
  * 内部压力显示）—— 玩家已明确「不用管它的模块」。
  *
- * <p><b>持久化</b>：GTO 的 {@code consecutiveRecipes} 用 {@code @SaveToDisk} 存盘；本类只放内存
+ * <p><b>持久化</b>：{@code consecutiveRecipes} 只放内存
  * （拆结构 / 掉线重进会从 0 重新计）。
  */
 public class StellarForgeMachine extends TierCasingMachine implements IExplosionMachine {
@@ -55,7 +53,7 @@ public class StellarForgeMachine extends TierCasingMachine implements IExplosion
     /** 爆炸威力（GTCEu {@code Level#explode} 的 power；TNT = 4）。 */
     private static final float EXPLOSION_POWER = 20.0F;
 
-    /** 连续配方计数：>1 的配方时长减半（与 GTO {@code consecutiveRecipes} 同义）。 */
+    /** 连续配方计数：>1 的配方时长减半。 */
     private int consecutiveRecipes;
 
     /** 爆炸只触发一次，避免 doExplosion 之后同 tick 又被 WAITING 重入。 */
@@ -74,7 +72,7 @@ public class StellarForgeMachine extends TierCasingMachine implements IExplosion
     @Override
     public void onStructureFormed() {
         super.onStructureFormed();
-        // 覆盖父类的「能源仓决定 tier」：改为 SCTier 档位决定（GTO: 3→MAX(14) / 2→OpV(13) / 其余→UXV(12)）。
+        // 覆盖父类的「能源仓决定 tier」：改为 SCTier 档位决定（3→MAX(14) / 2→OpV(13) / 其余→UXV(12)）。
         this.tier = switch (this.getCasingTier()) {
             case 3 -> GTValues.MAX;
             case 2 -> GTValues.OpV;

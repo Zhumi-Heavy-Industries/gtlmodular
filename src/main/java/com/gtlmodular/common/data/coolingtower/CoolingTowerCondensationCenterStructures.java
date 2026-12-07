@@ -17,7 +17,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 /**
  * 「冷却塔冷凝中枢」的结构 —— 从存档 {@code 琪露诺} 里实际建好的冷却塔 <b>1:1 导出</b>。
  *
- * <h2>结构来源（取证）</h2>
+ * <h2>结构来源</h2>
  * <ul>
  *   <li>存档：{@code saves/琪露诺/data/buildinggadgets2.dat}（Building Gadgets 2 复制记录，
  *       13×16×16，{@code statelist} 3328 格 / 非空气 1094 格）。</li>
@@ -350,7 +350,7 @@ public final class CoolingTowerCondensationCenterStructures {
                 .or(Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1))
                 .or(Predicates.abilities(PartAbility.INPUT_LASER).setMaxGlobalLimited(1))
                 .or(Predicates.abilities(ThreadHatchMachines.THREAD_HATCH).setMaxGlobalLimited(1))
-                // 超频仓 17 档（对齐 GTO）：全局 1 台，现读其 S/E 取代普通超频。
+                // 超频仓 17 档：全局 1 台，现读其 S/E 取代普通超频。
                 .or(OverclockHatches.predicate())
                 .or(com.gtlmodular.common.data.fuel.AccelerateHatches.predicate());
 

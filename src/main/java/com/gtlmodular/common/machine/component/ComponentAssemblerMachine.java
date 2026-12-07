@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * GTO「部件组装机」——基础机与大型机已合并为一台，靠结构升级切换形态：
+ * 部件组装机 ——基础机与大型机已合并为一台，靠结构升级切换形态：
  * <ul>
  *   <li>1 级：BASE 本体 7×5×5，2 线程，{@code CATier ≤ IV}；</li>
  *   <li>2 级：本体 + ASSEMBLY 扩展 29×6×13，4 线程，{@code CATier ≤ UV}，允许激光仓。</li>
@@ -56,7 +56,7 @@ public class ComponentAssemblerMachine extends WorkableElectricMultiblockMachine
     }
 
 
-    /** 部件装配配方写在 {@code data} 里的外壳等级键（GTO / gtlcore 同款键名）。 */
+    /** 部件装配配方写在 {@code data} 里的外壳等级键（与既有机器同款键名）。 */
     public static final String RECIPE_TIER_KEY = "CATier";
 
     public ComponentAssemblerMachine(IMachineBlockEntity holder,

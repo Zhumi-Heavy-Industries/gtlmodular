@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * ★ <b>超频仓</b>（{@code gtlmodular:overclock_hatch_*}）—— 把机器超频的「时间倍率」调到更激进的值。
  *
- * <p>对应 GTO {@code gtocore:overclock_hatch_*}：每升一档仍使用 4 倍功率，但耗时倍率由仓决定：
+ * <p>每升一档仍使用 4 倍功率，但耗时倍率由仓决定：
  * {@code durationFactor = 100 / (tier - 6) / 100}。UV=0.50、UEV=0.25（无损）、MAX=0.125（越超越省电）。
  *
  * <p>本仓只回答「时间倍率」，真正的超频执行交给 {@link OverclockProfiles#apply}
@@ -44,10 +44,10 @@ public class OverclockHatchPartMachine extends TieredPartMachine implements IMul
     /**
      * 某档的耗时倍率。
      *
-     * <p>GTO 原式是 {@code 1/(tier-6)}（UV=0.5、UEV=0.25、MAX=0.125）。
-     * 但 GTCEu 的有损超频默认就是 ×0.5（比 GTO 的 ×0.55 快），若 UV 也取 0.5 则装了等于没装
+     * <p>基准式是 {@code 1/(tier-6)}（UV=0.5、UEV=0.25、MAX=0.125）。
+     * 但 GTCEu 的有损超频默认就是 ×0.5（比 ×0.55 快），若 UV 也取 0.5 则装了等于没装
      * ⇒ <b>UV 特例取 0.45</b>，保证在 GTCEu 有损超频上也有提升。
-     * 其余档位保持 GTO 原值（都比 0.5 更小，本身就是提升）。
+     * 其余档位保持原值（都比 0.5 更小，本身就是提升）。
      *
      * @param tier 电压档位（UV=8 … MAX=14）
      */
@@ -68,7 +68,7 @@ public class OverclockHatchPartMachine extends TieredPartMachine implements IMul
     // 界面 / 提示
     // ------------------------------------------------------------------
 
-    /** 与 GTO 对齐：加速/超频仓不可被多台多方块共享。 */
+    /** 加速/超频仓不可被多台多方块共享。 */
     @Override
     public boolean canShared() {
         return false;

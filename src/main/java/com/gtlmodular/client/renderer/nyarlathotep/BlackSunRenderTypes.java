@@ -16,7 +16,7 @@ import java.util.Objects;
  * <p>0.3.332/333 试过「core + glow 两遍 / 两个 shader」，实机都只剩黑球（彩色那一遍没出来）。
  * 0.3.334 回到 0.3.331 验证过「能画出来」的单遍普通 alpha：
  * 黑核 alpha 固定 1（不乘 Intensity/vertexColor），彩色用高 alpha 直接盖上去；
- * 调色板仍是 GTO 星云 palette + 1.65 饱和，所以颜色是亮的。
+ * 调色板仍是星云 palette + 1.65 饱和，所以颜色是亮的。
  */
 @OnlyIn(Dist.CLIENT)
 public final class BlackSunRenderTypes extends RenderType {

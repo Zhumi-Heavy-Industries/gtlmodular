@@ -19,7 +19,7 @@ import org.gtlcore.gtlcore.common.machine.multiblock.part.maintenance.IAutoConfi
  *       在 {@code setupRecipe} / 引擎 {@code modifyRecipe} 里后乘一次 {@code percentage/100}。</li>
  * </ul>
  * 两者同时装 ⇒ 先乘维护舱再乘加速舱 ⇒ <b>倍率相乘</b>（例 0.2 × 0.24 = 0.048），
- * 相当于两个舱的加速叠加，既不符合任一舱的面板读数，也违背 GTO「同类加速只取一份」的口径。
+ * 相当于两个舱的加速叠加，既不符合任一舱的面板读数，也违背「同类加速只取一份」的口径。
  *
  * <h2>口径</h2>
  * <p>加速效果 = 时长倍率（越小越快）。同结构内两个舱都在时：

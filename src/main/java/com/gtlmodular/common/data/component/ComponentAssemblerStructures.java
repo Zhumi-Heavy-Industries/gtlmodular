@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * GTO「部件组装机」合并后的唯一结构：本体 + ASSEMBLY 扩展合体，29×6×13。
+ * 「部件组装机」合并后的唯一结构：本体 + ASSEMBLY 扩展合体，29×6×13。
  *
  * <p>控制器在正面底部正中；BASE 本体（原基础机的 7×5×5）嵌在扩展正面中央的凹槽
  * （x 11..17、y 0..4、z 1..5，控制器在 z=1）。结构升级 1 级只检查 BASE 格
@@ -29,10 +29,10 @@ import java.util.List;
  * <p>扩展段的舱面位 {@code Q} 与激光位 {@code L} 用<b>无计数</b>谓词，
  * 以满足 Add 3.6.2 对二级格 "不能是控制器或计数部件" 的硬约束。
  *
- * <p>方块按 GTO 原结构的符号映射；GTO 专属方块里只有
+ * <p>方块按结构符号映射；专属方块里只有
  * {@code TITANIUM_NITRIDE_CERAMIC_IMPACT_RESISTANT_MECHANICAL_BLOCK}（原符号 {@code l}、现二级位 {@code L}）在包里没有，
  * 按需求替换成 GTCEu 的「激光安全机械方块」（{@code gtceu:laser_safe_engraving_casing}）。
- * 其余 GTO 方块（multifunctional / process / oxidation-resistant hastelloy N）在本包由 gtlcore 提供，
+ * 其余方块（multifunctional / process / oxidation-resistant hastelloy N）在本包由 gtlcore 提供，
  * 按 id 取；取不到时回落到钢制机壳。
  */
 final class ComponentAssemblerStructures {
@@ -111,7 +111,7 @@ final class ComponentAssemblerStructures {
 
         return pattern
                 .where('S', Predicates.controller(Predicates.blocks(definition.get())))
-                // GTO 本体
+                // 本体
                 .where('A', steel)
                 .where('a', hatchable)
                 .where('C', Predicates.blocks(GTBlocks.CASING_GRATE.get()))

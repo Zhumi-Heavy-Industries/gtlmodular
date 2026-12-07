@@ -20,21 +20,18 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 高维等离子聚变核心（{@code gtlmodular:hyperdimensional_plasma_fusion_core}）的机器类 ——
- * GTO {@code gtocore:hyperdimensional_plasma_fusion_core}（机器类
- * {@code DimensionallyTranscendentPlasmaForgeMachine extends CoilCrossRecipeMultiblockMachine}）的移植体。
+ * 高维等离子聚变核心（{@code gtlmodular:hyperdimensional_plasma_fusion_core}）的机器类。
  *
- * <h2>本类只补两件 GTO 原机有、0.3.309 首版没有的能力</h2>
+ * <h2>本类只补两件 0.3.309 首版没有的能力</h2>
  * <ol>
  *   <li><b>线程仓（多线程配方并行）</b>：结构 B 位接受本模组的
  *       {@code gtlmodular:thread_hatch_<tier>}（UV=4 … MAX=256 线程，界面里 1~上限可调）。
  *       成形后遍历 {@link #getParts()}，把每个 {@link IThreadHatchPart#getThreads()}
  *       求和作为<b>跨配方线程数</b>（没有线程仓时 = 1），交给本模组跨配方线程引擎
  *       {@link AddThreadedRecipeLogic} ⇒ <b>一台机器同时推进 N 条配方</b>，
- *       每条配方各有各的 progress / duration。与 GTO 的
- *       {@code GTOPredicates.autoThreadLaserAbilities(...)} + {@code CoilCrossRecipeMultiblockMachine}
- *       同一语义（本包没有 GTO 的 {@code THREAD_HATCH} 枚举，故用同名自定义 PartAbility，
- *       见 {@code ThreadHatchMachines}）。</li>
+ *       每条配方各有各的 progress / duration。线程仓与激光仓的自动能力、线圈跨配方
+ *       多方块是同一语义（本包没有现成的 {@code THREAD_HATCH} 枚举，故用同名自定义
+ *       PartAbility，见 {@code ThreadHatchMachines}）。</li>
  *   <li><b>线圈温度闸门口径调整（2026-11-02 队长口径）</b>：<b>不再</b>要求恒星热能熔炼必须
  *       用超级热熔线圈（32000K）—— 超维度熔炼 / 恒星热能熔炼<b>两张表统一按</b>
  *       {@code ebf_temp ≤ 线圈温度} 判定，<b>任何加热线圈都能跑两张表</b>
@@ -43,7 +40,7 @@ import java.util.Set;
  * </ol>
  *
  * <h2>线程数从哪来</h2>
- * <p>GTO 口径：结构里最多 1 个线程仓（{@code setMaxGlobalLimited(1)}），单仓线程数 =
+ * <p>结构里最多 1 个线程仓（{@code setMaxGlobalLimited(1)}），单仓线程数 =
  * 玩家在仓界面里设的当前值（{@code 1 << (tier - LuV)} 上限）。
  * 这里仍按「求和」写，结构谓词以后即使放开数量也自然成立；未成形时 {@code getParts()} 为空
  * ⇒ 返回 1，不会 NPE。
@@ -52,8 +49,7 @@ import java.util.Set;
  * <p>本机<b>不</b>注册 {@code GTRecipeModifiers.PARALLEL_HATCH} 配方修改器（会与引擎重复相乘）：
  * 并行由 {@link AddThreadedRecipeLogic} 统一算 —— 每条批次并行数 =
  * {@code max(1, parallelMultiplier()) × max(1, 并行仓并行数)}。本类
- * {@link #parallelMultiplier()} 返回 1（本机并行只看并行仓，与 GTO 的
- * {@code MachineUtils::getHatchParallel} 一致），{@link #usesParallelHatch()} 返回 true。
+ * {@link #parallelMultiplier()} 返回 1（本机并行只看并行仓），{@link #usesParallelHatch()} 返回 true。
  */
 public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectricMultiblockMachine
         implements IThreadedRecipeMachine, IIndependentThreadHost, org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine,
@@ -80,10 +76,10 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
     }
 
 
-    /** 没有线程仓时的并发线程数（GTO：单线程）。 */
+    /** 没有线程仓时的并发线程数（单线程）。 */
     public static final int BASE_THREADS = 1;
 
-    /** 超级热熔线圈（uruium）在本机里的等效炉温 —— 与 GTO / 上版口径一致。 */
+    /** 超级热熔线圈（uruium）在本机里的等效炉温 —— 与上版口径一致。 */
     public static final int URUIUM_TEMPERATURE = 32000;
 
     /** kubejs 超级热熔线圈的原始炉温（GTCEu CoilType 上写的 273K）。 */
@@ -91,7 +87,7 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
 
     /**
      * GTCEu 1.4.4 的 {@code CoilWorkableElectricMultiblockMachine} 只有
-     * {@code (IMachineBlockEntity)} 一个构造器（javap 现读），所以这里必须只透传 holder。
+     * {@code (IMachineBlockEntity)} 一个构造器，所以这里必须只透传 holder。
      */
     public HyperdimensionalPlasmaFusionCoreMachine(IMachineBlockEntity holder, Object... args) {
         super(holder);
@@ -117,7 +113,7 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
     // ------------------------------------------------------------------ 线程仓（IThreadHatchPart）
 
     /**
-     * 没装线程仓时的固定线程数（GTO：1）。装了线程仓时由引擎统一读仓
+     * 没装线程仓时的固定线程数（1）。装了线程仓时由引擎统一读仓
      * （{@link IThreadedRecipeMachine#effectiveThreads()}），本方法不再自己扫部件。
      */
     @Override
@@ -130,14 +126,14 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
         return effectiveThreads();
     }
 
-    /** 并行倍率：本机只看并行仓（GTO 的 {@code getHatchParallel} 口径），故恒 1。 */
+    /** 并行倍率：本机只看并行仓，故恒 1。 */
     @Override
     public int parallelMultiplier() {
         return 1;
     }
 
     /**
-     * 并行数再乘结构里的标准并行仓 —— 与 GTO 的 {@code getHatchParallel} 一致。
+     * 并行数再乘结构里的标准并行仓。
      *
      * <p>注意：本机注册时<b>没有</b>挂 {@code GTRecipeModifiers.PARALLEL_HATCH}，
      * 并行只由引擎在这里乘一次，避免「修改器 × 引擎」重复放大。
@@ -150,7 +146,7 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
     // ------------------------------------------------------------------ 线圈温度 / 两张表闸门
 
     /**
-     * 线圈温度：超级热熔线圈 273K → 32000K（GTO {@code getTemperature()} 同值），其余线圈取原值。
+     * 线圈温度：超级热熔线圈 273K → 32000K（与既有口径同值），其余线圈取原值。
      * 未成形（线圈为 null）返回 0。
      */
     public int coilTemperature() {

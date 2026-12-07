@@ -25,11 +25,10 @@ import java.util.function.Supplier;
 
 
 /**
- * 燃料精炼复合体（{@code gtlmodular:fuel_refining_complex}）—— GTO 同名机器
- * （{@code gtocore:fuel_refining_complex}）的移植体，<b>机器本体照搬、不改名</b>。
+ * 燃料精炼复合体（{@code gtlmodular:fuel_refining_complex}）。
  *
- * <h2>运行模式（照搬 GTO 的 {@code createCheckedTemperatureParallel(true)}）</h2>
- * <p>GTO 的两个口径在工具提示里都写死了，本类逐条落实：
+ * <h2>运行模式</h2>
+ * <p>两条口径都写进了工具提示，本类逐条落实：
  * <ul>
  *   <li><b>有效温度</b>（机器 tooltip 第一行 {@code gtceu.machine.electric_blast_furnace.tooltip.2}：
  *       「超过 MV 后的每一级电压，都会将温度提高 100K」）：
@@ -37,14 +36,14 @@ import java.util.function.Supplier;
  *       这正是 GTCEu 自己的电力高炉口径 —— {@code GTRecipeModifiers.ebfOverclock} 第 135 行
  *       {@code coilMachine.getCoilType().getCoilTemperature() + 100 * Math.max(0, coilMachine.getTier() - 2)}，
  *       {@code tier 2 = MV}。本类算并行时用<b>同一个式子</b>，不做第二套温度定义。</li>
- *   <li><b>线圈并行</b>：{@code 2^(⌊有效温度 / 900⌋)}（GTO tooltip：「线圈温度每高出 900K，并行数 ×2；
+ *   <li><b>线圈并行</b>：{@code 2^(⌊有效温度 / 900⌋)}（tooltip：「线圈温度每高出 900K，并行数 ×2；
  *       公式：2^(向下取整(温度 / 900))」）。</li>
  *   <li><b>温度闸</b>：配方带 {@code ebf_temp} 且高于有效温度 ⇒ 停机 —— 由
  *       {@code GTRecipeModifiers.ebfOverclock} 直接判 {@code null}，
  *       与 {@code GTLModularMachines.moltenEbfOverclock} / 高维等离子聚变核心同一口径。</li>
- *   <li><b>激光仓</b>：{@code ^} 面开放 {@code INPUT_LASER}（≤4），GTO 的 {@code .laserTooltips()}。</li>
+ *   <li><b>激光仓</b>：{@code ^} 面开放 {@code INPUT_LASER}（≤4），并附带激光仓工具提示。</li>
  *   <li><b>附属模块口</b>：{@code ^} 那 26 格舱面开放 线程仓（≤1）/ 超频仓 / 并行仓（≤1）——
- *       GTO 原机 {@code fuel_refining_crossrecipe} 模块的语义，见
+ *       跨配方模块的语义，见
  *       {@link com.gtlmodular.common.data.petrochem.FuelRefiningComplexStructures} 类注释。</li>
  * </ul>
  *
@@ -65,7 +64,7 @@ public class FuelRefiningComplexMachine extends CoilWorkableElectricMultiblockMa
     /** 没有线程仓时的并发线程数（一颗线程仓都不装只有 1 条）。 */
     public static final int BASE_THREADS = 1;
 
-    /** GTO 并行公式的分母：有效温度每高 900K，并行 ×2。 */
+    /** 并行公式的温度分母：有效温度每高 900K，并行 ×2。 */
     public static final int PARALLEL_TEMPERATURE_STEP = 900;
 
     /** 温度奖励的起点档位：MV（GTCEu 的 {@code GTValues.MV = 2}，与 {@code ebfOverclock} 的 {@code -2} 同源）。 */

@@ -28,11 +28,6 @@ import org.lwjgl.opengl.GL11;
  *       （{@code SRC_ALPHA, ONE}）/ 深度测试 LEQUAL / <b>不写深度</b>（{@code COLOR_WRITE}）/ 不剔除。</li>
  * </ol>
  *
- * <p><b>来源说明</b>：两条层的状态组合最初是按 {@code dishanhai/gtl_shanhai-dishanhai}
- * 的 {@code HostFxDraw#beamLayer() / blackCoreLayer()} 语义对齐写的（本类代码为自写，
- * 不是逐字节拷贝）；0.3.328 删除山海几何后，仅保留本工具类，声明见
- * {@code NOTICE_第三方素材_GTO.md} §7。
- *
  * <p><b>为什么 extends {@link RenderType}</b>：{@code NO_CULL} / {@code COLOR_WRITE} /
  * {@code LEQUAL_DEPTH_TEST} 等状态片是 {@link RenderStateShard} 的 {@code protected static} 字段，
  * 只有 {@code RenderType} 的子类才继承得到。

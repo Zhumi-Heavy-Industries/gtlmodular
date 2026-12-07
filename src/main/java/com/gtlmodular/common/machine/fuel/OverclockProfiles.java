@@ -105,7 +105,7 @@ public final class OverclockProfiles {
     public static OverclockingLogic logicFor(@NotNull MetaMachine machine) {
         IOverclockHatchPart hatch = findOverclockHatch(machine);
         if (hatch != null) {
-            // GTO 口径：只调「每档 4 倍功率」下的耗时倍率，电压倍率固定 4。
+            // 只调「每档 4 倍功率」下的耗时倍率，电压倍率固定 4。
             return new OverclockingLogic(hatch.getOverclockDurationFactor(),
                     OverclockingLogic.STD_VOLTAGE_FACTOR, true);
         }

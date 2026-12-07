@@ -9,11 +9,11 @@ import com.gregtechceu.gtceu.api.fluids.FluidBuilder;
 import com.gtlmodular.GTLModular;
 
 /**
- * GTO「高维等离子聚变核心」材料链 —— 整合包里<b>没有</b>的 <b>5 味材料</b>：
+ * 高维等离子聚变核心材料链 —— 整合包里<b>没有</b>的 <b>5 味材料</b>：
  *
  * <table border="1">
- *   <caption>数值全部照 GTO 源码 {@code MaterialB.java} / {@code MaterialC.java}</caption>
- *   <tr><th>材料 id</th><th>中文</th><th>GTO 定义</th><th>本类注册的形态</th></tr>
+ *   <caption>各材料的定义参数</caption>
+ *   <tr><th>材料 id</th><th>中文</th><th>定义参数</th><th>本类注册的形态</th></tr>
  *   <tr><td>{@code abs}</td><td>ABS 塑料</td>
  *       <td>{@code .polymer().fluid().components(Acrylonitrile 1, Butadiene 1, Styrene 2)
  *           .color(0xE8E7E5).iconSet(DULL).flags(GENERATE_PLATE, DISABLE_DECOMPOSITION)}</td>
@@ -32,12 +32,12 @@ import com.gtlmodular.GTLModular;
  * </table>
  *
  * <h2>★ 为什么 ABS / 聚苯乙烯要显式补 {@code .dust() / .ingot()} / {@code FORCE_GENERATE_BLOCK}</h2>
- * <p>GTCEu 1.4.4 的 {@code Material.Builder#polymer()} 只做 {@code ensureSet(POLYMER)}（javap 实测），
- * 而 GTO 用的 gtolib 分支会把聚合物默认形态一并补齐 —— 照抄 GTO 的链式调用，本包
+ * <p>GTCEu 1.4.4 的 {@code Material.Builder#polymer()} 只做 {@code ensureSet(POLYMER)}，
+ * 不会把聚合物默认形态一并补齐 —— 沿用常规链式调用，本包
  * <b>不会</b>生成 {@code abs_ingot / abs_plate / abs_block / polystyrene_ingot / polystyrene_foil}，
  * 结构配方（ABS 机壳）就会因缺件而静默加载失败。因此在链式调用里显式补齐：
  * <ul>
- *   <li>{@code .dust()} —— 粉（{@code abs_dust} / {@code polystyrene_dust}，GTO 的粉碎/液化链要用）；</li>
+ *   <li>{@code .dust()} —— 粉（{@code abs_dust} / {@code polystyrene_dust}，粉碎/液化链要用）；</li>
  *   <li>{@code .ingot()} —— 锭 + 粒（{@code abs_ingot/nugget}）；</li>
  *   <li>{@code MaterialFlags.FORCE_GENERATE_BLOCK} —— 材料块（{@code abs_block}；GTCEu 的
  *       {@code TagPrefix.block} 生成条件是 {@code (INGOT||GEM) && FORCE_GENERATE_BLOCK}，
@@ -45,7 +45,7 @@ import com.gtlmodular.GTLModular;
  *   <li>{@code MaterialFlags.GENERATE_PLATE} / {@code GENERATE_FOIL} —— 板 / 箔
  *       （ABS 机壳与聚苯乙烯箔是结构配方的直接输入）。</li>
  * </ul>
- * <p>★ 两味陶瓷只出粉：GTO 的粗坯/块/砖/薄片是自己的 TagPrefix 形态，本包用普通物品重建
+ * <p>★ 两味陶瓷只出粉：粗坯/块/砖/薄片是自定义 TagPrefix 形态，本包用普通物品重建
  * （见 {@link HpfcItems}），不再给陶瓷材料加形态。
  *
  * <h2>幂等 / 防崩</h2>
@@ -80,7 +80,6 @@ public final class HpfcMaterials {
         registered = true;
 
         // ------------------------------------------------------------ 1. ABS 塑料
-        // GTO：MaterialB.java:3115-3121
         if (!skipIfPresent("abs")) {
             new Material.Builder(GTCEu.id("abs"))
                     .polymer()
@@ -98,7 +97,6 @@ public final class HpfcMaterials {
         }
 
         // ------------------------------------------------------------ 2. 聚苯乙烯
-        // GTO：MaterialC.java:573-579
         if (!skipIfPresent("polystyrene")) {
             new Material.Builder(GTCEu.id("polystyrene"))
                     .polymer(1)
@@ -116,7 +114,6 @@ public final class HpfcMaterials {
         }
 
         // ------------------------------------------------------------ 3. 硫酸锶
-        // GTO：MaterialB.java:5056-5060
         if (!skipIfPresent("strontium_sulfate")) {
             new Material.Builder(GTCEu.id("strontium_sulfate"))
                     .dust()
@@ -127,7 +124,7 @@ public final class HpfcMaterials {
         }
 
         // ------------------------------------------------------------ 4. 氧化钴陶瓷
-        // GTO：MaterialB.java:4948-4954（.temp(1800) 本包没有该 API，按恒星炎炀锻炉同款跳过）
+        // .temp(1800) 本包没有该 API，按恒星炎炀锻炉同款跳过
         if (!skipIfPresent("cobalt_oxide_ceramic")) {
             new Material.Builder(GTCEu.id("cobalt_oxide_ceramic"))
                     .dust()
@@ -138,7 +135,7 @@ public final class HpfcMaterials {
         }
 
         // ------------------------------------------------------------ 5. 碳酸锶陶瓷
-        // GTO：MaterialB.java:4996-5003（.temp(5400) 同上，跳过）
+        // .temp(5400) 同上，跳过
         if (!skipIfPresent("strontium_carbonate_ceramic")) {
             new Material.Builder(GTCEu.id("strontium_carbonate_ceramic"))
                     .dust()

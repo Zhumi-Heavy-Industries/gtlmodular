@@ -36,7 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 
 /**
- * GTO 式「一个订单」：把全部缺口编码成一个 AE 处理样板，输出一个隐藏订单标记，
+ * 单订单模式：把全部缺口编码成一个 AE 处理样板，输出一个隐藏订单标记，
  * 再通过临时样板让 AE 只提交一个 job。与原有多缺口逐个下单逻辑完全隔离。
  *
  * <p>临时样板是内存态：只挂在 {@code CraftingService} 的 {@code gtlmodular$tempPattern}

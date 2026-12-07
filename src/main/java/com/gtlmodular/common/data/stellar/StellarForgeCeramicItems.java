@@ -6,7 +6,7 @@ import com.tterrag.registrate.util.entry.ItemEntry;
 import net.minecraft.world.item.Item;
 
 /**
- * GTO「恒星炎炀锻炉」材料链里的 <b>8 件陶瓷中间品</b>（纯 {@link Item}，无方块、无 NBT、无自定义行为）。
+ * 恒星炎炀锻炉材料链里的 <b>8 件陶瓷中间品</b>（纯 {@link Item}，无方块、无 NBT、无自定义行为）。
  *
  * <table border="1">
  *   <caption>id ↔ 中文名（lang 片段由 Lead 合并，本类不写 lang 文件）</caption>
@@ -14,18 +14,17 @@ import net.minecraft.world.item.Item;
  *   <tr><td>{@code boron_carbide_ceramics_rough_blank}</td><td>碳化硼陶瓷粗坯</td><td>gtceu dull/crushed</td></tr>
  *   <tr><td>{@code boron_carbide_ceramics_block}</td><td>碳化硼陶瓷块</td><td>gtceu dull/block</td></tr>
  *   <tr><td>{@code boron_carbide_ceramics_brick}</td><td>碳化硼陶瓷砖</td><td>gtceu dull/ingot</td></tr>
- *   <tr><td>{@code boron_carbide_ceramics_flake}</td><td>碳化硼陶瓷薄片</td><td>gtocore dull/flake</td></tr>
+ *   <tr><td>{@code boron_carbide_ceramics_flake}</td><td>碳化硼陶瓷薄片</td><td>dull/flake</td></tr>
  *   <tr><td>{@code magnesium_oxide_ceramic_rough_blank}</td><td>氧化镁陶瓷粗坯</td><td>gtceu dull/crushed</td></tr>
  *   <tr><td>{@code magnesium_oxide_ceramic_block}</td><td>氧化镁陶瓷块</td><td>gtceu dull/block</td></tr>
  *   <tr><td>{@code magnesium_oxide_ceramic_brick}</td><td>氧化镁陶瓷砖</td><td>gtceu dull/ingot</td></tr>
- *   <tr><td>{@code magnesium_oxide_ceramic_flake}</td><td>氧化镁陶瓷薄片</td><td>gtocore dull/flake</td></tr>
+ *   <tr><td>{@code magnesium_oxide_ceramic_flake}</td><td>氧化镁陶瓷薄片</td><td>dull/flake</td></tr>
  * </table>
  *
  * <h2>为什么是「普通物品」而不是材料形态</h2>
- * <p>这 8 件在 GTO 里是**独立的中间品**（粗坯 → 块/砖/薄片 的加工链），
+ * <p>这 8 件是**独立的中间品**（粗坯 → 块/砖/薄片 的加工链），
  * 不是任何材料的 TagPrefix 形态（GTCEu 1.4.4 的 71 个 TagPrefix 里没有
- * {@code ceramicBrick} / {@code ceramicFlake} 这类形态，见
- * {@code _census/out/tagprefix_conditions.txt:213}）⇒ 只能自注册真实物品。
+ * {@code ceramicBrick} / {@code ceramicFlake} 这类形态）⇒ 只能自注册真实物品。
  * 与它们同名的<b>材料</b>（{@code boron_carbide_ceramics} / {@code magnesium_oxide_ceramic}）
  * 由 {@link StellarForgeMaterials} 注册，只出粉；两者 id 不重叠（材料形态带 {@code gtceu:} 前缀）。
  *
@@ -33,12 +32,9 @@ import net.minecraft.world.item.Item;
  * <ul>
  *   <li>{@code assets/gtlmodular/models/item/<id>.json}：{@code item/generated} + 一层
  *       {@code gtlmodular:item/ceramics/<id>}；</li>
- *   <li>{@code assets/gtlmodular/textures/item/ceramics/<id>.png}：16×16，由
- *       {@code _scratch/stellar/gen_ceramic_item_textures.py} 从 gtocore/gtceu 的 dull 母版
- *       <b>按材料色相乘</b>生成（boron 0x2B2B31 / MgO 0xFFE198），每张的母版与 sha256 记在
- *       {@code _scratch/stellar/texture_manifest_items.json} 与 {@code materials_report.md}；</li>
- *   <li>语言键：{@code item.gtlmodular.<id>}，片段见
- *       {@code _scratch/stellar/lang_items_zh.json} / {@code lang_items_en.json}（<b>不</b>直接改 mod 的 lang）。</li>
+ *   <li>{@code assets/gtlmodular/textures/item/ceramics/<id>.png}：16×16，由 dull 母版
+ *       <b>按材料色相乘</b>生成（boron 0x2B2B31 / MgO 0xFFE198）；</li>
+ *   <li>语言键：{@code item.gtlmodular.<id>}，lang 片段单独合并（<b>不</b>直接改 mod 的 lang）。</li>
  * </ul>
  *
  * <h2>注册时机</h2>
@@ -63,7 +59,7 @@ public final class StellarForgeCeramicItems {
             "magnesium_oxide_ceramic_flake",
     };
 
-    /** 碳化硼陶瓷粗坯（GTO 粗坯 → 块/砖/薄片的链头）。 */
+    /** 碳化硼陶瓷粗坯（块/砖/薄片加工链的链头）。 */
     public static final ItemEntry<Item> BORON_CARBIDE_CERAMICS_ROUGH_BLANK =
             item("boron_carbide_ceramics_rough_blank");
 

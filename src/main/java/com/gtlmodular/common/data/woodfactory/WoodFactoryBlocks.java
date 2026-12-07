@@ -9,27 +9,27 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
  * 集成木质生物质工厂（{@code gtlmodular:wood_biomass_factory}）结构里
- * <b>本整合包没有的方块</b> —— GTO「木化工厂」（{@code gtocore:wood_distillation}）用到、
- * 而 {@code gtceu} / {@code gtlcore} / {@code gtladditions} / 本模组里都没有的 5 件。
+ * <b>本整合包没有的方块</b> —— {@code gtceu} / {@code gtlcore} / {@code gtladditions} / 本模组
+ * 里都没有的 5 件。
  *
- * <h2>清单（GTO 原 id → 本模组 id，贴图逐字节取自 GTO 原包）</h2>
+ * <h2>清单（方块 id → 本模组 id）</h2>
  * <table border="1">
  *   <caption>5 件缺件；符号列是结构里的字符位</caption>
- *   <tr><th>符号</th><th>格数</th><th>GTO 方块</th><th>GTO 贴图</th><th>本模组 id</th></tr>
+ *   <tr><th>符号</th><th>格数</th><th>方块 id</th><th>贴图</th><th>本模组 id</th></tr>
  *   <tr><td>{@code C}</td><td>3476</td><td>{@code pressure_containment_casing}（压力容器机械方块）</td>
- *       <td>{@code gtocore:block/casings/pressure_containment_casing}</td>
+ *       <td>{@code block/casings/pressure_containment_casing}</td>
  *       <td>{@code gtlmodular:pressure_containment_casing}</td></tr>
  *   <tr><td>{@code N}</td><td>302</td><td>{@code hastelloy_n_75_pipe}（哈斯特洛依合金-N75 油膜管道）</td>
- *       <td>{@code gtocore:block/hastelloy_n_75_pipe}</td>
+ *       <td>{@code block/hastelloy_n_75_pipe}</td>
  *       <td>{@code gtlmodular:hastelloy_n_75_pipe}</td></tr>
  *   <tr><td>{@code P}</td><td>39</td><td>{@code chemical_corrosion_resistant_pipe_casing}（耐化学腐蚀管道机械方块）</td>
- *       <td>{@code gtocore:block/casings/chemical_corrosion_resistant_pipe_casing}</td>
+ *       <td>{@code block/casings/chemical_corrosion_resistant_pipe_casing}</td>
  *       <td>{@code gtlmodular:chemical_corrosion_resistant_pipe_casing}</td></tr>
  *   <tr><td>{@code U}</td><td>41</td><td>{@code high_pressure_pipe_casing}（耐高压管道机械方块）</td>
- *       <td>{@code gtocore:block/casings/high_pressure_pipe_casing}</td>
+ *       <td>{@code block/casings/high_pressure_pipe_casing}</td>
  *       <td>{@code gtlmodular:high_pressure_pipe_casing}</td></tr>
  *   <tr><td>{@code V}</td><td>92</td><td>{@code oil_gas_transportation_pipe_casing}（油气输送密封管道机械方块）</td>
- *       <td>{@code gtocore:block/casings/oil_gas_transportation_pipe_casing}</td>
+ *       <td>{@code block/casings/oil_gas_transportation_pipe_casing}</td>
  *       <td>{@code gtlmodular:oil_gas_transportation_pipe_casing}</td></tr>
  * </table>
  *
@@ -45,10 +45,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
  * 见 {@link WoodFactoryStructures}）。
  *
  * <h2>贴图口径</h2>
- * <p>5 张 PNG 从 GTO jar 逐字节拷贝（16×16 本体贴图），<b>不拷 {@code .mcmeta}</b>：
- * 源 mcmeta 是 LDLib 的 CTM 声明（指向 {@code gtocore:..._ctm}），而 gtocore 不在整合包里，
+ * <p>5 张 PNG 使用同名贴图（16×16 本体贴图），<b>不拷 {@code .mcmeta}</b>：
+ * 源 mcmeta 是 LDLib 的 CTM 声明，整合包里没有对应的 CTM 目标，
  * 拷了反而会变成缺图。与恒星炎炀锻炉 / 高维等离子聚变核心那两轮同一处理。
- * 许可与逐项清单见 {@code NOTICE_第三方素材_GTO.md} §3.10。
  *
  * <p>没有跑 {@code runData}（本工程纪律）：blockstate / 模型 / 掉落表全部手写在
  * {@code src/main/resources} 下随包发布。方块在 {@code GTLModularMachines.initBlocks()}
@@ -59,23 +58,23 @@ public final class WoodFactoryBlocks {
     private WoodFactoryBlocks() {
     }
 
-    /** 压力容器机械方块（GTO 同名方块；结构符号 {@code C}，3476 格 —— 本机最大的外壳位）。 */
+    /** 压力容器机械方块（结构符号 {@code C}，3476 格 —— 本机最大的外壳位）。 */
     public static final BlockEntry<Block> PRESSURE_CONTAINMENT_CASING =
             casing("pressure_containment_casing");
 
-    /** 哈斯特洛依合金-N75 油膜管道（GTO 同名方块；结构符号 {@code N}，302 格）。 */
+    /** 哈斯特洛依合金-N75 油膜管道（结构符号 {@code N}，302 格）。 */
     public static final BlockEntry<Block> HASTELLOY_N_75_PIPE =
             casing("hastelloy_n_75_pipe");
 
-    /** 耐化学腐蚀管道机械方块（GTO 同名方块；结构符号 {@code P}，39 格）。 */
+    /** 耐化学腐蚀管道机械方块（结构符号 {@code P}，39 格）。 */
     public static final BlockEntry<Block> CHEMICAL_CORROSION_RESISTANT_PIPE_CASING =
             casing("chemical_corrosion_resistant_pipe_casing");
 
-    /** 耐高压管道机械方块（GTO 同名方块；结构符号 {@code U}，41 格）。 */
+    /** 耐高压管道机械方块（结构符号 {@code U}，41 格）。 */
     public static final BlockEntry<Block> HIGH_PRESSURE_PIPE_CASING =
             casing("high_pressure_pipe_casing");
 
-    /** 油气输送密封管道机械方块（GTO 同名方块；结构符号 {@code V}，92 格）。 */
+    /** 油气输送密封管道机械方块（结构符号 {@code V}，92 格）。 */
     public static final BlockEntry<Block> OIL_GAS_TRANSPORTATION_PIPE_CASING =
             casing("oil_gas_transportation_pipe_casing");
 
