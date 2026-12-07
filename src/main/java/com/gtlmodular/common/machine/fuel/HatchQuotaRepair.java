@@ -1,7 +1,6 @@
 package com.gtlmodular.common.machine.fuel;
 
 import com.gregtechceu.gtceu.api.pattern.BlockPattern;
-import com.gregtechceu.gtceu.api.pattern.MultiblockState;
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.pattern.predicates.PredicateBlocks;
 import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
@@ -161,14 +160,7 @@ public final class HatchQuotaRepair {
      * 这里把匹配与预览都延迟到实际判定/绘制时，届时注册一定已完成。
      */
     private static TraceabilityPredicate threadHatchBranch() {
-        SimplePredicate simple = new SimplePredicate(
-                (MultiblockState state) -> ThreadHatchMachines.blocksLive()
-                        .contains(state.getBlockState().getBlock()),
-                ThreadHatchMachines::blockInfosLive);
-        simple.maxCount = 1;
-        TraceabilityPredicate branch = new TraceabilityPredicate();
-        branch.limited.add(simple);
-        return branch;
+        return ThreadHatchMachines.lazyBranch();
     }
 
     /** 就地追加一份增益仓分支（不新建/替换谓词对象）。 */

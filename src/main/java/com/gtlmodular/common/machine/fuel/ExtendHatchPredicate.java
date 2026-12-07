@@ -273,7 +273,10 @@ public final class ExtendHatchPredicate {
                 || blocks.blocks == null || blocks.blocks.length == 0) {
             return false;
         }
-        var allowed = ability.getAllBlocks();
+        // 线程仓用实时视图，避免 getAllBlocks() 在注册前被首次调用后永久缓存空表。
+        var allowed = ability == THREAD_HATCH_ABILITY
+                ? com.gtlmodular.common.data.thread.ThreadHatchMachines.blocksLive()
+                : ability.getAllBlocks();
         if (allowed.isEmpty()) {
             return false;
         }
@@ -292,8 +295,10 @@ public final class ExtendHatchPredicate {
      * {@code replace(...)} 的 RETURN，此时不会再有人遍历列表覆盖它。
      */
     public static void attach(TraceabilityPredicate cell, com.gregtechceu.gtceu.api.machine.multiblock.PartAbility ability) {
-        TraceabilityPredicate branch = com.gregtechceu.gtceu.api.pattern.Predicates.abilities(ability)
-                .setMaxGlobalLimited(1);
+        // 线程仓走惰性分支：换壳结构可能在注册前就构建，不能此时读取 getAllBlocks()。
+        TraceabilityPredicate branch = ability == THREAD_HATCH_ABILITY
+                ? com.gtlmodular.common.data.thread.ThreadHatchMachines.lazyBranch()
+                : com.gregtechceu.gtceu.api.pattern.Predicates.abilities(ability).setMaxGlobalLimited(1);
         for (SimplePredicate simple : branch.limited) {
             simple.minCount = -1;
             simple.minLayerCount = -1;

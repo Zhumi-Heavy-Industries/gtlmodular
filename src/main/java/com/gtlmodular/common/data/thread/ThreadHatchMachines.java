@@ -4,6 +4,9 @@ import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.data.RotationState;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility;
+import com.gregtechceu.gtceu.api.pattern.MultiblockState;
+import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
+import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
 import com.gregtechceu.gtceu.client.renderer.machine.WorkableTieredHullMachineRenderer;
 import com.gtlmodular.GTLModular;
 import com.gtlmodular.common.data.GTLModularMachines;
@@ -96,6 +99,23 @@ public final class ThreadHatchMachines {
         return THREAD_HATCH.getBlockRange(0, Integer.MAX_VALUE).stream()
                 .map(block -> BlockInfo.fromBlockState(block.defaultBlockState()))
                 .toArray(BlockInfo[]::new);
+    }
+
+    /**
+     * 线程仓结构分支：匹配与预览都延迟到实际判定/绘制时再解析方块表。
+     *
+     * <p>必须在结构收尾使用这个，而不是 {@code Predicates.abilities(THREAD_HATCH)}：
+     * 后者会在结构构建期读取 {@link PartAbility#getAllBlocks()}，若此时线程仓尚未注册，
+     * 空表会被永久缓存，导致之后所有线程仓都放不进结构。
+     */
+    public static TraceabilityPredicate lazyBranch() {
+        SimplePredicate simple = new SimplePredicate(
+                (MultiblockState state) -> blocksLive().contains(state.getBlockState().getBlock()),
+                ThreadHatchMachines::blockInfosLive);
+        simple.maxCount = 1;
+        TraceabilityPredicate branch = new TraceabilityPredicate();
+        branch.limited.add(simple);
+        return branch;
     }
 
     /**
