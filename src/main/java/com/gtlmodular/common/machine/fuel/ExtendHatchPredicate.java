@@ -144,12 +144,17 @@ public final class ExtendHatchPredicate {
     /**
      * 在凭据窗口内执行结构构建。
      *
-     * <p>{@code try/finally} 保证无论结构构建是否抛异常都会弹栈 ——
+     * <p>只有增强版接管的机器才进入「扩展构建窗口」（{@link #inExtendBuild()} = true），
+     * 其余机器只是普通构建：{@code HatchQuotaRepair} 的常规收尾照常执行。
+     * {@code try/finally} 保证无论结构构建是否抛异常都会弹栈 ——
      * 否则一台机器构建失败会把凭据漏给后面所有机器，造成仓到处可放。
      */
     public static BlockPattern buildWithCredential(ResourceLocation id, Supplier<BlockPattern> original) {
-        BUILDING.push(id);
-        ADDED.push(java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+        boolean extend = isExtendMachine(id);
+        if (extend) {
+            BUILDING.push(id);
+            ADDED.push(java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+        }
         try {
             // 窗口内只建立凭据，不改结构一个字节。
             //
@@ -163,8 +168,10 @@ public final class ExtendHatchPredicate {
             // 那里的 shouldExtend() 在窗口内为 false，只会复位下限、不会追加分支。
             return original.get();
         } finally {
-            BUILDING.pop();
-            ADDED.pop();
+            if (extend) {
+                BUILDING.pop();
+                ADDED.pop();
+            }
         }
     }
 

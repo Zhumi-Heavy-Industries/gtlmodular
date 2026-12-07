@@ -81,10 +81,18 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
         }
     }
 
-    /** 并发槽位 = 线程仓的线程数；ADD 的 /2 折半已由 ThreadSlotNoHalvingMixin 取消。 */
+    /**
+     * 并发槽位 = 线程仓实际线程数。
+     *
+     * <p>上游 {@code MultiModeRecipeLogic.slotCount()} 固定按
+     * {@code getThread() / SLOT_DIVISOR} 折算；本模组不改写上游常量，而是在这里直接返回
+     * 「已折算好的实际线程数」。机器侧的 {@code getThreads()} 由
+     * {@code AddThreadHatchMixin} 反向补偿为 {@code 2 × 实际线程}，
+     * 因此上游 {@code getThreads() / 2} 与这里的槽位数严格一致（Jade 不再显示折半值）。
+     */
     @Override
     public int slotCount() {
-        return concurrent() ? super.slotCount() : 1;
+        return concurrent() ? Math.max(1, getThread()) : 1;
     }
 
     /** ADD 引擎实际读取的线程数：与界面同一口径（min(上限, max(机器自身, 仓))）。 */

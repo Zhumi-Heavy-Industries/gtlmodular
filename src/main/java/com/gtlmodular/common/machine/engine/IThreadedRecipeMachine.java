@@ -75,8 +75,9 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
      * 引擎实际使用的线程数：没装线程仓时沿用机器自身固定值；装了线程仓时取
      * {@code min(threadCap(), max(机器自身, 仓))}。
      *
-     * <p>折半已取消：返回多少线程，ADD 引擎的并发槽位就是多少（见 gtlmodular 的
-     * {@code ThreadSlotNoHalvingMixin}）。
+     * <p>折半已在机器侧反向补偿：返回多少线程，ADD 引擎的并发槽位就是多少
+     * （{@code AddThreadHatchMixin} 在并发档把上游 {@code getThread()} 抬到 2 倍，
+     * 上游的 {@code / SLOT_DIVISOR} 后正好回到本值）。
      */
     default int effectiveThreads() {
         int hatch = threadHatchThreads();

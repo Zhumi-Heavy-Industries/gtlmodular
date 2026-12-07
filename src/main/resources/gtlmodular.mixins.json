@@ -24,7 +24,6 @@
         "gtceu.MultiblockDefinitionExtendHatchMixin",
         "gtladditions.MutableRecipesLogicGainHatchMixin",
         "gtladditions.AddThreadHatchMixin",
-        "ThreadSlotNoHalvingMixin",
         "MachineModeThreadDisplayMixin",
         "gtladditions.ExoticChemicalTierCoilMixin",
         "AdaptiveNetTerminalMixin",

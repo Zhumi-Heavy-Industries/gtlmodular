@@ -7,10 +7,13 @@ import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
 import com.gtlmodular.common.data.fuel.AccelerateHatches;
 import com.gtlmodular.common.data.fuel.OverclockHatches;
 import com.gtlmodular.common.data.thread.ThreadHatchMachines;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
@@ -50,7 +53,49 @@ public final class HatchQuotaRepair {
     private static final int OVERCLOCK = 1;
     private static final int THREAD = 2;
 
+    private static final String GTLMODULAR_NAMESPACE = "gtlmodular";
+    private static final String GTLADDITIONS_NAMESPACE = "gtladditions";
+
+    /**
+     * 当前正在构建的结构属于哪台机器（由 {@code MultiblockDefinitionExtendHatchMixin}
+     * 在结构工厂调用期间压栈）。栈空 ⇒ 无法判定归属，线程仓一律不补。
+     */
+    private static final Deque<ResourceLocation> BUILDING = new ArrayDeque<>();
+
     private HatchQuotaRepair() {
+    }
+
+    /** 结构工厂调用开始：登记机器 id。 */
+    public static void pushBuild(ResourceLocation id) {
+        BUILDING.push(id);
+    }
+
+    /** 结构工厂调用结束：恢复上一层（嵌套构建也能正确退栈）。 */
+    public static void popBuild() {
+        if (!BUILDING.isEmpty()) {
+            BUILDING.pop();
+        }
+    }
+
+    /**
+     * 线程仓只补给<b>真的会读线程仓</b>的机器：
+     * <ul>
+     *   <li>本模组（{@code gtlmodular}）—— 自己的跨配方引擎；</li>
+     *   <li>GTLAdditions（{@code gtladditions}）—— ADD 3.3 的并发引擎；</li>
+     *   <li>增强版核心接管的机器（{@code GtlMegastructurePatterns#targets}）。</li>
+     * </ul>
+     * 其余机器补上去只是一个占位格位，玩家会以为放了有用 ⇒ 不补。
+     */
+    private static boolean threadHatchAllowed() {
+        ResourceLocation id = BUILDING.peek();
+        if (id == null) {
+            return false;
+        }
+        String namespace = id.getNamespace();
+        if (GTLMODULAR_NAMESPACE.equals(namespace) || GTLADDITIONS_NAMESPACE.equals(namespace)) {
+            return true;
+        }
+        return ExtendHatchPredicate.isExtendMachine(id);
     }
 
     private static boolean matchesKind(SimplePredicate simple, int kind) {
@@ -281,17 +326,15 @@ public final class HatchQuotaRepair {
         if (slot == null) {
             slot = firstUsableWithoutAnyGainHatch(matches);
         }
-        if (slot == null) {
-            return;
+
+        // 线程仓只补给真的会读它的机器；补位格必须没有「至少 N 个」的硬性约束，
+        // 否则换掉一个机壳会让原结构判定不成形。
+        TraceabilityPredicate threadSlot = threadHatchSlot(matches, slot);
+        if (!hasThread && threadSlot != null && threadHatchAllowed()) {
+            attachGainHatch(threadSlot, threadHatchBranch());
         }
 
-        // 线程仓是 ADD 三档机器模式与跨配方线程的唯一来源：即使加速仓被配置关掉，
-        // 也必须给结构留出可放位，否则 ADD 机器的「GTLADD 机器配置」页会被门控永久摘掉。
-        if (!hasThread) {
-            attachGainHatch(slot, threadHatchBranch());
-        }
-
-        if (!addAccelerate) {
+        if (slot == null || !addAccelerate) {
             return;
         }
         if (!hasAccelerate) {
@@ -333,6 +376,20 @@ public final class HatchQuotaRepair {
             }
         }
         return null;
+    }
+
+    /**
+     * 线程仓的补位格：优先用结构作者已经留出的仓室位（{@code preferred}），
+     * 但要求它没有「至少 N 个」的硬性数量约束；否则退到第一个无增益仓、
+     * 无数量约束的可放格。都找不到就不补 —— 宁可没有线程仓位，
+     * 也不能把玩家塞进一个会让结构判定失败的格子里。
+     */
+    private static TraceabilityPredicate threadHatchSlot(TraceabilityPredicate[][][] matches,
+                                                         TraceabilityPredicate preferred) {
+        if (usableSlot(preferred) && hasNoRequiredMinimum(preferred)) {
+            return preferred;
+        }
+        return firstUsableWithoutAnyGainHatch(matches);
     }
 
     /**
