@@ -9,7 +9,6 @@ import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
 import kotlin.ranges.IntRange;
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.player.Player;
@@ -259,41 +258,6 @@ public final class StructureTierTrait extends MachineTrait {
     /** 终端施工 / 检测用：按已解锁等级取图案，与成形判据保持同一口径。 */
     public BlockPattern currentPattern() {
         return unlockedTier >= 2 ? layout.getPattern() : layout.getBase();
-    }
-
-    /**
-     * 升级 / 降级后的<b>轻量校验</b>：只看控制器 3×3×3 周围那 26 格，不再重判整张结构。
-     *
-     * <p>升级降级只改等级，不该因为「整张结构重判一次」把已经成形的机器踢成失形
-     * （巨型结构逐面重扫还会在服务端卡很久）。所以这里只确认控制器本体和它周围 26 格
-     * 还在、没被拆掉或堵住——机器保持成形，等级直接生效。
-     *
-     * <p>这是<b>成型以后</b>的校验，与「解锁后要真搭二级扩展段」是两件事：
-     * 后者由 {@link #checkPattern()} 在 GTCEu 的常规成形流程里判。
-     *
-     * @return 控制器周围 26 格是否完好（控制器本体不在或世界未加载时返回 false）
-     */
-    public boolean verifySurroundings() {
-        var level = controller.getLevel();
-        if (level == null) return false;
-        BlockPos center = controller.getPos();
-        // 控制器本体必须还是多方块控制器（没被换成别的方块）。
-        if (!(level.getBlockState(center).getBlock()
-                instanceof com.gregtechceu.gtceu.api.block.MetaMachineBlock)) {
-            return false;
-        }
-        // 3×3×3 去掉中心 = 26 格：不能是空气（被拆），其余一律放行。
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    if (dx == 0 && dy == 0 && dz == 0) continue;
-                    BlockPos pos = center.offset(dx, dy, dz);
-                    if (!level.isLoaded(pos)) return false;
-                    if (level.getBlockState(pos).isAir()) return false;
-                }
-            }
-        }
-        return true;
     }
 
     /** 成形回调：结构搭齐 ⇒ 把生效等级推到已解锁等级。 */

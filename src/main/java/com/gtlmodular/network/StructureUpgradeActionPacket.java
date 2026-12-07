@@ -75,13 +75,11 @@ public record StructureUpgradeActionPacket(BlockPos pos, Action action) {
             return;
         }
 
-        // 升级 / 降级只改等级：按要求只做控制器周围 26 格的轻量校验，
-        // 不重判整张结构（那会把已成形的机器踢成失形，巨型结构还会卡服务端）。
-        if (!trait.verifySurroundings()) {
-            player.displayClientMessage(Component.literal(
-                    "§e[哦鲸鲸终端] " + result.message() + "，但控制器周围 26 格有缺口，请先修复"), false);
-            return;
-        }
+        // 等级变了，checkPattern() 用的图案也跟着变（1 级基础图 / 2 级完整图）。
+        // 必须让 GTCEu 立刻按新图案重判一次，否则机器一直停在旧图案的成形状态：
+        // 玩家把二级扩展段搭齐也不会被识别，activeTier 永远推不上去（实机「升不上去」就卡在这）。
+        // requestStructureRecheck 是异步重判（GTCEu 的 async 线程），不会卡服务端。
+        trait.requestStructureRecheck();
         player.displayClientMessage(
                 Component.literal("§a[哦鲸鲸终端] " + result.message()), false);
     }
