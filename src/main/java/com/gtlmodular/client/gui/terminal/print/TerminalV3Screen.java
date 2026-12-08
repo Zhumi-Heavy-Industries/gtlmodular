@@ -212,6 +212,17 @@ public final class TerminalV3Screen extends Screen {
         }
     }
 
+    private static final class ClickShield extends Widget {
+        ClickShield(int x, int y, int w, int h) {
+            super(x, y, w, h);
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            return isMouseOverElement(mouseX, mouseY);
+        }
+    }
+
     private static final class ReportGroup {
         final int index;
         final String category;
@@ -374,7 +385,7 @@ public final class TerminalV3Screen extends Screen {
             if (chamberRequired[i] > 0) chamberNeeded++;
         }
         if (chamberNeeded == 0) {
-            for (int i = 0; i < CHAMBER_REQUIRED.length; i++) if (CHAMBER_REQUIRED[i]) chamberNeeded++;
+            chamberNeeded = 6;
         }
         if (r.target() != null) {
             String coords = r.target().toShortString();
@@ -610,6 +621,7 @@ public final class TerminalV3Screen extends Screen {
 
         int px = 40, py = 24, pw = 520, ph = 308;
         replaceDialog.addWidget(rect(px, py, pw, ph, 0xFF202226, COL_BORDER));
+        replaceDialog.addWidget(new ClickShield(px, py, pw, ph));
         replaceDialog.addWidget(rect(px + 2, py + 2, pw - 4, 18, 0xAA2B2F36, 0x00000000));
         replaceDialog.addWidget(text(px + 10, py + 7, "选择功能部件等级 · 点击即选中", COL_GOLD));
         replaceDialog.addWidget(button(px + pw - 64, py + 4, 56, 14, "× 收起", this::closeReplace));
@@ -716,6 +728,7 @@ public final class TerminalV3Screen extends Screen {
 
         int px = 60, py = 40, pw = 480, ph = 276;
         upgradeDialog.addWidget(rect(px, py, pw, ph, 0xFF202226, COL_BORDER));
+        upgradeDialog.addWidget(new ClickShield(px, py, pw, ph));
         upgradeDialog.addWidget(rect(px + 2, py + 2, pw - 4, 18, 0xAA2B2F36, 0x00000000));
         upgradeDialog.addWidget(text(px + 10, py + 7, "UPGRADE // 结构升级", COL_GOLD));
         upgradeDialog.addWidget(button(px + pw - 64, py + 4, 56, 14, "× 收起", this::closeUpgrade));
@@ -846,6 +859,7 @@ public final class TerminalV3Screen extends Screen {
         reportGroup.addWidget(rect(0, 0, W, H, 0x99000000, 0x00000000));
         int px = 8, py = 8, pw = W - 16, ph = H - 16;
         reportGroup.addWidget(rect(px, py, pw, ph, 0xFF202226, COL_BORDER));
+        reportGroup.addWidget(new ClickShield(px, py, pw, ph));
         reportGroup.addWidget(rect(px + 2, py + 2, pw - 4, 24, 0xAA2B2F36, 0x00000000));
 
         reportGroup.addWidget(text(px + 10, py + 6, "REPORT // 完整报告", COL_LIME));
@@ -948,6 +962,7 @@ public final class TerminalV3Screen extends Screen {
                 fmtPos(r.target())).getString();
         reportSummary = fit(stripColorCodes(r.summary().getString()), 540);
         reportOmitted = r.omitted();
+        if (reportList != null) reportList.setScrollYOffset(0);
     }
 
     private void buildReportRows() {
@@ -1234,8 +1249,13 @@ public final class TerminalV3Screen extends Screen {
             return root.mouseWheelMove(x, y, delta);
         }
         if (inRect(x, y, 92, 243, 48, 16)) {
-            setLayer(layer + (delta > 0 ? 1 : -1));
-            return true;
+            boolean modal = (reportGroup != null && reportGroup.isVisible())
+                    || (replaceDialog != null && replaceDialog.isVisible())
+                    || (upgradeDialog != null && upgradeDialog.isVisible());
+            if (!modal) {
+                setLayer(layer + (delta > 0 ? 1 : -1));
+                return true;
+            }
         }
         return root != null && root.mouseWheelMove(x, y, delta);
     }
