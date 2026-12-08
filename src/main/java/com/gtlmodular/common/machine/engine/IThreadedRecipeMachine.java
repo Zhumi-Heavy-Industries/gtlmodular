@@ -44,6 +44,11 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
     /** ADD 模式落在配方逻辑里（随机器存档持久化），见 {@link AddThreadedRecipeLogic#getAddMode()}。 */
     @Override
     default GTLAddMachineMode getAddMode() {
+        // ★ 防递归：ownsAddMode()=true 的机器自己持有模式字段，必须自己覆写本方法；
+        //   若还走下面的转发，就会「逻辑 → 机器 → 逻辑」无限递归（StackOverflowError）。
+        if (ownsAddMode()) {
+            return GTLAddMachineMode.EQUALLY_DIVIDED_MODE;
+        }
         return this instanceof IRecipeLogicMachine logicMachine
                 && logicMachine.getRecipeLogic() instanceof AddThreadedRecipeLogic logic
                 ? logic.getAddMode()
@@ -52,6 +57,10 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
 
     @Override
     default void setAddMode(GTLAddMachineMode mode) {
+        // 同上：自有模式的机器必须自己覆写，不能转发回去。
+        if (ownsAddMode()) {
+            return;
+        }
         if (this instanceof IRecipeLogicMachine logicMachine
                 && logicMachine.getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
             logic.setAddMode(mode);
@@ -195,5 +204,26 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
     @Override
     default com.gregtechceu.gtceu.api.machine.trait.RecipeLogic createEngineFallbackLogic() {
         return null;
+    }
+
+    /**
+     * 本模组这台机器<b>自己是否持有</b> ADD 模式字段（默认 {@code false}）。
+     *
+     * <p>为什么要有这个开关：ADD 的三档模式（均分 / 极限 / 并发）在本模组里落在两个位置——
+     * <ul>
+     *   <li><b>机器类自己存</b>（{@code @Persisted} 字段，例：熔岩模块的 {@code addModeOrdinal}）：
+     *       此时机器被 {@code AddModeOwnership} 归入「本身没有 ADD 模式」一类，
+     *       配置页由本模组补上，读写都该走机器的 {@code getAddMode()/setAddMode()}；</li>
+     *   <li><b>配方逻辑里存</b>（{@link AddThreadedRecipeLogic} 的 {@code addMode}，
+     *       随 {@code saveCustomPersistedData} 落盘）：这是 {@link #getAddMode()} 的默认口径。</li>
+     * </ul>
+     *
+     * <p><b>为什么必须分开</b>：引擎读并发档走的是 {@code getAddMode()}。若机器自己存模式
+     * 却仍走本接口的默认转发，读到的永远是逻辑里那份「默认均分」——玩家在配置页按了多少次
+     * 「并发」都不会开多进度条槽位，而界面显示的模式名却是对的（两者读的不是同一份）。
+     * 实现方覆写成 {@code true} 后，必须同时覆写 {@link #getAddMode()} 与 {@link #setAddMode(GTLAddMachineMode)}。
+     */
+    default boolean ownsAddMode() {
+        return false;
     }
 }

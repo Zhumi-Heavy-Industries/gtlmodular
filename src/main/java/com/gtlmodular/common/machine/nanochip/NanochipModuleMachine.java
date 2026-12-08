@@ -81,7 +81,23 @@ import java.util.WeakHashMap;
  */
 public class NanochipModuleMachine extends WorkableElectricMultiblockMachine
         implements IModularMachineModule<NanochipAssemblyComplexMachine, NanochipModuleMachine>,
-        IMachineLife, IDisplayUIMachine, IThreadedRecipeMachine {
+        IMachineLife, IDisplayUIMachine, IThreadedRecipeMachine,
+        org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine {
+
+    /**
+     * 模块「无限并行」的接口口径，同时满足 ADD 引擎的强转要求。
+     *
+     * <p><b>为什么必须实现 {@code ParallelMachine}</b>：ADD 3.3 引擎
+     * {@code MultiModeRecipeLogic} 的构造器第一句是 {@code super((ParallelMachine) machine)}
+     * （javap 实证：偏移 0-5 即 {@code checkcast ParallelMachine}）。而本机
+     * {@code createRecipeLogic} 返回的是它的子类，且父类构造期就会建逻辑
+     * ⇒ 缺这个接口时，机器一被创建就 {@code ClassCastException}。
+     * 2026-12-05 换引擎时另外 10 台机器都补了，只漏了本类。
+     */
+    @Override
+    public int getMaxParallel() {
+        return Integer.MAX_VALUE;
+    }
 
     public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
             NanochipModuleMachine.class,

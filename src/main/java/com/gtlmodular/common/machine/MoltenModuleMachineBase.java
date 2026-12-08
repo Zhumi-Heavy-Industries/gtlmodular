@@ -85,6 +85,18 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         return modes[Math.floorMod(addModeOrdinal, modes.length)];
     }
 
+    /**
+     * 本类的三档模式存在<b>机器自己</b>的 {@code @Persisted addModeOrdinal} 里（随机器存档）。
+     *
+     * <p>为什么必须声明：{@link IThreadedRecipeMachine} 的默认实现会把读请求转发给
+     * {@link AddThreadedRecipeLogic} 里那一份。两处若各存一份，配置页切到「并发」时
+     * 引擎读到的仍是「均分」⇒ 多进度条槽位永远不开，而界面显示却是对的（读的不是同一份）。
+     */
+    @Override
+    public boolean ownsAddMode() {
+        return true;
+    }
+
     @Override
     public void setAddMode(GTLAddMachineMode mode) {
         if (mode != null) {

@@ -1,11 +1,24 @@
 package com.gtlmodular.common.machine.engine;
 
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
+import com.gregtechceu.gtceu.api.recipe.GTRecipe;
+import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gtladd.gtladditions.config.GTLAddMachineMode;
 import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
 import net.minecraft.nbt.CompoundTag;
 import org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine;
+import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
+import org.gtlcore.gtlcore.api.machine.trait.MEPatternRecipeHandlePart;
+import org.gtlcore.gtlcore.api.machine.trait.MEPart.IMEPatternPartMachine;
 import org.jetbrains.annotations.NotNull;
+
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * ADD 3.3-fix15 自带并发引擎（{@code com.gtladd.gtladditions.engine.MultiModeRecipeLogic}）的接入薄壳。
@@ -69,12 +82,43 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
 
     // ============ 由 IThreadedRecipeMachine 默认实现转发的 ADD 模式 ============
 
+    /**
+     * 当前模式 —— <b>以「谁持有模式字段」为准</b>。
+     *
+     * <p>机器自己持有模式（{@link IThreadedRecipeMachine#ownsAddMode()}，例：熔岩模块的
+     * {@code @Persisted addModeOrdinal}）时必须读<b>机器</b>那份，否则引擎永远看到这里的默认值，
+     * 并发档永远不生效；否则读本逻辑自己那份（本模组补的模式页就是写这里）。
+     *
+     * <p>读取过程绝不能让引擎心跳抛异常（机器字段初始化期可能短暂不可读）⇒ 兜底回默认均分。
+     */
     public GTLAddMachineMode getAddMode() {
+        if (threadedMachine.ownsAddMode()) {
+            try {
+                GTLAddMachineMode hosted = threadedMachine.getAddMode();
+                if (hosted != null) {
+                    return hosted;
+                }
+            } catch (Throwable ignored) {
+                // 读不到就回落到本逻辑自己那份
+            }
+        }
         return addMode;
     }
 
     public void setAddMode(GTLAddMachineMode mode) {
-        if (mode != null && mode != addMode) {
+        if (mode == null) {
+            return;
+        }
+        if (threadedMachine.ownsAddMode()) {
+            threadedMachine.setAddMode(mode);
+            try {
+                machine.self().markDirty();
+            } catch (Throwable ignored) {
+                // 标记失败只影响下次立即落盘
+            }
+            return;
+        }
+        if (mode != addMode) {
             addMode = mode;
             try {
                 machine.self().markDirty();
@@ -147,6 +191,111 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
         return getAddMode().isConcurrent();
     }
 
+    // ============ 候选来源：补上 ADD 引擎没有覆盖的那两类样板总成 ============
+
+    /**
+     * 从<b>常规样板总成</b>的配方缓存里取候选。
+     *
+     * <h3>为什么必须自己补</h3>
+     * <p>ADD 3.3 的候选只来自两条路（{@code BatchScheduler#findForType}）：
+     * <ol>
+     *   <li>{@code domainCandidates(type)}—— 要求机器实现 {@code IRecipeSearchProvider}
+     *       且有配方搜索上下文（ADD 自家 {@code MultipleRecipesMachine} 才有）；</li>
+     *   <li>{@code meCachedCandidates(type)}—— 上游只扫<b>统合样板总成</b>
+     *       （{@code MERecipePatternBufferPartMachine}，即「超级猪咪样板总成」）。</li>
+     * </ol>
+     *
+     * <p>而本模组的主体（NAC 主机 + 11 台模块 + 另外 9 台线程机）都不是 ADD 的
+     * {@code MultipleRecipesMachine}，结构里放的也是<b>普通样板总成</b>
+     * （{@code me_pattern_buffer} / 本模组的「猪咪样板总成」）—— 两条路都不命中
+     * ⇒ 装配了线程仓反而<b>一条配方都开不出来</b>。
+     *
+     * <p>旧引擎（0.3.587 及之前）的 {@code ThreadedRecipeLogic#meCachedCandidates} 正是扫这两类总成；
+     * 0.3.600 换引擎时这段随文件一起被删，漏了补齐。本方法把它按同一口径搬回来。
+     *
+     * <p><b>三条来源</b>（与旧引擎逐条对应，都是只读）：
+     * <ol>
+     *   <li>控制器汇总的 {@code getMEPatternRecipeHandleParts()} 里各总成的 {@code getCachedGTRecipe()}；</li>
+     *   <li>结构里每个 {@code IMEPatternPartMachine} 的 {@code getMETrait().getSlot2RecipesCache()}
+     *       （逐槽缓存；猪咪总成的宽表也走这条）；</li>
+     *   <li>统合样板总成按控制器配方类型展开的配方（上游已实现，由 {@code super} 提供）。</li>
+     * </ol>
+     *
+     * <p><b>纪律</b>：只读缓存、不扫全表（那是 {@code domainCandidates} 的活），
+     * 不写任何存档；任何一步抛异常都只丢该来源，不让引擎心跳挂掉。
+     */
+    @Override
+    public List<GTRecipe> meCachedCandidates(GTRecipeType type) {
+        // 同一 tick 内会为每个空槽调一次；按 tick 缓存，避免批量开线程时反复拿几千个样板槽。
+        long tick = machine.self() == null ? Long.MIN_VALUE : machine.self().getOffsetTimer();
+        if (tick != Long.MIN_VALUE && tick == meCandidateTick && type == meCandidateType) {
+            return meCandidateCache;
+        }
+        List<GTRecipe> built = collectMeCandidates(type);
+        if (tick != Long.MIN_VALUE) {
+            meCandidateTick = tick;
+            meCandidateType = type;
+            meCandidateCache = built;
+        }
+        return built;
+    }
+
+    /** {@link #meCachedCandidates} 的每 tick 缓存（与上游 {@code TickCache} 同一口径）。 */
+    private long meCandidateTick = Long.MIN_VALUE;
+    private GTRecipeType meCandidateType;
+    private List<GTRecipe> meCandidateCache = List.of();
+
+    private List<GTRecipe> collectMeCandidates(GTRecipeType type) {
+        ObjectSet<GTRecipe> set = new ObjectOpenHashSet<>();
+        try {
+            if (machine.self() instanceof IRecipeCapabilityMachine recipeMachine) {
+                for (MEPatternRecipeHandlePart part : recipeMachine.getMEPatternRecipeHandleParts()) {
+                    if (part == null) {
+                        continue;
+                    }
+                    collect(set, part.getCachedGTRecipe(), type);
+                }
+            }
+        } catch (Throwable ignored) {
+            // 汇总通道读不到：保留其它来源
+        }
+        try {
+            if (machine.self() instanceof IMultiController controller && controller.isFormed()) {
+                for (IMultiPart part : controller.getParts()) {
+                    if (!(part instanceof IMEPatternPartMachine me)) {
+                        continue;
+                    }
+                    var slotCache = me.getMETrait().getSlot2RecipesCache();
+                    if (slotCache == null) {
+                        continue;
+                    }
+                    for (ObjectSet<GTRecipe> recipes : slotCache.values()) {
+                        collect(set, recipes, type);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // 逐槽缓存读不到：保留其它来源
+        }
+        try {
+            collect(set, super.meCachedCandidates(type), type);
+        } catch (Throwable ignored) {
+            // 上游展开失败不影响我们自己的两条来源
+        }
+        return new ArrayList<>(set);
+    }
+
+    private void collect(ObjectSet<GTRecipe> set, Iterable<GTRecipe> recipes, GTRecipeType type) {
+        if (recipes == null) {
+            return;
+        }
+        for (GTRecipe recipe : recipes) {
+            if (recipe != null && !recipe.isFuel() && acceptsType(recipe, type)) {
+                set.add(recipe);
+            }
+        }
+    }
+
     // ============ 面板 / Jade / 状态同步的兼容读数 ============
 
     /** 当前在跑的批次数（显示用）。 */
@@ -172,13 +321,34 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
     }
 
     /**
-     * 空操作 —— 仅为兼容旧引擎的调用点（AE 推样板后「当 tick 重扫」）而保留。
+     * 清空在跑批次，并<b>同时作废候选缓存</b>。
      *
-     * <p>ADD 引擎没有扫描冷却（每 tick 都开批，只受每 tick 开批上限限速），
-     * 而 {@code resetRecipeLogic()} 会清空在跑批次，所以这里什么都不做。
+     * <p>为什么要一起清：{@link #meCachedCandidates} 的按 tick 缓存只在不换 tick 时有效，
+     * 而结构失效 / 换模式 / 重载存档都会调到这里 —— 此时样板槽集合可能已完全变了，
+     * 不清就会把旧集合当成新的（表现为“推了新样板但机器还拿着老配方”）。
+     */
+    @Override
+    public void resetRecipeLogic() {
+        super.resetRecipeLogic();
+        invalidateCandidateCache();
+    }
+
+    private void invalidateCandidateCache() {
+        meCandidateTick = Long.MIN_VALUE;
+        meCandidateType = null;
+        meCandidateCache = List.of();
+    }
+
+    /**
+     * 样板被推出 / 重新上传后的「当 tick 重扫」入口（AE 推样板、自动总成变更时调）。
+     *
+     * <p>ADD 引擎确实没有扫描冷却（每 tick 都会尝试开批），所以<b>不需要</b>像旧引擎那样
+     * 去动扫指；但本类给 {@link #meCachedCandidates} 加了按 tick 缓存，
+     * 而推样板往往发生在<b>同一 tick 内</b>的后续逻辑里 ⇒ 必须在这里把缓存作废，
+     * 否则新推的样板要等下一 tick 才被看见（表现为“推了样板但机器发呆一秒”）。
      */
     public void pokeScan() {
-        // 故意留空
+        invalidateCandidateCache();
     }
 
     /** 诊断文本（面板用）。 */
