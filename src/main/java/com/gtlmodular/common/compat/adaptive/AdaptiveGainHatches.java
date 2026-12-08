@@ -6,7 +6,6 @@ import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility;
 import com.gregtechceu.gtceu.client.renderer.machine.WorkableTieredHullMachineRenderer;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import com.gtlmodular.GTLModular;
@@ -46,7 +45,6 @@ public final class AdaptiveGainHatches {
                 )
             )
             .langValue("Adaptive Parallel Hatch")
-            .tooltips(Component.translatable("gtlmodular.adaptive_hatch.tooltip"))
             .register();
     }
 
@@ -62,10 +60,6 @@ public final class AdaptiveGainHatches {
             .tier(kind.modelTier)
             .renderer(() -> new WorkableTieredHullMachineRenderer(GTValues.MAX, overlay))
             .langValue(name)
-            .tooltips(
-                Component.translatable("gtlmodular.adaptive_hatch.tooltip"),
-                Component.translatable("gtlmodular.adaptive_hatch.required", AdaptiveGainHatchKind.REQUIRED_COUNT)
-            )
             .register();
     }
 
