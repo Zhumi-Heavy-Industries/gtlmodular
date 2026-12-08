@@ -46,6 +46,9 @@ public final class ExtendHatchPredicate {
     private static final String ENHANCEDCORE_PATTERNS =
             "com.gtl.enhancedcore.common.structure.GtlMegastructurePatterns";
 
+    /** 增强版核心自己的命名空间（它注册的机器，例如大型熔炉）。 */
+    private static final String ENHANCEDCORE_NAMESPACE = "gtl_enhancedcore";
+
     private static final Set<String> ENHANCEDCORE_MACHINES = Set.of(
             // —— 巨构 / 高能
             "atomic_energy_excitation_plant",
@@ -110,11 +113,18 @@ public final class ExtendHatchPredicate {
         // 手抄名单在模组换代后必然漏登记，曾经因此让加速仓漏放进被改写的机器，
         // 也让结构收尾改到了不该改的地方引发崩服。
         Boolean enhanced = enhancedTargets(id);
-        if (enhanced != null) {
-            return enhanced;
+        if (Boolean.TRUE.equals(enhanced)) {
+            return true;
         }
-        // 兜底：增强版改写「仓室/结构」但在 targets 名单之外的那几台（如原生隔离目标）。
-        return ENHANCEDCORE_MACHINES.contains(id.getPath());
+        // ★ 0.3.643：targets() 返回 false 不能当成“问到了”。
+        //   GtlMegastructurePatterns.targets 只认它自己 manifest.json 里的 11 条；
+        //   而超频/加速/线程仓需要覆盖的是「增强版接管的全部机器」——包括
+        //   super_blast_smelter / large_furnace / huge_incubator / mage_assembler 等
+        //   结构内联构建、不在 manifest 里的那些。以前 false 直接早退，静态名单成了死代码，
+        //   结果是这些机器既无增益仓仓位、也拿不到线程仓 ⇒ ADD 页签被摘、Jade 无线程数。
+        // 兜底：增强版改写「仓室/结构」但在 targets 名单之外的那几台。
+        return ENHANCEDCORE_MACHINES.contains(id.getPath())
+                || ENHANCEDCORE_NAMESPACE.equals(id.getNamespace());
     }
 
     /**
@@ -280,10 +290,14 @@ public final class ExtendHatchPredicate {
                 || blocks.blocks == null || blocks.blocks.length == 0) {
             return false;
         }
-        // 线程仓用实时视图，避免 getAllBlocks() 在注册前被首次调用后永久缓存空表。
+        // 三种仓都用实时视图，避免 getAllBlocks() 在注册前被首次调用后永久缓存空表。
         var allowed = ability == THREAD_HATCH_ABILITY
                 ? com.gtlmodular.common.data.thread.ThreadHatchMachines.blocksLive()
-                : ability.getAllBlocks();
+                : ability == OVERCLOCK_ABILITY
+                        ? com.gtlmodular.common.data.fuel.OverclockHatches.blocksLive()
+                        : ability == ACCELERATE_ABILITY
+                                ? com.gtlmodular.common.machine.fuel.AccelerateHatchPredicate.blocksLive()
+                                : ability.getAllBlocks();
         if (allowed.isEmpty()) {
             return false;
         }
@@ -302,10 +316,18 @@ public final class ExtendHatchPredicate {
      * {@code replace(...)} 的 RETURN，此时不会再有人遍历列表覆盖它。
      */
     public static void attach(TraceabilityPredicate cell, com.gregtechceu.gtceu.api.machine.multiblock.PartAbility ability) {
-        // 线程仓走惰性分支：换壳结构可能在注册前就构建，不能此时读取 getAllBlocks()。
-        TraceabilityPredicate branch = ability == THREAD_HATCH_ABILITY
-                ? com.gtlmodular.common.data.thread.ThreadHatchMachines.lazyBranch()
-                : com.gregtechceu.gtceu.api.pattern.Predicates.abilities(ability).setMaxGlobalLimited(1);
+        // ★ 三个仓全部走惰性分支：换壳结构可能在注册前就构建，
+        //   此时读 getAllBlocks() 会永久缓存空表 ⇒ PredicateBlocks 退成屏障 ⇒ 仓永远放不进。
+        TraceabilityPredicate branch;
+        if (ability == THREAD_HATCH_ABILITY) {
+            branch = com.gtlmodular.common.data.thread.ThreadHatchMachines.lazyBranch();
+        } else if (ability == OVERCLOCK_ABILITY) {
+            branch = com.gtlmodular.common.data.fuel.OverclockHatches.lazyBranch();
+        } else if (ability == ACCELERATE_ABILITY) {
+            branch = com.gtlmodular.common.machine.fuel.AccelerateHatchPredicate.lazyBranch();
+        } else {
+            branch = com.gregtechceu.gtceu.api.pattern.Predicates.abilities(ability).setMaxGlobalLimited(1);
+        }
         for (SimplePredicate simple : branch.limited) {
             simple.minCount = -1;
             simple.minLayerCount = -1;

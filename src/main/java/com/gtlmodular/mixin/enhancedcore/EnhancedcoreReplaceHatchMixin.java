@@ -94,8 +94,10 @@ public abstract class EnhancedcoreReplaceHatchMixin {
                     if (ExtendHatchPredicate.containsThread(cell)) {
                         hasThread = true;
                     }
-                    if (slot == null && !cell.limited.isEmpty()) {
+                    if (slot == null && !cell.isController && !cell.limited.isEmpty()) {
                         // 优先挑已经有仓位谓词的格子（外壳上的仓室位）。
+                        // ★ 0.3.643：排除控制器格 —— 控制器必须保持原样，
+                        //   否则把仓分支追加到控制器格会让玩家在控制器位置放仓。
                         slot = cell;
                     }
                 }

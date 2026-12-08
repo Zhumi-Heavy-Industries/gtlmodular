@@ -11,12 +11,15 @@ import snownee.jade.api.Accessor;
 import snownee.jade.api.BlockAccessor;
 
 /**
- * 去掉 GTLAdditions 给「gtlcore 多配方逻辑」写死的 64 条线程。
+ * 线程数的 Jade 口径修正：<b>装了线程仓就显示，没装就不动上游</b>。
  *
  * <p>GTLAdditions 的 {@code MachineModeProviderMixin} 在机器不是 {@code IThreadMachine}
  * 但配方逻辑是 {@code MultipleRecipesLogic} 时固定写入 {@code gtladditions_threads=64}。
- * 本模组的口径是：<b>只有结构里装了线程仓才有线程</b>，并且线程数取
- * {@code max(机器自身, 线程仓)}；没装仓就不显示线程行。
+ * 本模组的口径是 {@code max(机器自身, 线程仓)}。
+ *
+ * <p>★ 0.3.643：旧实现在「没装线程仓」时执行 {@code tag.remove("gtladditions_threads")}，
+ * 把 ADD 原生机器（如量子虹吸矩阵）自带的 128 线程读数一并抹掉 ⇒ 玩家在 Jade 里看不到线程数。
+ * 现在没装仓就<b>原样返回</b>，机器的原生读数保留。
  *
  * <p>注入点在 {@code @At("TAIL")}，优先级低于 ADD 的 mixin（默认 1000），
  * 保证在其 {@code @Overwrite} 之后执行。
@@ -32,11 +35,16 @@ public abstract class MachineModeThreadDisplayMixin {
             return;
         }
         Object machine = entity.getMetaMachine();
+        // 没装线程仓 ⇒ 不动上游（保留 ADD / gtlcore 自己的线程读数）。
+        if (ThreadHatchQuota.total(machine) <= 0) {
+            return;
+        }
         int threads = ThreadHatchQuota.effective(machine);
         if (threads <= 0) {
-            tag.remove("gtladditions_threads");
-        } else {
-            tag.putInt("gtladditions_threads", threads);
+            return;
         }
+        // 仓比机器自身低时用机器自身的（取大）。
+        int existing = tag.contains("gtladditions_threads") ? tag.getInt("gtladditions_threads") : 0;
+        tag.putInt("gtladditions_threads", Math.max(existing, threads));
     }
 }

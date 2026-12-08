@@ -21,18 +21,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * 且会被结构作者的 {@code setExactLimit} 覆盖成「最少 1 台」。
  *
  * <h2>与 {@code MultiblockDefinitionExtendHatchMixin} 的分工</h2>
- * <p>增强版核心接管的机器在自己的凭据窗口里已经收尾过一次（那里能拿到机器 id，
- * 判定最准）。本注入覆盖剩下的全部结构 —— 窗口外的调用 {@code inExtendBuild()} 为
- * false，{@code shouldExtend()} 才会为真，才补加速仓。两边都调用同一个
- * {@link HatchQuotaRepair#normalizePattern}，界面口径一致，且天然幂等：
- * 已经有加速仓分支的格子不会再追加。
+ * <p><b>★ 0.3.644 起</b>：加速仓已统一改为在 {@code MultiblockDefinitionExtendHatchMixin}
+ * 的结构工厂<b>最外层</b>补（那里增强版的 replace / restrict / hollowing 已全部跑完，
+ * 且能盖到增强版自建结构的机器）。本注入现在<b>不再补加速仓</b>，只负责：
+ * <ul>
+ *   <li>把三种仓在有限列表里去重成「整机最多 1 台」；</li>
+ *   <li>补给会读它的机器：超频仓（非增强版窗口内）/ 线程仓。</li>
+ * </ul>
+ * 两处调用同一个 {@link HatchQuotaRepair}，界面口径一致。
  *
  * <h2>保留原有功能</h2>
  * <ul>
  *   <li>只调整「增益仓」相关的分支，其它仓的谓词、数量、预览一概不碰；</li>
  *   <li>不新增格子，只在已有仓室位上增加可选项，结构形状与成型判定不变；</li>
  *   <li>加速仓分支不带 {@code previewCount}，结构预览里不会凭空多出一台；</li>
- *   <li>读不到结构数组时原样返回，退化为「与改造前一致」。</li>
  * </ul>
  */
 @Mixin(value = FactoryBlockPattern.class, remap = false)

@@ -62,9 +62,14 @@ public final class AccelerateHatches {
      * <p>凡结构里允许放线程仓的机器，都应再 {@code .or(AccelerateHatches.predicate())} 一次。
      */
     public static com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate predicate() {
-        return com.gregtechceu.gtceu.api.pattern.Predicates.abilities(ACCELERATE_HATCH)
-                .setMaxGlobalLimited(1)
-                .setPreviewCount(1);
+        // ★ 0.3.643：改为惰性匹配。结构可能早于加速仓注册就构建
+        // （ADD / 增强版由别的模组建结构，顺序不受本模组控制），
+        // 此时 Predicates.abilities(...) 会取到空的 memoize 快照，
+        // PredicateBlocks 会把它退成屏障方块 ⇒ 加速仓永远放不进。
+        com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate branch =
+                com.gtlmodular.common.machine.fuel.AccelerateHatchPredicate.lazyBranch();
+        branch.setPreviewCount(1);
+        return branch;
     }
 
     /** 已在 {@code GTLModularMachines#init()} 里调用一次。 */

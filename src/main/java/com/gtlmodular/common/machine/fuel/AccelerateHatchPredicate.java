@@ -1,6 +1,8 @@
 package com.gtlmodular.common.machine.fuel;
 
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
+import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
+import com.gregtechceu.gtceu.api.pattern.MultiblockState;
 import com.gtlmodular.common.config.GTLModularConfig;
 import com.gtlmodular.common.data.fuel.AccelerateHatches;
 
@@ -37,7 +39,7 @@ import com.gtlmodular.common.data.fuel.AccelerateHatches;
  *
  * <h2>为什么不复用 {@link AccelerateHatches#predicate()}</h2>
  * <p>那个谓词带 {@code setPreviewCount(1)}，是给「结构作者主动声明一台加速仓」用的。
- * 本类是给<b>除增强版以外</b>的结构追加的兜底分支：不能让预览里凭空多出一台加速仓，
+ * 本类是给<b>没写这一句</b>的结构追加的兜底分支：不能让预览里凭空多出一台加速仓，
  * 因此兜底分支不带 previewCount —— 匹配范围与原谓词一致，附加语义只有「上限 1 台」。
  */
 public final class AccelerateHatchPredicate {
@@ -45,7 +47,7 @@ public final class AccelerateHatchPredicate {
     private AccelerateHatchPredicate() {
     }
 
-    /** 配置总开关：玩家可以在配置里关掉「除增强版以外的多方块都接受加速仓」。 */
+    /** 配置总开关：玩家可以在配置里关掉「所有多方块都接受加速仓」。 */
     public static boolean enabled() {
         return GTLModularConfig.isAccelerateHatchAnyMultiblock();
     }
@@ -53,12 +55,15 @@ public final class AccelerateHatchPredicate {
     /**
      * 当前这次结构构建是否应该给加速仓留位置。
      *
-     * <p>两个条件缺一不可：配置开着，且当前构建的不是增强版核心接管的机器。
-     * 判定复用 {@link ExtendHatchPredicate#inExtendBuild()} ——
-     * 窗口外（普通机器 / 非结构构建）恒为 false。
+     * <p>★ 0.3.644（用户口径：「加速仓应该能放到所有结构上」）：<b>不再排除增强版机器</b>。
+     * 加速仓只改配方耗时，不参与结构必需件判定；旧口径把它排除在增强版之外，
+     * 结果「大型熔炉 / 超级高炉 / 巨型离心机」这批只能装超频仓、装不了加速仓。
+     *
+     * <p>唯一保留的例外是<b>发电机</b>：发电多方块没有「配方耗时」可缩，
+     * 补上去只会让玩家以为放了有用（该判定在 {@code HatchQuotaRepair} 里做）。
      */
     public static boolean shouldExtend() {
-        return enabled() && !ExtendHatchPredicate.inExtendBuild();
+        return enabled();
     }
 
     /**
@@ -86,8 +91,38 @@ public final class AccelerateHatchPredicate {
      * {@code original.or(branch())} 的结果调用会把结构原有的其它仓也一起限成 1 台。
      */
     public static TraceabilityPredicate branch() {
-        return com.gregtechceu.gtceu.api.pattern.Predicates.abilities(AccelerateHatches.ACCELERATE_HATCH)
-                .setMaxGlobalLimited(1);
+        return lazyBranch();
+    }
+
+    /**
+     * 惰性分支：匹配与预览都延迟到实际判定/绘制时才解析方块表。
+     *
+     * <p>为什么不直接用 {@code Predicates.abilities(ACCELERATE_HATCH)}：它在<b>构造谓词时</b>
+     * 就调 {@code PartAbility#getAllBlocks()}，而后者的结果是 {@code Suppliers.memoize} 快照。
+     * 若结构收尾早于加速仓注册，空表会被永久缓存，{@code Predicates.blocks(new Block[0])}
+     * 又会被 {@code PredicateBlocks} 换成屏障方块 ⇒ 分支只认屏障，加速仓永远放不进结构
+     * （线程仓在 0.3.636/637 修过同一个坑，加速/超频仓之前没修）。
+     */
+    public static TraceabilityPredicate lazyBranch() {
+        SimplePredicate simple = new SimplePredicate(
+                (MultiblockState state) -> blocksLive().contains(state.getBlockState().getBlock()),
+                AccelerateHatchPredicate::blockInfosLive);
+        simple.maxCount = 1;
+        TraceabilityPredicate branch = new TraceabilityPredicate();
+        branch.limited.add(simple);
+        return branch;
+    }
+
+    /** 实时方块表（不走 {@code getAllBlocks()} 的 memoize 缓存）。 */
+    public static java.util.Set<net.minecraft.world.level.block.Block> blocksLive() {
+        return java.util.Set.copyOf(AccelerateHatches.ACCELERATE_HATCH.getBlockRange(0, Integer.MAX_VALUE));
+    }
+
+    /** 结构预览用的实时候选表。 */
+    public static com.lowdragmc.lowdraglib.utils.BlockInfo[] blockInfosLive() {
+        return AccelerateHatches.ACCELERATE_HATCH.getBlockRange(0, Integer.MAX_VALUE).stream()
+                .map(block -> com.lowdragmc.lowdraglib.utils.BlockInfo.fromBlockState(block.defaultBlockState()))
+                .toArray(com.lowdragmc.lowdraglib.utils.BlockInfo[]::new);
     }
 
     /**

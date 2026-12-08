@@ -52,9 +52,10 @@ public final class OverclockHatches {
      * GTCEu 的 {@code minCount} 默认 -1 ⇒ 一台不放不会被判缺件。
      */
     public static com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate predicate() {
-        return com.gregtechceu.gtceu.api.pattern.Predicates.abilities(OVERCLOCK_HATCH)
-                .setMaxGlobalLimited(1)
-                .setPreviewCount(1);
+        // ★ 0.3.643：改为惰性匹配，原因同 AccelerateHatches#predicate()。
+        com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate branch = lazyBranch();
+        branch.setPreviewCount(1);
+        return branch;
     }
 
     /**
@@ -65,8 +66,39 @@ public final class OverclockHatches {
      * 本方法用于给<b>没写这一句</b>的结构兜底补位，不该在预览里多出一个位置。
      */
     public static com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate branch() {
-        return com.gregtechceu.gtceu.api.pattern.Predicates.abilities(OVERCLOCK_HATCH)
-                .setMaxGlobalLimited(1);
+        return lazyBranch();
+    }
+
+    /**
+     * 惰性分支：匹配与预览都延迟到实际判定/绘制时才解析方块表。
+     *
+     * <p>原因同 {@code AccelerateHatchPredicate#lazyBranch()}：{@code Predicates.abilities(...)}
+     * 在构造时就取 {@code PartAbility#getAllBlocks()} 的 memoize 快照，结构早于注册构建时
+     * 会永久缓存空表，{@code PredicateBlocks} 会把它退成屏障方块 ⇒ 超频仓永远放不进。
+     */
+    public static com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate lazyBranch() {
+        com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate simple =
+                new com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate(
+                        (com.gregtechceu.gtceu.api.pattern.MultiblockState state) ->
+                                blocksLive().contains(state.getBlockState().getBlock()),
+                        OverclockHatches::blockInfosLive);
+        simple.maxCount = 1;
+        com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate branch =
+                new com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate();
+        branch.limited.add(simple);
+        return branch;
+    }
+
+    /** 实时方块表（不走 {@code getAllBlocks()} 的 memoize 缓存）。 */
+    public static java.util.Set<net.minecraft.world.level.block.Block> blocksLive() {
+        return java.util.Set.copyOf(OVERCLOCK_HATCH.getBlockRange(0, Integer.MAX_VALUE));
+    }
+
+    /** 结构预览用的实时候选表。 */
+    public static com.lowdragmc.lowdraglib.utils.BlockInfo[] blockInfosLive() {
+        return OVERCLOCK_HATCH.getBlockRange(0, Integer.MAX_VALUE).stream()
+                .map(block -> com.lowdragmc.lowdraglib.utils.BlockInfo.fromBlockState(block.defaultBlockState()))
+                .toArray(com.lowdragmc.lowdraglib.utils.BlockInfo[]::new);
     }
 
     public static void register() {

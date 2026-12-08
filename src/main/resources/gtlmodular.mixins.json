@@ -9,6 +9,7 @@
         "enhancedcore.IvNativeEngineGainHatchMixin",
         "enhancedcore.IvTotalEuMixin",
         "enhancedcore.AssemblyManagerTargetMixin",
+        "enhancedcore.EnhancedcoreNativeTooltipMixin",
         "eco.EcoCpuNameMixin",
         "gtlcore.MERecipePatternHelperMixin",
         "kubejs.KjsRecipeOrderMixin",
@@ -30,14 +31,14 @@
         "AdaptiveBoostStatusPanelMixin",
         "order.TerminalTempPatternMixin",
         "order.TerminalOrderCpuMixin",
-        "order.TerminalOrderEcoCpuMixin"
+        "order.TerminalOrderEcoCpuMixin",
+        "ConfiguratorPanelGateMixin",
+        "FancyMachineUIAddModeMixin"
     ],
     "client": [
         "gtceu.MixinWorkableProgressBar",
         "gtceu.MachineModeTooltipMixin",
         "ConfiguratorPanelTabMixin",
-        "ConfiguratorPanelGateMixin",
-        "ConfiguratorPanelAccessor",
         "ConfiguratorPanelTabAccessor"
     ],
     "injectors": {

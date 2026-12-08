@@ -152,9 +152,9 @@ public final class ThreadHatchMachines {
                 //   （「可为机器提供 %s 线程的并行」），%s = 该档上限。
                 // ★ 0.3.285：删掉我们自己追加的「可调范围 1 ~ %s」第二行（用户反馈黑色行太多）。
                 .tooltips(Component.translatable("gtlmodular.thread_hatch.tooltip", threads))
-                // 线程数只被本模组自己的机器读取；装到别的机器上不会生效，
-                // 提前说明，免得玩家以为放了就有效。
-                .tooltips(Component.translatable("gtlmodular.thread_hatch.scope"))
+                // ★ 0.3.643：删掉「仅对本模组支持线程引擎的机器生效」
+                //   （gtlmodular.thread_hatch.scope）。该句只在「只有本模组机器认线程仓」的旧口径下成立；
+                //   现在 ADD 原生机器（只补线程数）与增强版机器（补模式 + 配置页 + 线程数）也吃这一套。
                 .register();
 
         THREAD_HATCHES.put(tier, definition);

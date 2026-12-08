@@ -55,6 +55,7 @@ public final class HatchQuotaRepair {
 
     private static final String GTLMODULAR_NAMESPACE = "gtlmodular";
     private static final String GTLADDITIONS_NAMESPACE = "gtladditions";
+    private static final String ENHANCEDCORE_NAMESPACE = "gtl_enhancedcore";
 
     /**
      * 当前正在构建的结构属于哪台机器（由 {@code MultiblockDefinitionExtendHatchMixin}
@@ -82,7 +83,10 @@ public final class HatchQuotaRepair {
      * <ul>
      *   <li>本模组（{@code gtlmodular}）—— 自己的跨配方引擎；</li>
      *   <li>GTLAdditions（{@code gtladditions}）—— ADD 3.3 的并发引擎；</li>
-     *   <li>增强版核心接管的机器（{@code GtlMegastructurePatterns#targets}）。</li>
+     *   <li>增强版核心自己的机器（{@code gtl_enhancedcore}，例如「大型熔炉」——
+     *       它们的结构是内联构建的，不在 {@code GtlMegastructurePatterns} 的 manifest 名单里，
+     *       但 {@code CompositeRecipesMachine} 同样按 {@code ThreadHatchSupport} 读线程仓）；</li>
+     *   <li>增强版核心接管的其它命名空间机器（{@code GtlMegastructurePatterns#targets}）。</li>
      * </ul>
      * 其余机器补上去只是一个占位格位，玩家会以为放了有用 ⇒ 不补。
      */
@@ -92,7 +96,9 @@ public final class HatchQuotaRepair {
             return false;
         }
         String namespace = id.getNamespace();
-        if (GTLMODULAR_NAMESPACE.equals(namespace) || GTLADDITIONS_NAMESPACE.equals(namespace)) {
+        if (GTLMODULAR_NAMESPACE.equals(namespace)
+                || GTLADDITIONS_NAMESPACE.equals(namespace)
+                || ENHANCEDCORE_NAMESPACE.equals(namespace)) {
             return true;
         }
         return ExtendHatchPredicate.isExtendMachine(id);
@@ -165,21 +171,6 @@ public final class HatchQuotaRepair {
         return false;
     }
 
-    /** 这一格是否没有任何「至少 N 个」的硬性数量约束（补位只能落在这里）。 */
-    private static boolean hasNoRequiredMinimum(TraceabilityPredicate predicate) {
-        for (SimplePredicate simple : predicate.common) {
-            if (simple.minCount >= 0 || simple.minLayerCount >= 0) {
-                return false;
-            }
-        }
-        for (SimplePredicate simple : predicate.limited) {
-            if (simple.minCount >= 0 || simple.minLayerCount >= 0) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /** 这一格是否含增益仓分支。 */
     private static boolean containsGainHatch(TraceabilityPredicate predicate) {
         if (predicate == null) {
@@ -233,6 +224,103 @@ public final class HatchQuotaRepair {
             limitToOne(simple);
             predicate.limited.add(simple);
         }
+    }
+
+    /**
+     * 给一个<b>已经完全定型</b>的结构补加速仓（所有多方块都适用）。
+     *
+     * <p>调用点在 {@code MultiblockDefinitionExtendHatchMixin} 的结构工厂最外层：
+     * 此时增强版的 {@code replace} / {@code restrict} / {@code hollowing} 都已跑完，
+     * 不会再有任何「原始规则未被改动」类校验。
+     *
+     * <p>与 {@link #normalizePattern} 的区别：
+     * <ul>
+     *   <li>这里<b>只补加速仓</b>，不碰超频仓 / 线程仓（后两者仍然只给会读它们的机器）；</li>
+     *   <li>不依赖构建窗口，因此增强版自建结构的机器（大型熔炉等）也能补上；</li>
+     *   <li>发电机跳过：发电多方块没有「配方耗时」可缩，补上去只会误导玩家。</li>
+     * </ul>
+     *
+     * <p>只往 {@code limited} 里 add 新谓词（maxCount=1 / minCount=-1），
+     * 不改任何既有谓词的数值 ⇒ 原结构的必需件判定完全不变。
+     */
+    public static void appendAccelerateToAll(BlockPattern pattern) {
+        TraceabilityPredicate[][][] matches = blockMatches(pattern);
+        if (matches == null) {
+            return;
+        }
+        if (isGeneratorPattern(matches)) {
+            return;
+        }
+        for (TraceabilityPredicate[][] aisle : matches) {
+            for (TraceabilityPredicate[] row : aisle) {
+                for (TraceabilityPredicate cell : row) {
+                    if (cell == null) {
+                        continue;
+                    }
+                    for (SimplePredicate simple : cell.limited) {
+                        if (isAccelerate(simple)) {
+                            // 结构作者自己写过 ⇒ 不重复补。
+                            return;
+                        }
+                    }
+                    for (SimplePredicate simple : cell.common) {
+                        if (isAccelerate(simple)) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        TraceabilityPredicate slot = firstHatchableCell(matches);
+        if (slot == null) {
+            return;
+        }
+        attachGainHatch(slot, AccelerateHatchPredicate.branch());
+    }
+
+    /**
+     * 结构里是否含发电机控制器。
+     *
+     * <p>按控制器格里的方块反查定义，避免误判：只有真正声明为 generator 的
+     * （或配方类型带 EU 输出的）才跳过加速仓补位。
+     */
+    private static boolean isGeneratorPattern(TraceabilityPredicate[][][] matches) {
+        for (TraceabilityPredicate[][] aisle : matches) {
+            for (TraceabilityPredicate[] row : aisle) {
+                for (TraceabilityPredicate cell : row) {
+                    if (cell == null || !cell.isController) {
+                        continue;
+                    }
+                    for (SimplePredicate simple : cell.common) {
+                        if (simple instanceof PredicateBlocks blocks
+                                && blocks.blocks != null && blocks.blocks.length == 1
+                                && blocks.blocks[0] instanceof com.gregtechceu.gtceu.api.block.IMachineBlock machineBlock) {
+                            return isGeneratorDefinition(machineBlock.getDefinition());
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isGeneratorDefinition(
+            com.gregtechceu.gtceu.api.machine.MachineDefinition definition) {
+        if (definition instanceof com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition multiblock
+                && multiblock.isGenerator()) {
+            return true;
+        }
+        var types = definition == null ? null : definition.getRecipeTypes();
+        if (types == null) {
+            return false;
+        }
+        for (var type : types) {
+            if (type != null && type.getMaxOutputs(com.gregtechceu.gtceu.api.capability.recipe
+                    .EURecipeCapability.CAP) > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -324,21 +412,29 @@ public final class HatchQuotaRepair {
             slot = firstWithKind(matches, THREAD);
         }
         if (slot == null) {
-            slot = firstUsableWithoutAnyGainHatch(matches);
+            slot = firstHatchableCell(matches);
         }
 
-        // 线程仓只补给真的会读它的机器；补位格必须没有「至少 N 个」的硬性约束，
-        // 否则换掉一个机壳会让原结构判定不成形。
-        TraceabilityPredicate threadSlot = threadHatchSlot(matches, slot);
-        if (!hasThread && threadSlot != null && threadHatchAllowed()) {
-            attachGainHatch(threadSlot, threadHatchBranch());
+        // 线程仓只补给真的会读它的机器。补位格与加速/超频仓同口径：
+        // 优先挑「结构作者已经留出的仓室位」（含能量/物品/流体/维护仓的那一格）。
+        // ★ 0.3.643：撤掉 0.3.639 起「补位格必须没有 minCount」的限制 ——
+        //   那条规则在真实结构上几乎无解：autoAbilities 的能源仓自带
+        //   setMinGlobalLimited(1)，而工厂结构的 every cell 都会被 setMinGlobalLimited 覆盖，
+        //   于是所有机器都找不到补位格 ⇒ 加速/超频/线程仓一台都放不进（用户实测现象）。
+        //   这里只往 limited 里追加新的 SimplePredicate（maxCount=1、minCount=-1），
+        //   不改任何已有谓词的数值 ⇒ 原结构的必需件判定完全不变；
+        //   玩家把机壳换成仓导致缺件，是玩家自己的选择，GTCEu 原生结构也是这个行为。
+        if (!hasThread && slot != null && threadHatchAllowed()) {
+            attachGainHatch(slot, threadHatchBranch());
         }
 
+        // ★ 0.3.644：加速仓不再在这里补 —— 统一由
+        //   {@code MultiblockDefinitionExtendHatchMixin} 的结构工厂最外层调用
+        //   {@link #appendAccelerateToAll(BlockPattern)} 补。
+        //   否则普通机器会在两处各补一次（虽然幂等，但渲染/预览会看到两份定义）。
+        //   超频仓仍按旧口径：只补给会读它的机器，且不在窗口内动结构。
         if (slot == null || !addAccelerate) {
             return;
-        }
-        if (!hasAccelerate) {
-            attachGainHatch(slot, AccelerateHatchPredicate.branch());
         }
         if (!hasOverclock) {
             attachGainHatch(slot, com.gtlmodular.common.data.fuel.OverclockHatches.branch());
@@ -360,36 +456,33 @@ public final class HatchQuotaRepair {
     }
 
     /**
-     * 找第一个没有任何增益仓、且<strong>没有最少数量约束</strong>的可放格。
+     * 找第一个**确实带舱位谓词**（common/limited 里除机壳还有别的方块）的可放格。
      *
-     * <p>补位不能挑「结构要求至少 N 个」的机壳格：把其中一个换成仓后，
-     * 原机壳计数会掉到 minCount 以下，整台机器直接判定不成形。
+     * <p>这才是「结构作者留出的仓室位」：机壳 {@code or} 了能量/物品/流体/维护仓。
+     * 只挑纯机壳格（大小写不同的 casing）会让玩家只能在机壳面装仓，很多结构上根本够不到，
+     * 而且纯机壳格往往带 {@code setMinGlobalLimited} 覆盖后的 minCount。
      */
-    private static TraceabilityPredicate firstUsableWithoutAnyGainHatch(TraceabilityPredicate[][][] matches) {
+    private static TraceabilityPredicate firstHatchableCell(TraceabilityPredicate[][][] matches) {
+        TraceabilityPredicate fallback = null;
         for (TraceabilityPredicate[][] aisle : matches) {
             for (TraceabilityPredicate[] row : aisle) {
                 for (TraceabilityPredicate cell : row) {
-                    if (usableSlot(cell) && !containsGainHatch(cell) && hasNoRequiredMinimum(cell)) {
-                        return cell;
+                    if (!usableSlot(cell) || containsGainHatch(cell)) {
+                        continue;
                     }
+                    if (cell.limited.isEmpty()) {
+                        // 纯机壳格（只含 blocks 的 common 项）：最后备选。
+                        if (fallback == null) {
+                            fallback = cell;
+                        }
+                        continue;
+                    }
+                    // limited 非空 ⇒ 这一格本来就在放仓（能量/物品/流体/维护/并行）。
+                    return cell;
                 }
             }
         }
-        return null;
-    }
-
-    /**
-     * 线程仓的补位格：优先用结构作者已经留出的仓室位（{@code preferred}），
-     * 但要求它没有「至少 N 个」的硬性数量约束；否则退到第一个无增益仓、
-     * 无数量约束的可放格。都找不到就不补 —— 宁可没有线程仓位，
-     * 也不能把玩家塞进一个会让结构判定失败的格子里。
-     */
-    private static TraceabilityPredicate threadHatchSlot(TraceabilityPredicate[][][] matches,
-                                                         TraceabilityPredicate preferred) {
-        if (usableSlot(preferred) && hasNoRequiredMinimum(preferred)) {
-            return preferred;
-        }
-        return firstUsableWithoutAnyGainHatch(matches);
+        return fallback;
     }
 
     /**
