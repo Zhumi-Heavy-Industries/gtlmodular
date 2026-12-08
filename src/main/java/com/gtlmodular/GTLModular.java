@@ -52,10 +52,6 @@ public final class GTLModular {
         // 同时订阅 GTM 的机器注册窗口（GTCEuAPI.RegisterEvent<RL, MachineDefinition>）。
         GTLModularMachines.registerEventListeners(modBus);
 
-        // ★ 2026-11-10：右键机器 = 登记电网取电身份（老存档机器也能用；见 GridUserBinding 类注释）。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                com.gtlmodular.common.event.GridUserBinding::onRightClick);
-
         // ★ NAC 自有配方表的注册窗口：GTCEuAPI.RegisterEvent<RL, GTRecipeType>（在 GTRecipeTypes.init() 内、
         //   RECIPE_TYPES.freeze() **之前**）——与机器注册同款做法（gtlcore / gtmthings 都这么接）。
         //   必须走事件：freeze 之后 GTRegistry.register 直接抛 "registry has been frozen"。

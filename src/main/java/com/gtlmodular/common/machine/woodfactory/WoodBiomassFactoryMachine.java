@@ -9,7 +9,6 @@ import com.gregtechceu.gtceu.api.pattern.BlockPattern;
 import com.gtlmodular.common.compat.structuretier.IStructureTierMachine;
 import com.gtlmodular.common.compat.structuretier.TierRequirement;
 import com.gtlmodular.common.compat.structuretier.StructureTierTrait;
-import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
 import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gtlmodular.common.machine.upgrade.StructureUpgradeSupport;
@@ -54,7 +53,7 @@ import java.util.function.Supplier;
  * 所以本机<b>必须</b>在结构里保留 {@code K} 位（192 格加热线圈），一换线圈并行立刻变。
  */
 public class WoodBiomassFactoryMachine extends CoilWorkableElectricMultiblockMachine
-        implements IThreadedRecipeMachine, IIndependentThreadHost, IStructureTierMachine, com.gregtechceu.gtceu.api.machine.feature.IDropSaveMachine,
+        implements IThreadedRecipeMachine, IStructureTierMachine, com.gregtechceu.gtceu.api.machine.feature.IDropSaveMachine,
                 org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine {
 
     /** 没有线程仓时的并发线程数（一颗线程仓都不装只有 1 条）。 */

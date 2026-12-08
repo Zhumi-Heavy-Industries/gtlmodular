@@ -69,15 +69,6 @@ public class SmallPcbFactoryMachine extends WorkableElectricMultiblockMachine
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
     @Override
-    public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
-                                net.minecraft.world.item.ItemStack stack) {
-        if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
-            logic.setGridUser(p.getUUID());
-        }
-    }
-
-    @Override
     public int baseThreads() {
         // 没装线程仓时的固定值；装了线程仓时引擎统一读仓（effectiveThreads()），机器类不再适配。
         return THREADS;

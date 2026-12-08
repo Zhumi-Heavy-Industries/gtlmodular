@@ -125,15 +125,6 @@ public class ComponentAssemblerMachine extends WorkableElectricMultiblockMachine
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
-    @Override
-    public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
-                                net.minecraft.world.item.ItemStack stack) {
-        if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
-            logic.setGridUser(p.getUUID());
-        }
-    }
-
     /** 成形/失形各打一行：先分清是结构没成还是配方没配，再看引擎的 5 秒诊断。 */
     @Override
     public void onStructureFormed() {

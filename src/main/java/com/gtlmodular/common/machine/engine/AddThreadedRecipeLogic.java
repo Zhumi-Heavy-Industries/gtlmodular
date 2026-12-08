@@ -7,19 +7,16 @@ import net.minecraft.nbt.CompoundTag;
 import org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.UUID;
-
 /**
  * ADD 3.3-fix15 自带并发引擎（{@code com.gtladd.gtladditions.engine.MultiModeRecipeLogic}）的接入薄壳。
  *
- * <p>调度本体 100% 是 ADD 的，本类只做三件事：
+ * <p>调度本体 100% 是 ADD 的，本类只做两件事：
  * <ol>
  *   <li>构造器断言：ADD 的引擎会把 machine 强转为 {@link ParallelMachine} 与
  *       {@link com.gtladd.gtladditions.api.machine.IThreadedRecipeMachine}，提前给出清晰报错；</li>
  *   <li>三态落地：并发档 = ADD 原生多进度条（slots = 线程仓线程数，已取消 /2）；
  *       均分档 = 单进度条、并行额度 = 线程数×并行倍率（产能守恒）；
- *       极限档 = 单进度条、并行额度 = 并行倍率（不乘线程）；</li>
- *   <li>电网取电身份（放置者 UUID）的持久化 —— 供能源缓冲从无线电网扣电。</li>
+ *       极限档 = 单进度条、并行额度 = 并行倍率（不乘线程）。</li>
  * </ol>
  *
  * <p>引擎是否接管由 {@link IThreadedRecipeMachine#engineEngaged()}（装了线程仓才接管）决定。
@@ -27,10 +24,6 @@ import java.util.UUID;
 public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
 
     private final IThreadedRecipeMachine threadedMachine;
-
-    /** 电网取电身份（放置者 UUID）。 */
-    private UUID gridUser;
-    private static final String TAG_GRID_USER = "gtlmodular_grid_user";
 
     /** 本模组为「本身没有 ADD 模式」的机器补上的机器模式（默认均分）。 */
     private GTLAddMachineMode addMode = GTLAddMachineMode.EQUALLY_DIVIDED_MODE;
@@ -51,28 +44,9 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
         this.threadedMachine = threaded;
     }
 
-    public void setGridUser(UUID user) {
-        if (user == null) {
-            return;
-        }
-        this.gridUser = user;
-        try {
-            machine.self().markDirty();
-        } catch (Throwable ignored) {
-            // 落盘失败只影响重启后是否保留电网身份
-        }
-    }
-
-    public UUID getGridUser() {
-        return gridUser;
-    }
-
     @Override
     public void saveCustomPersistedData(@NotNull CompoundTag tag, boolean forDrop) {
         super.saveCustomPersistedData(tag, forDrop);
-        if (gridUser != null) {
-            tag.putString(TAG_GRID_USER, gridUser.toString());
-        }
         tag.putString(TAG_ADD_MODE, addMode.name());
         tag.putInt(TAG_LIMITED_DURATION, limitedDuration);
     }
@@ -80,14 +54,6 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
     @Override
     public void loadCustomPersistedData(@NotNull CompoundTag tag) {
         super.loadCustomPersistedData(tag);
-        try {
-            String raw = tag.getString(TAG_GRID_USER);
-            if (!raw.isEmpty()) {
-                gridUser = UUID.fromString(raw);
-            }
-        } catch (Throwable ignored) {
-            // 坏 UUID 只丢电网身份，不影响机器
-        }
         try {
             String mode = tag.getString(TAG_ADD_MODE);
             if (!mode.isEmpty()) {

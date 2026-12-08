@@ -42,15 +42,6 @@ public class DisposableToolPrinterMultiblockMachine extends WorkableElectricMult
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
-    @Override
-    public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
-                                net.minecraft.world.item.ItemStack stack) {
-        if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
-            logic.setGridUser(p.getUUID());
-        }
-    }
-
     /** 2026-10-30 诊断：成形/失形各打一行，便于从日志判断是结构没成还是配方没配。 */
     @Override
     public void onStructureFormed() {

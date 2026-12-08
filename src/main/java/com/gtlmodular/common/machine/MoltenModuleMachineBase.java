@@ -331,25 +331,6 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         return engineThreads() > 0;
     }
 
-    /** 「并行重复配方」关 ⇒ 同一配方只占一条线程（去重）。 */
-    public final boolean engineDedupe() {
-        return !threadHatchRepeatedRecipes();
-    }
-
-    /** 多表机器一律全表找配方（与「独立线程」开关解耦）。 */
-    public final boolean engineCrossTable() {
-        return true;
-    }
-
-    /**
-     * 「独立线程」：开 = N 条线程各有一份完整并行额度；
-     * 关 = 只有 1 条线程，但它的并行额度 = {@code engineParallelPerBatch() × 线程数}
-     * （单线程大并行，产能守恒）。
-     */
-    public final boolean engineIndependent() {
-        return threadHatchIndependent();
-    }
-
     /** 引擎模式：配方每 tick 的原价 EU。 */
     public long engineRawEut(GTRecipe recipe) {
         return RecipeHelper.getInputEUt(recipe);

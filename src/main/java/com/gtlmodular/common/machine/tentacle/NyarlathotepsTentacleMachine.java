@@ -8,7 +8,6 @@ import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.logic.OCParams;
 import com.gregtechceu.gtceu.api.recipe.logic.OCResult;
-import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
 import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
@@ -58,7 +57,7 @@ import com.gtlmodular.common.machine.thread.IThreadHatchPart;
  * 本机只允许装 1 个线程仓（结构谓词 {@code setMaxGlobalLimited(1)}）。
  */
 public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblockMachine
-        implements IThreadedRecipeMachine, IIndependentThreadHost, org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine,
+        implements IThreadedRecipeMachine, org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine,
         com.gregtechceu.gtceu.api.machine.feature.IMachineLife {
 
 
@@ -119,15 +118,6 @@ public class NyarlathotepsTentacleMachine extends CoilWorkableElectricMultiblock
     }
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
-    @Override
-    public void onMachinePlaced(@org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity player,
-                                net.minecraft.world.item.ItemStack stack) {
-        if (player instanceof net.minecraft.world.entity.player.Player p
-                && getRecipeLogic() instanceof AddThreadedRecipeLogic logic) {
-            logic.setGridUser(p.getUUID());
-        }
-    }
-
 
     // ------------------------------------------------------------------ 线程仓（IThreadHatchPart）
 

@@ -3,7 +3,6 @@ package com.gtlmodular.common.machine.fieldforge;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
-import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
 import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 
@@ -36,8 +35,7 @@ import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
  *   <li>实现 {@link IThreadedRecipeMachine}：线程数由结构里线程仓现读
  *       （{@link IThreadedRecipeMachine#effectiveThreads()}），没装仓回落到
  *       {@link #BASE_THREADS}；</li>
- *   <li>实现 {@link IIndependentThreadHost}（引擎的宿主标记）。</li>
- * </ul>
+ * * </ul>
  *
  * <p>{@link #engineEngaged()} 返回 {@code false} —— 与奈亚同一口径：
  * 装不装线程仓都由引擎驱动。原因见奈亚那边记录的实机崩溃（gtladditions 给
@@ -49,7 +47,7 @@ import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
  * 实际并行 = 1 × 并行仓并行数。</p>
  */
 public class FieldExtruderFactoryMachine extends WorkableElectricMultiblockMachine
-        implements IThreadedRecipeMachine, IIndependentThreadHost,
+        implements IThreadedRecipeMachine,
                 org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine {
 
     /** 没有线程仓时的并发线程数（与奈亚同口径：一颗线程仓都不装只有 1 条）。 */

@@ -5,7 +5,6 @@ import com.gregtechceu.gtceu.api.block.ICoilType;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine;
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
-import com.gtlmodular.common.machine.engine.IIndependentThreadHost;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
 import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
 import com.gregtechceu.gtceu.api.gui.fancy.TabsWidget;
@@ -53,7 +52,7 @@ import java.util.function.Supplier;
  * {@link #engineEngaged()} 恒 {@code false}。
  */
 public class FuelRefiningComplexMachine extends CoilWorkableElectricMultiblockMachine
-        implements IThreadedRecipeMachine, IIndependentThreadHost, IStructureTierMachine, com.gregtechceu.gtceu.api.machine.feature.IDropSaveMachine,
+        implements IThreadedRecipeMachine, IStructureTierMachine, com.gregtechceu.gtceu.api.machine.feature.IDropSaveMachine,
                 org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine {
 
     @Persisted
