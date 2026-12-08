@@ -48,7 +48,9 @@ public final class AccelerateHatchLogic {
             return null;
         }
         for (IMultiPart part : controller.getParts()) {
-            if (part instanceof AccelerateHatchPartMachine hatch) {
+            // 自适配加速仓未绑定终端 / 未满额时 isGainActive()==false，跳过它，
+            // 否则等于绕过终端白嫖一个加速仓。
+            if (part instanceof AccelerateHatchPartMachine hatch && hatch.isGainActive()) {
                 return hatch;
             }
         }

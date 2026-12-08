@@ -151,7 +151,10 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
             return true;
         }
         for (IMultiPart part : controller.getParts()) {
-            if (part instanceof IThreadHatchPart hatch && !hatch.isRepeatedRecipes()) {
+            // 未激活的自适应线程仓（终端未绑定/未满额）不参与开关裁决，
+            // 否则一个还没配置好的仓就能把整机「并行重复配方」关掉。
+            if (part instanceof IThreadHatchPart hatch && hatch.isThreadHatchActive() &&
+                !hatch.isRepeatedRecipes()) {
                 return false;
             }
         }
@@ -168,7 +171,9 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
             return true;
         }
         for (IMultiPart part : controller.getParts()) {
-            if (part instanceof IThreadHatchPart hatch && !hatch.isIndependentThread()) {
+            // 同上：未激活的仓不参与「独立线程」裁决（否则会把整机独立线程误关）。
+            if (part instanceof IThreadHatchPart hatch && hatch.isThreadHatchActive() &&
+                !hatch.isIndependentThread()) {
                 return false;
             }
         }

@@ -132,7 +132,9 @@ public final class OverclockProfiles {
         }
         IOverclockHatchPart found = null;
         for (IMultiPart part : controller.getParts()) {
-            if (part instanceof IOverclockHatchPart hatch) {
+            // 自适配超频仓未在终端绑定/未满额时 isOverclockActive()==false，
+            // 此时不能把它的倍率算进来，否则等于绕过终端白嫖一个超频仓。
+            if (part instanceof IOverclockHatchPart hatch && hatch.isOverclockActive()) {
                 found = hatch;
             }
         }
