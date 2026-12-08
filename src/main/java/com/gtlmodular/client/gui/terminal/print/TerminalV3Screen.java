@@ -952,6 +952,7 @@ public final class TerminalV3Screen extends Screen {
 
     private void buildReportRows() {
         if (reportList == null) return;
+        int keepScroll = reportList.getScrollYOffset();
         reportList.clearAllWidgets();
         List<ReportGroup> visible = visibleGroups();
         int rowW = reportList.getSize().width - 10;
@@ -1009,7 +1010,7 @@ public final class TerminalV3Screen extends Screen {
             reportList.addWidget(omitted);
         }
         reportList.computeMax();
-        reportList.setScrollYOffset(0);
+        reportList.setScrollYOffset(keepScroll);
     }
 
     private List<ReportGroup> visibleGroups() {
