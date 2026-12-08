@@ -1384,6 +1384,10 @@ public final class TerminalV3Screen extends Screen {
 
     // ────────────────────────────── 视觉构件（旧终端：平涂、细线、下划线标题、零圆角）
 
+    private void panel(int x, int y, int w, int h) {
+        panel(mainPage, x, y, w, h);
+    }
+
     private void panel(WidgetGroup group, int x, int y, int w, int h) {
         group.addWidget(box(x, y, w, h, theme.panel, theme.line));
         int c = 7;
