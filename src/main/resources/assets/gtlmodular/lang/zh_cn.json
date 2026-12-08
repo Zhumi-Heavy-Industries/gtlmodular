@@ -1729,7 +1729,7 @@
   "gtlmodular.nanochip.parallel.gto.batch": "（批处理/超频补偿 §9×%s§r）",
   "block.gtlmodular.adaptive_accelerate_hatch": "§b自适配加速仓",
   "block.gtlmodular.adaptive_overclock_hatch": "§d自适配超频仓",
-  "gtlmodular.adaptive_hatch.tooltip": "%s §7档位 §f%s§7 倍率 §f%s%%",
+  "gtlmodular.adaptive_hatch.tooltip": "绑定自适配终端后，跟随该频道的对应仓室等级。",
   "gtlmodular.adaptive_hatch.tooltip.accelerate": "加速",
   "gtlmodular.adaptive_hatch.tooltip.overclock": "超频",
   "gtlmodular.adaptive_hatch.ui.title": "§b自适配增益仓（档位由电网终端下发）",
@@ -1748,5 +1748,16 @@
   "block.gtlmodular.adaptive_thread_hatch": "§e自适配线程仓",
   "gtlmodular.adaptive_hatch.tooltip.thread.type": "线程",
   "gtlmodular.adaptive_hatch.tooltip.thread": "%s §7档位 §f%s§7 线程数 §f%s",
-  "gtlmodular.adaptive_hatch.ui.status.thread": "状态：%s\n线程档位：%s / 线程数：%s"
+  "gtlmodular.adaptive_hatch.ui.status.thread": "状态：%s\n线程档位：%s / 线程数：%s",
+  "gtlmodular.adaptive_hatch.terminal": "仓室插槽",
+  "gtlmodular.adaptive_hatch.energy_output": "电网动力仓",
+  "gtlmodular.adaptive_hatch.energy_input": "电网能源仓",
+  "gtlmodular.adaptive_hatch.laser_output": "电网激光源仓",
+  "gtlmodular.adaptive_hatch.laser_input": "电网激光靶仓",
+  "gtlmodular.adaptive_hatch.parallel": "并行控制仓",
+  "gtlmodular.adaptive_hatch.required": "在终端的对应插槽放入 %s 个同等级普通仓后生效。",
+  "gtlmodular.adaptive_hatch.inactive": "自适配增益未生效",
+  "gtlmodular.adaptive_hatch.accelerate": "加速仓",
+  "gtlmodular.adaptive_hatch.thread": "线程仓",
+  "gtlmodular.adaptive_hatch.overclock": "超频仓"
 }

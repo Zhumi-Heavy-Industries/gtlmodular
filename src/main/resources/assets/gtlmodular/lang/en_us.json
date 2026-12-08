@@ -1727,7 +1727,7 @@
   "gtlmodular.nanochip.parallel.gto.batch": "(Batch/OC Compensation §9×%s§r)",
   "block.gtlmodular.adaptive_accelerate_hatch": "§bAdaptive Accelerate Hatch",
   "block.gtlmodular.adaptive_overclock_hatch": "§dAdaptive Overclock Hatch",
-  "gtlmodular.adaptive_hatch.tooltip": "%s §7Tier §f%s§7 Factor §f%s%%",
+  "gtlmodular.adaptive_hatch.tooltip": "Bind to an Adaptive Terminal to use the matching hatch tier on that channel.",
   "gtlmodular.adaptive_hatch.tooltip.accelerate": "Accelerate",
   "gtlmodular.adaptive_hatch.tooltip.overclock": "Overclock",
   "gtlmodular.adaptive_hatch.ui.title": "§bAdaptive Boost Hatch (tier from net terminal)",
@@ -1746,5 +1746,16 @@
   "block.gtlmodular.adaptive_thread_hatch": "§eAdaptive Thread Hatch",
   "gtlmodular.adaptive_hatch.tooltip.thread.type": "Threads",
   "gtlmodular.adaptive_hatch.tooltip.thread": "%s §7Tier §f%s§7 Threads §f%s",
-  "gtlmodular.adaptive_hatch.ui.status.thread": "Status: %s\nTier: %s / Threads: %s"
+  "gtlmodular.adaptive_hatch.ui.status.thread": "Status: %s\nTier: %s / Threads: %s",
+  "gtlmodular.adaptive_hatch.terminal": "Hatch Slots",
+  "gtlmodular.adaptive_hatch.energy_output": "Grid Dynamo",
+  "gtlmodular.adaptive_hatch.energy_input": "Grid Energy",
+  "gtlmodular.adaptive_hatch.laser_output": "Grid Laser Source",
+  "gtlmodular.adaptive_hatch.laser_input": "Grid Laser Target",
+  "gtlmodular.adaptive_hatch.parallel": "Parallel Control",
+  "gtlmodular.adaptive_hatch.required": "Insert %s matching hatches of one tier in the corresponding terminal slot.",
+  "gtlmodular.adaptive_hatch.inactive": "Adaptive gain inactive",
+  "gtlmodular.adaptive_hatch.accelerate": "Acceleration Hatch",
+  "gtlmodular.adaptive_hatch.thread": "Thread Hatch",
+  "gtlmodular.adaptive_hatch.overclock": "Overclock Hatch"
 }

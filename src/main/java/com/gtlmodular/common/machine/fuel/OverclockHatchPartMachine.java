@@ -4,7 +4,6 @@ import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.TieredPartMachine;
 import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -23,7 +22,8 @@ import java.util.List;
  * @see IOverclockHatchPart
  * @author 小爱与大肥鱼
  */
-public class OverclockHatchPartMachine extends TieredPartMachine implements IMultiPart, IOverclockHatchPart {
+public class OverclockHatchPartMachine extends GainHatchPartMachine
+        implements IMultiPart, IOverclockHatchPart {
 
     public static final ManagedFieldHolder MANAGED_FIELD_HOLDER =
             new ManagedFieldHolder(OverclockHatchPartMachine.class, MultiblockPartMachine.MANAGED_FIELD_HOLDER);
@@ -60,6 +60,11 @@ public class OverclockHatchPartMachine extends TieredPartMachine implements IMul
     }
 
     @Override
+    public boolean isOverclockActive() {
+        return isGainActive();
+    }
+
+    @Override
     public double getOverclockDurationFactor() {
         return durationFactorForTier(getTier());
     }
@@ -76,6 +81,9 @@ public class OverclockHatchPartMachine extends TieredPartMachine implements IMul
 
     @Override
     public void addMultiText(List<Component> textList) {
+        if (appendInactiveStatus(textList)) {
+            return;
+        }
         textList.add(Component.translatable("gtlmodular.overclock_hatch.display",
                         num(getOverclockDurationFactor() * 100.0))
                 .withStyle(ChatFormatting.AQUA));

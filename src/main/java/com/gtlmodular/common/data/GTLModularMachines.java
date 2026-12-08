@@ -179,8 +179,11 @@ public final class GTLModularMachines {
         com.gtlmodular.common.data.fuel.OverclockHatches.register();
         // ★ 加速仓 14 档（LV~MAX）：与线程仓同一条「必须先于使用它的结构谓词注册」。
         com.gtlmodular.common.data.fuel.AccelerateHatches.register();
-        // ★ 自适配加速仓 / 自适配超频仓：复用上面两张 PartAbility，档位由自适配电网终端下发。
-        com.gtlmodular.common.data.fuel.AdaptiveBoostHatches.register();
+        // ★ 自适配增益仓（加速 / 线程 / 超频 / 并行）：与终端绑定，档位由终端下发。
+        //   须在 gtmadvancedhatch 存在时注册（依赖 NetDataStickHelper / AdaptiveSlave 等 API）。
+        if (net.minecraftforge.fml.ModList.get().isLoaded("gtmadvancedhatch")) {
+            com.gtlmodular.common.compat.adaptive.AdaptiveGainHatches.register();
+        }
         // NAC（纳米芯片组装复合体，GTNH 移植）：控制器 + 11 个模块
         com.gtlmodular.common.data.nanochip.NanochipMachines.register();
         // ★ 2026-10-30：一次性工具 3D 打印 —— 3D 打印机的「一次性工具」分支

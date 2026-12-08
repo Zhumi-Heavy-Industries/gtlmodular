@@ -40,6 +40,16 @@ public interface IThreadHatchPart {
     }
 
     /**
+     * 本仓是否处于「已激活」状态（自适配终端未绑定/未满额时为 false）。
+     *
+     * <p>普通线程仓恒为 true；自适配线程仓由 {@code GainHatchPartMachine#isGainActive()} 决定。
+     * 引擎侧用它判断要不要把这个仓算进线程数（{@code getThreads()} 在未激活时返回 0）。
+     */
+    default boolean isThreadHatchActive() {
+        return true;
+    }
+
+    /**
      * 「重复配方」开关（默认 <b>true</b>）。
      *
      * <p>开 = 多条线程<b>可以</b>同时跑同一条配方；关 = 同一配方只允许占一条线程。

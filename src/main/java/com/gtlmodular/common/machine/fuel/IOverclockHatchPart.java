@@ -28,4 +28,13 @@ public interface IOverclockHatchPart {
      * @return 耗时倍率，&gt; 0
      */
     double getOverclockDurationFactor();
+
+    /**
+     * 本仓是否处于「已激活」状态（自适配终端未绑定/未满额时为 false）。
+     *
+     * <p>普通超频仓恒为 true；自适配超频仓由 {@code GainHatchPartMachine#isGainActive()} 决定。
+     */
+    default boolean isOverclockActive() {
+        return true;
+    }
 }

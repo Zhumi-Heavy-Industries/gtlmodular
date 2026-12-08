@@ -4,12 +4,12 @@ import com.gregtechceu.gtceu.api.gui.widget.IntInputWidget;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.TieredPartMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
 import com.lowdragmc.lowdraglib.gui.widget.Widget;
 import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
 import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -41,7 +41,7 @@ import java.util.List;
  * @see IMultiPart#modifyRecipe(GTRecipe)
  * @author 小爱与大肥鱼
  */
-public class AccelerateHatchPartMachine extends TieredPartMachine implements IMultiPart {
+public class AccelerateHatchPartMachine extends GainHatchPartMachine implements IMultiPart {
 
     public static final ManagedFieldHolder MANAGED_FIELD_HOLDER =
             new ManagedFieldHolder(AccelerateHatchPartMachine.class, MultiblockPartMachine.MANAGED_FIELD_HOLDER);
@@ -51,10 +51,8 @@ public class AccelerateHatchPartMachine extends TieredPartMachine implements IMu
         return MANAGED_FIELD_HOLDER;
     }
 
-    /** 存档键（追加键，老存档没有就回落默认值）。 */
-    private static final String TAG_PERCENTAGE = "GTLModularAcceleratePercentage";
-
     /** 当前设定的时长百分比（[min, 100]，越低越快）。服务端权威，客户端只读。 */
+    @Persisted
     @DescSynced
     private int percentage = -1;
 
@@ -157,6 +155,9 @@ public class AccelerateHatchPartMachine extends TieredPartMachine implements IMu
 
     @Override
     public void addMultiText(List<Component> textList) {
+        if (appendInactiveStatus(textList)) {
+            return;
+        }
         // addDisplayText may be polled repeatedly for client/server sync; one part contributes one line per list.
         textList.add(Component.translatable("gtlmodular.accelerate_hatch.tooltip", getPercentage())
                 .withStyle(ChatFormatting.AQUA));

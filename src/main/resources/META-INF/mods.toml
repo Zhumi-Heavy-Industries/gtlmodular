@@ -88,3 +88,13 @@ config="gtlmodular.mixins.json"
     ordering="AFTER"
     side="CLIENT"
 
+
+# GTMAdvancedHatch：自适配增益仓（加速/线程/超频/并行）走它的自适应网络 API
+# （NetDataStickHelper / AdaptiveSlave / INetEndpoint）。
+# 可选依赖：没装它时 AdaptiveGainHatches 不注册，其余功能完全不受影响。
+[[dependencies.${mod_id}]]
+    modId="gtmadvancedhatch"
+    mandatory=false
+    versionRange="[0.1.10,)"
+    ordering="AFTER"
+    side="BOTH"

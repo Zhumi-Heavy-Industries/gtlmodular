@@ -10,8 +10,8 @@ import com.gregtechceu.gtceu.api.gui.widget.IntInputWidget;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.TieredPartMachine;
 import com.gtlmodular.GTLModular;
+import com.gtlmodular.common.machine.fuel.GainHatchPartMachine;
 import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
 import com.lowdragmc.lowdraglib.gui.widget.Widget;
@@ -105,7 +105,7 @@ import java.util.List;
  * <p>两个接口在这里给的是同一个数（当前设定线程数），不会产生两套口径；
  * 本模组自己的引擎仍然优先读 {@link IThreadHatchPart#getThreads()}，路径不变。
  */
-public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiPart, IThreadHatchPart {
+public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMultiPart, IThreadHatchPart {
 
     /**
      * LDLib 托管字段表：本类新挂的 {@code @DescSynced} 字段要靠它登记，
@@ -152,8 +152,16 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     /** 当前设定值（不是满档）；越界一律夹回 {@code 1..上限}，恒 ≥ 1。 */
     @Override
     public int getThreads() {
-        int max = getMaxThreads();
-        return Math.max(1, Math.min(max, threadCount));
+        return isGainActive() ? configuredThreads() : 0;
+    }
+
+    private int configuredThreads() {
+        return Math.max(1, Math.min(getMaxThreads(), threadCount));
+    }
+
+    @Override
+    public boolean isThreadHatchActive() {
+        return isGainActive();
     }
 
     /**
@@ -173,12 +181,12 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
 
     @Override
     public boolean isRepeatedRecipes() {
-        return repeatedRecipes;
+        return !isGainActive() || repeatedRecipes;
     }
 
     @Override
     public boolean isIndependentThread() {
-        return independentThread;
+        return isGainActive() && independentThread;
     }
 
     // ---------------- 设值（只在服务端真正改） ----------------
@@ -224,7 +232,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     @Override
     public void saveCustomPersistedData(CompoundTag tag, boolean forDrop) {
         super.saveCustomPersistedData(tag, forDrop);
-        tag.putInt(TAG_THREADS, getThreads());
+        tag.putInt(TAG_THREADS, threadCount);
         tag.putBoolean(TAG_REPEATED, repeatedRecipes);
         tag.putBoolean(TAG_INDEPENDENT, independentThread);
     }
@@ -232,7 +240,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
     @Override
     public void loadCustomPersistedData(CompoundTag tag) {
         super.loadCustomPersistedData(tag);
-        int max = getMaxThreads();
+        int max = threadsForTier(settingTier());
         // 缺键 ⇒ 保持构造器给的「本档上限」；有键 ⇒ 夹回 1..上限（档位变了也不会越界）
         this.threadCount = tag.contains(TAG_THREADS)
                 ? Math.max(1, Math.min(max, tag.getInt(TAG_THREADS)))
@@ -255,6 +263,9 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
      */
     @Override
     public void addMultiText(List<Component> textList) {
+        if (appendInactiveStatus(textList)) {
+            return;
+        }
         textList.add(Component.translatable("gtlmodular.thread_hatch.tooltip", getThreads())
                 .withStyle(ChatFormatting.GRAY));
         textList.add(Component.translatable("gtlmodular.thread_hatch.setting",
@@ -284,7 +295,7 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
                 Component.translatable("gtlmodular.thread_hatch.config.title").getString()));
         // 1 ~ 本档上限 的数量输入框（+/− 按钮 + Ctrl/Shift 加速由控件自带）。
         group.addWidget(new IntInputWidget(6, 18, 118, 18,
-                this::getThreads, this::setThreadCount)
+                this::configuredThreads, this::setThreadCount)
                 .setMin(1).setMax(getMaxThreads()));
         return group;
     }
@@ -307,9 +318,9 @@ public class ThreadHatchPartMachine extends TieredPartMachine implements IMultiP
         super.attachConfigurators(panel);
         // 顺序：按字段声明顺序摆（repeatedRecipes → iThread）。
         panel.attachConfigurators(createToggle("gtlmodular.thread_hatch.repeated", true,
-                this::isRepeatedRecipes, this::setRepeatedRecipes));
+                () -> repeatedRecipes, this::setRepeatedRecipes));
         panel.attachConfigurators(createToggle("gtlmodular.thread_hatch.independent", false,
-                this::isIndependentThread, this::setIndependentThread));
+                () -> independentThread, this::setIndependentThread));
     }
 
     /**

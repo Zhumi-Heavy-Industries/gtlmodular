@@ -66,8 +66,7 @@ public final class EcoMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName != null && mixinClassName.endsWith("TerminalOrderEcoCpuMixin")) {
             return ecoPresent;
         }
-        if (mixinClassName != null && (mixinClassName.endsWith("AdaptiveNetTerminalMixin")
-                || mixinClassName.endsWith("AdaptiveBoostStatusPanelMixin"))) {
+        if (mixinClassName != null && mixinClassName.endsWith("AdaptiveGainTerminalMixin")) {
             return gtmahPresent;
         }
         // 3.3-fix15 没有 3.6 亚空间版 ADD 的 MutableRecipesLogic / ExoticChemicalBlockLayout

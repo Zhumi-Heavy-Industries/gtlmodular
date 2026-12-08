@@ -57,7 +57,7 @@ import java.util.function.Supplier;
  * 自动识别，不需要改任何配方逻辑。
  *
  * <p>数值来源与自适配加速/超频仓同一套：终端把「样品仓」解析成档位后
- * 统一下发（见 {@code AdaptiveNetTerminalMixin} / {@code AdaptiveBoostConfigurator}）。
+ * 统一下发（见 {@code AdaptiveGainHatches} / {@code AdaptiveHatchSlotsConfigurator}）。
  */
 public class AdaptiveParallelHatchPartMachine extends MultiblockPartMachine
         implements IParallelHatch, IFancyUIMachine, IInteractedMachine, IMachineLife, INetEndpoint {
