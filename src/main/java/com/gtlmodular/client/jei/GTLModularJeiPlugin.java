@@ -5,17 +5,24 @@ import com.gregtechceu.gtceu.common.data.GTRecipeTypes;
 import com.gregtechceu.gtceu.integration.jei.recipe.GTRecipeTypeCategory;
 import com.gregtechceu.gtceu.integration.jei.recipe.GTRecipeWrapper;
 import com.gtlmodular.GTLModular;
+import com.gtlmodular.client.gui.terminal.print.TerminalV3Screen;
 import com.gtlmodular.common.config.GTLModularConfig;
 import com.gtlmodular.common.data.nanochip.NanochipRecipeTypes;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
+import mezz.jei.api.gui.handlers.IGlobalGuiHandler;
+import mezz.jei.api.gui.handlers.IGuiProperties;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IEditModeConfig;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,6 +35,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -199,6 +207,99 @@ public final class GTLModularJeiPlugin implements IModPlugin {
         } catch (Throwable t) {
             // JEI 插件抛异常会连累整个 JEI ⇒ 一律吞掉并记日志（分类最多是空的，不影响启动与其它分类）
             GTLModular.LOGGER.warn("[gtlmodular] JEI：登记主机分类配方失败（忽略）：{}", t.toString());
+        }
+    }
+
+    /**
+     * 终端是纯客户端 {@link Screen}，不走 {@code AbstractContainerScreen} 那套，
+     * 所以必须显式把它的 GUI 矩形告诉 JEI，左右两侧的物品/配方面板才会出现并按
+     * 画布边缘排布；同时登记拖入处理器，允许把 JEI 里的部件拖到右侧家族列上选中。
+     */
+    @Override
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGuiScreenHandler(TerminalV3Screen.class, screen -> new ScreenProperties(
+                screen.jeiGuiLeft(), screen.jeiGuiTop(),
+                screen.jeiGuiWidth(), screen.jeiGuiHeight(),
+                screen.width, screen.height));
+        registration.addGhostIngredientHandler(TerminalV3Screen.class, new TerminalGhostHandler());
+        registration.addGlobalGuiHandler(new IGlobalGuiHandler() {
+            @Override
+            public Collection<Rect2i> getGuiExtraAreas() {
+                Screen screen = Minecraft.getInstance().screen;
+                if (screen instanceof TerminalV3Screen terminal) {
+                    return List.of(new Rect2i(terminal.jeiGuiLeft(), terminal.jeiGuiTop(),
+                            terminal.jeiGuiWidth(), terminal.jeiGuiHeight()));
+                }
+                return List.of();
+            }
+        });
+    }
+
+    private record ScreenProperties(int guiLeft, int guiTop, int guiXSize, int guiYSize,
+                                    int screenWidth, int screenHeight) implements IGuiProperties {
+        @Override
+        public Class<? extends Screen> getScreenClass() {
+            return TerminalV3Screen.class;
+        }
+
+        @Override
+        public int getGuiLeft() {
+            return guiLeft;
+        }
+
+        @Override
+        public int getGuiTop() {
+            return guiTop;
+        }
+
+        @Override
+        public int getGuiXSize() {
+            return guiXSize;
+        }
+
+        @Override
+        public int getGuiYSize() {
+            return guiYSize;
+        }
+
+        @Override
+        public int getScreenWidth() {
+            return screenWidth;
+        }
+
+        @Override
+        public int getScreenHeight() {
+            return screenHeight;
+        }
+    }
+
+    /** 把 JEI 里的部件拖到右侧家族列上时，匹配到对应档位并选中。 */
+    private static final class TerminalGhostHandler implements IGhostIngredientHandler<TerminalV3Screen> {
+        @Override
+        public <I> List<Target<I>> getTargetsTyped(TerminalV3Screen screen, ITypedIngredient<I> ingredient,
+                                                   boolean doStart) {
+            Optional<ItemStack> stack = ingredient.getItemStack();
+            if (stack.isEmpty() || !screen.canApplyGhostIngredient(stack.get())) {
+                return List.of();
+            }
+            ItemStack dragged = stack.get();
+            Rect2i area = new Rect2i(screen.jeiFamilyLeft(), screen.jeiFamilyTop(),
+                    screen.jeiFamilyWidth(), screen.jeiFamilyHeight());
+            return List.of(new Target<>() {
+                @Override
+                public Rect2i getArea() {
+                    return area;
+                }
+
+                @Override
+                public void accept(I value) {
+                    screen.applyGhostIngredient(dragged);
+                }
+            });
+        }
+
+        @Override
+        public void onComplete() {
         }
     }
 

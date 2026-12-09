@@ -69,6 +69,16 @@ public final class TerminalV3Screen extends Screen {
     // ────────────────────────────── 设计画布（横屏三栏：控制 / 舱室 / 四个替换家族并排）
     private static final int W = 640;
     private static final int H = 316;
+
+    /** 右侧四个替换家族列的几何（同时供 JEI 拖入目标区域换算）。 */
+    private static final int FAM_X = 364;
+    private static final int FAM_Y = 118;
+    private static final int FAM_COLW = 64;
+    private static final int FAM_GAP = 4;
+    private static final int FAM_H = 192;
+
+    /** JEI 物品栏默认宽度预留；仅在窗口装得下时启用，避免把终端挤糊。 */
+    private static final int JEI_RESERVE = 176;
     private static final int MAX_REPEAT = 648;
 
     private static final String[] FLAG_KEYS = {
@@ -279,8 +289,14 @@ public final class TerminalV3Screen extends Screen {
     @Override
     protected void init() {
         super.init();
-        scale = Math.min(1f, Math.min((width - 8f) / W, (height - 8f) / H));
-        originX = Math.round((width - W * scale) * 0.5f);
+        // JEI 的配方/物品栏固定在 GUI 右侧展开；只有窗口够宽时才为它留出空间，
+        // 否则维持居中全宽布局（JEI 侧栏此时由 JEI 自行决定是否显示）。
+        boolean jeiLoaded = net.minecraftforge.fml.ModList.get() != null
+                && net.minecraftforge.fml.ModList.get().isLoaded("jei");
+        int reserve = jeiLoaded && width >= W + JEI_RESERVE + 8 ? JEI_RESERVE : 0;
+        float avail = width - 8f - reserve;
+        scale = Math.min(1f, Math.min(avail / W, (height - 8f) / H));
+        originX = Math.round((width - reserve - W * scale) * 0.5f);
         originY = Math.round((height - H * scale) * 0.5f);
         loadState();
         if (chatReport != null) {
@@ -567,12 +583,13 @@ public final class TerminalV3Screen extends Screen {
         }
 
         // ── 右栏：四个替换家族同级并排，直接点选
-        mainPage.addWidget(text(364, 84, "替换部件 / REPLACE", theme.dim));
-        mainPage.addWidget(fill(364, 95, W - 370, 1, theme.line));
+        mainPage.addWidget(text(FAM_X, 84, "替换部件 / REPLACE", theme.dim));
+        mainPage.addWidget(fill(FAM_X, 95, W - FAM_X - 6, 1, theme.line));
         familyButtons = new ButtonWidget[TerminalV3Theme.FAM_KEYS.length];
         for (int i = 0; i < TerminalV3Theme.FAM_KEYS.length; i++) {
             final int fam = i;
-            ButtonWidget b = button(364 + i * 68, 98, 64, 16, TerminalV3Theme.FAM_CN[i], () -> selectFamily(fam));
+            ButtonWidget b = button(FAM_X + i * (FAM_COLW + FAM_GAP), 98, FAM_COLW, 16,
+                    TerminalV3Theme.FAM_CN[i], () -> selectFamily(fam));
             familyButtons[i] = b;
             mainPage.addWidget(b);
         }
@@ -664,11 +681,10 @@ public final class TerminalV3Screen extends Screen {
     private void buildFamilyCells() {
         if (familyHolder == null || familyScrolls == null) return;
         familyHolder.clearAllWidgets();
-        int fx = 364, colW = 64, gap = 4, fy = 118, fh = 192;
         for (int fam = 0; fam < TerminalV3Theme.FAM_KEYS.length; fam++) {
             final int family = fam;
             DraggableScrollableWidgetGroup sc = new DraggableScrollableWidgetGroup(
-                    fx + fam * (colW + gap), fy, colW, fh);
+                    FAM_X + fam * (FAM_COLW + FAM_GAP), FAM_Y, FAM_COLW, FAM_H);
             sc.setDraggable(false).setScrollable(true).setYScrollBarWidth(3)
                     .setYBarStyle(new ColorRectTexture(theme.line), new ColorRectTexture(theme.accent));
             String key = TerminalV3Theme.FAM_KEYS[fam];
@@ -680,7 +696,7 @@ public final class TerminalV3Screen extends Screen {
                 int y = i * (ch + gapY);
                 boolean sel = fam == familyIndex && i == tierDisplayIndex;
                 String label = i < names.size() ? names.get(i) : "?";
-                ButtonWidget cell = new ButtonWidget(0, y, colW, ch, click -> pickTier(family, tier));
+                ButtonWidget cell = new ButtonWidget(0, y, FAM_COLW, ch, click -> pickTier(family, tier));
                 cell.setButtonTexture(new GuiTextureGroup(
                         new ColorRectTexture(sel ? theme.accent : theme.btn),
                         new ColorBorderTexture(1, sel ? theme.accent : theme.line)));
@@ -866,12 +882,12 @@ public final class TerminalV3Screen extends Screen {
         reportGroup.addWidget(button(W - 104, 11, 40, 14, theme.label, this::switchTheme));
         reportGroup.addWidget(button(W - 60, 11, 48, 14, "× 关闭", this::closeReport));
 
-        reportGroup.addWidget(text(12, 28, () -> fit(reportTitle, W - 24), theme.dim));
-        reportGroup.addWidget(text(12, 40, () -> fit(reportCounts, W - 24), theme.dim));
-        reportGroup.addWidget(text(12, 51, () -> fit(reportTarget, W - 24), theme.info));
-        reportGroup.addWidget(text(12, 62, () -> fit(reportSummary, W - 24), theme.faint));
+        reportGroup.addWidget(text(12, 28, () -> fit(reportTitle, 300), theme.dim));
+        reportGroup.addWidget(text(12, 40, () -> fit(reportCounts, 300), theme.dim));
+        reportGroup.addWidget(text(320, 28, () -> fit(reportTarget, 300), theme.info));
+        reportGroup.addWidget(text(320, 40, () -> fit(reportSummary, 300), theme.faint));
 
-        reportList = new DraggableScrollableWidgetGroup(10, 74, W - 20, 176);
+        reportList = new DraggableScrollableWidgetGroup(10, 54, W - 20, 196);
         reportList.setDraggable(false).setScrollable(true).setYScrollBarWidth(4)
                 .setYBarStyle(new ColorRectTexture(theme.line), new ColorRectTexture(theme.accent));
         reportList.setBackground(new ColorRectTexture(theme.panel));
@@ -880,11 +896,11 @@ public final class TerminalV3Screen extends Screen {
         reportGroup.addWidget(text(12, 254, () -> fit(noticeText(), W - 24), theme.warn));
 
         int by = 268;
-        reportGroup.addWidget(button(10, by, 60, 16, "复制全部", this::copyReport));
-        reportGroup.addWidget(button(74, by, 64, 16, "高亮显示", this::showReportBoxes));
-        reportGroup.addWidget(button(142, by, W - 152, 16,
-                () -> fit(filterText(), W - 158), this::cycleReportFilter));
-        reportGroup.addWidget(button(10, by + 22, 60, 16, "关闭", this::closeReport));
+        reportGroup.addWidget(button(10, by, 70, 18, "复制全部", this::copyReport));
+        reportGroup.addWidget(button(84, by, 76, 18, "高亮显示", this::showReportBoxes));
+        reportGroup.addWidget(button(164, by, 276, 18,
+                () -> fit(filterText(), 270), this::cycleReportFilter));
+        reportGroup.addWidget(button(W - 80, by, 70, 18, "关闭", this::closeReport));
 
         buildReportRows();
     }
@@ -1308,13 +1324,13 @@ public final class TerminalV3Screen extends Screen {
         if (root == null) return super.mouseScrolled(mouseX, mouseY, delta);
         double x = toLocalX(mouseX);
         double y = toLocalY(mouseY);
-        if (reportGroup != null && reportGroup.isVisible() && inRect(x, y, 10, 74, W - 20, 176)) {
+        if (reportGroup != null && reportGroup.isVisible() && inRect(x, y, 10, 54, W - 20, 196)) {
             scrollList(reportList, delta);
             return true;
         }
         if (!anyModalOpen() && familyScrolls != null) {
             for (int i = 0; i < familyScrolls.length; i++) {
-                if (inRect(x, y, 364 + i * 68, 118, 64, 192)) {
+                if (inRect(x, y, FAM_X + i * (FAM_COLW + FAM_GAP), FAM_Y, FAM_COLW, FAM_H)) {
                     scrollList(familyScrolls[i], delta);
                     return true;
                 }
@@ -1438,6 +1454,68 @@ public final class TerminalV3Screen extends Screen {
         return (a << 24) | (color & 0x00FFFFFF);
     }
 
+    // ────────────────────────────── JEI 对接（由 client.jei 插件调用，不在此处依赖 JEI 类）
+
+    public int jeiGuiLeft() {
+        return originX;
+    }
+
+    public int jeiGuiTop() {
+        return originY;
+    }
+
+    public int jeiGuiWidth() {
+        return Math.max(1, Math.round(W * scale));
+    }
+
+    public int jeiGuiHeight() {
+        return Math.max(1, Math.round(H * scale));
+    }
+
+    public int jeiFamilyLeft() {
+        return originX + Math.round(FAM_X * scale);
+    }
+
+    public int jeiFamilyTop() {
+        return originY + Math.round(FAM_Y * scale);
+    }
+
+    public int jeiFamilyWidth() {
+        return Math.max(1, Math.round((FAM_COLW * 4 + FAM_GAP * 3) * scale));
+    }
+
+    public int jeiFamilyHeight() {
+        return Math.max(1, Math.round(FAM_H * scale));
+    }
+
+    /** 从 JEI 拖进来的物品是否对应某个家族档位。 */
+    public boolean canApplyGhostIngredient(ItemStack stack) {
+        return ghostMatch(stack) != null;
+    }
+
+    /** 把 JEI 拖入的物品映射到「家族 + 档位」并选中。 */
+    public boolean applyGhostIngredient(ItemStack stack) {
+        int[] match = ghostMatch(stack);
+        if (match == null) return false;
+        pickTier(match[0], match[1]);
+        return true;
+    }
+
+    private int[] ghostMatch(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return null;
+        for (int fam = 0; fam < TerminalV3Theme.FAM_KEYS.length; fam++) {
+            String key = TerminalV3Theme.FAM_KEYS[fam];
+            int n = TerminalTierPanel.count(key);
+            for (int i = 0; i < n; i++) {
+                ItemStack icon = TerminalTierPanel.icon(key, TerminalTierPanel.rawIndexForDisplay(key, i));
+                if (!icon.isEmpty() && ItemStack.isSameItemSameTags(icon, stack)) {
+                    return new int[]{fam, i};
+                }
+            }
+        }
+        return null;
+    }
+
     private static String fit(String value, int maxPx) {
         if (value == null) return "";
         Font font = Minecraft.getInstance().font;
@@ -1475,7 +1553,7 @@ public final class TerminalV3Screen extends Screen {
 
     private static String modVersion() {
         if (version != null) return version;
-        String v = "0.3.656";
+        String v = "0.3.657";
         try {
             var opt = ModList.get().getModContainerById(GTLModular.MOD_ID);
             if (opt.isPresent()) v = opt.get().getModInfo().getVersion().toString();
