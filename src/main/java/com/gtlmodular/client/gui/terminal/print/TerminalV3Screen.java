@@ -66,9 +66,9 @@ import net.minecraftforge.fml.ModList;
  */
 public final class TerminalV3Screen extends Screen {
 
-    // ────────────────────────────── 设计画布（宽度收到 1/3，高度不变，主内容单栏滚动）
-    private static final int W = 266;
-    private static final int H = 356;
+    // ────────────────────────────── 设计画布（横屏三栏：控制 / 舱室 / 四个替换家族并排）
+    private static final int W = 640;
+    private static final int H = 316;
     private static final int MAX_REPEAT = 648;
 
     private static final String[] FLAG_KEYS = {
@@ -162,10 +162,9 @@ public final class TerminalV3Screen extends Screen {
     // ── 控件树
     private WidgetGroup root;
     private WidgetGroup mainPage;
-    private DraggableScrollableWidgetGroup mainScroll;
-    private WidgetGroup replaceDialog;
-    private WidgetGroup replaceGridHolder;
-    private DraggableScrollableWidgetGroup replaceScroll;
+    private WidgetGroup familyHolder;
+    private DraggableScrollableWidgetGroup[] familyScrolls;
+    private ButtonWidget themeToggle;
     private WidgetGroup upgradeDialog;
     private WidgetGroup upgradeBody;
     private WidgetGroup reportGroup;
@@ -446,18 +445,20 @@ public final class TerminalV3Screen extends Screen {
         root = new WidgetGroup(0, 0, W, H);
         root.setClientSideWidget();
         layerBox = null;
+        themeToggle = null;
+        familyHolder = null;
+        familyScrolls = null;
+        familyButtons = null;
 
         if (chatReport == null) {
             buildMainPage();
         } else {
             buildReportPage(true);
         }
-        buildReplaceDialog();
         buildUpgradeDialog();
         if (chatReport == null) {
             buildReportPage(false);
         }
-        if (replaceDialog != null) replaceDialog.setVisible(false);
         if (upgradeDialog != null) upgradeDialog.setVisible(false);
     }
 
@@ -473,88 +474,45 @@ public final class TerminalV3Screen extends Screen {
         mainPage.addWidget(fill(8, 8, 3, 10, theme.accent));
         mainPage.addWidget(text(15, 7, Component.translatable("gui.gtlmodular.whale_terminal.title").getString(),
                 theme.text));
-        mainPage.addWidget(button(W - 74, 6, 36, 13, theme.label, this::switchTheme));
+        themeToggle = button(W - 74, 6, 36, 13, theme.label, this::switchTheme);
+        mainPage.addWidget(themeToggle);
         mainPage.addWidget(button(W - 34, 6, 20, 13, "×", this::onClose));
 
-        // ── 副标题独立一行，不再压住标题与目标信息
         mainPage.addWidget(text(8, 30, () -> fit("GTL MODULAR // 建造与部署终端", W - 16), theme.faint));
-        mainPage.addWidget(fill(8, 42, W - 16, 1, theme.line));
+        mainPage.addWidget(fill(8, 41, W - 16, 1, theme.line));
 
-        // ── 主内容：单栏纵向滚动
-        mainScroll = new DraggableScrollableWidgetGroup(4, 46, W - 8, 194);
-        mainScroll.setDraggable(false).setScrollable(true).setYScrollBarWidth(4)
-                .setYBarStyle(new ColorRectTexture(theme.line), new ColorRectTexture(theme.accent));
-        mainPage.addWidget(mainScroll);
-
-        int cw = W - 8;       // 滚动区宽度
-        int right = W - 22;   // 右侧对齐基准（给滚动条留出空间）
-
-        // 目标信息
-        mainScroll.addWidget(text(6, 0, "目标机器", theme.dim));
-        mainScroll.addWidget(text(58, 0, () -> fit(machineName, right - 58), theme.text));
-        mainScroll.addWidget(text(6, 12, "绑定 AE", theme.dim));
-        mainScroll.addWidget(text(58, 12, () -> fit(boundAeText.isEmpty() ? "未绑定" : boundAeText, right - 58),
+        // ── 左栏：目标信息 + 开关 + 层数 + 入口
+        int lx = 12;
+        int lr = 162;
+        int infoX = lx + 46;
+        int infoW = lr - infoX;
+        mainPage.addWidget(text(lx, 46, "目标机器", theme.dim));
+        mainPage.addWidget(text(infoX, 46, () -> fit(machineName, infoW), theme.text));
+        mainPage.addWidget(text(lx, 58, "绑定 AE", theme.dim));
+        mainPage.addWidget(text(infoX, 58, () -> fit(boundAeText.isEmpty() ? "未绑定" : boundAeText, infoW),
                 boundAeText.isEmpty() ? theme.faint : theme.info));
-        mainScroll.addWidget(text(6, 24, "操作员", theme.dim));
-        mainScroll.addWidget(text(58, 24, () -> fit(playerName, right - 58), theme.dim));
-        mainScroll.addWidget(text(6, 36, "版本", theme.dim));
-        mainScroll.addWidget(text(58, 36, () -> fit("v" + modVersion() + " · 接口"
-                + (hasBoundEco ? "已绑定" : "未绑定"), right - 58), hasBoundEco ? theme.accent : theme.faint));
-        mainScroll.addWidget(fill(6, 49, cw - 12, 1, theme.line));
+        mainPage.addWidget(text(lx, 70, "操作员", theme.dim));
+        mainPage.addWidget(text(infoX, 70, () -> fit(playerName, infoW), theme.dim));
+        mainPage.addWidget(text(lx, 82, "版本", theme.dim));
+        mainPage.addWidget(text(infoX, 82, () -> fit("v" + modVersion() + " · 接口"
+                + (hasBoundEco ? "已绑定" : "未绑定"), infoW), hasBoundEco ? theme.accent : theme.faint));
+        mainPage.addWidget(fill(lx, 94, lr - lx, 1, theme.line));
 
-        // 控制开关
-        section(mainScroll, 6, 55, cw - 12, "控制开关 / SWITCHES");
+        section(mainPage, lx, 98, lr - lx, "控制开关 / SWITCHES");
         for (int i = 0; i < 8; i++) {
             final int fi = i;
-            int y = 70 + i * 16;
-            mainScroll.addWidget(text(6, y + 3, TerminalV3Theme.SW_IDX[i], theme.faint));
-            mainScroll.addWidget(text(20, y + 2,
-                    () -> fit(Component.translatable(FLAG_KEYS[fi]).getString(), right - 70), theme.text));
-            mainScroll.addWidget(flagSwitch(i, right - 46, y, 46, 12));
+            int y = 112 + i * 14;
+            mainPage.addWidget(text(lx, y + 2, TerminalV3Theme.SW_IDX[i], theme.faint));
+            mainPage.addWidget(text(lx + 14, y + 1,
+                    () -> fit(Component.translatable(FLAG_KEYS[fi]).getString(), 88), theme.text));
+            mainPage.addWidget(flagSwitch(i, 124, y, 38, 11));
         }
-        mainScroll.addWidget(fill(6, 200, cw - 12, 1, theme.line));
+        mainPage.addWidget(fill(lx, 214, lr - lx, 1, theme.line));
 
-        // 成型舱室
-        section(mainScroll, 6, 206, cw - 12, "成型舱室 / CHAMBERS");
-        mainScroll.addWidget(text(right - 48, 206, () -> chamberNeeded + " 必需", theme.warn));
-        for (int i = 0; i < 8; i++) {
-            final int idx = i;
-            int y = 220 + i * 16;
-            ShanhaiChamberClassifier.Type type = ShanhaiChamberClassifier.Type.values()[i];
-            mainScroll.addWidget(fill(6, y + 4, 6, 6, 0xFF000000 | (type.color() & 0xFFFFFF)));
-            mainScroll.addWidget(text(16, y + 2,
-                    () -> fit(Component.translatable(type.translationKey()).getString(), 112), theme.text));
-            mainScroll.addWidget(text(134, y + 2, CHAMBER_REQUIRED[i] ? "必需" : "可选",
-                    CHAMBER_REQUIRED[i] ? theme.dim : theme.faint));
-            mainScroll.addWidget(text(172, y + 2, () -> chamberRequired[idx] > 0 ? "×" + chamberRequired[idx] : "—",
-                    theme.faint));
-            mainScroll.addWidget(text(right - 44, y + 2, () -> chamberStateText(idx), chamberStateColor(idx)));
-        }
-        mainScroll.addWidget(fill(6, 350, cw - 12, 1, theme.line));
-
-        // 扫描报告
-        section(mainScroll, 6, 356, cw - 12, "扫描报告 / SCAN");
-        mainScroll.addWidget(text(6, 372, () -> "可放置  " + placeCount,
-                placeCount > 0 ? theme.accent : theme.warn));
-        String[] scanNames = {"冲突", "缺失", "耗时", "层数"};
-        for (int i = 0; i < 4; i++) {
-            final int idx = i;
-            int y = 386 + i * 15;
-            mainScroll.addWidget(text(6, y + 1, scanNames[i], theme.dim));
-            mainScroll.addWidget(new ProgressWidget(() -> scanRatio(idx), 40, y + 3, 118, 5)
-                    .setProgressTexture(new ColorRectTexture(theme.line), new ColorRectTexture(scanColor(idx))));
-            mainScroll.addWidget(text(166, y + 1, () -> scanValueText(idx), theme.text));
-        }
-        mainScroll.addWidget(text(6, 450, "数据来自最近一次扫描", theme.faint));
-        mainScroll.addWidget(text(6, 462, "报告可筛选 / 复制 / 高亮", theme.faint));
-        mainScroll.computeMax();
-
-        // ── 固定底栏：层数与入口按钮（不随滚动，输入框坐标稳定）
-        mainPage.addWidget(fill(0, 240, W, 1, theme.line));
-        mainPage.addWidget(text(8, 247, "结构层数", theme.dim));
-        mainPage.addWidget(box(60, 243, 46, 16, theme.field, theme.line));
+        mainPage.addWidget(text(lx, 218, "结构层数", theme.dim));
+        mainPage.addWidget(box(56, 216, 36, 15, theme.field, theme.line));
         if (Minecraft.getInstance().player != null) {
-            layerBox = new EditBox(font, 64, 245, 38, 12, Component.empty());
+            layerBox = new EditBox(font, 59, 218, 30, 11, Component.empty());
             layerBox.setBordered(false);
             layerBox.setMaxLength(3);
             layerBox.setFilter(s -> s.matches("\\d{0,3}"));
@@ -563,20 +521,66 @@ public final class TerminalV3Screen extends Screen {
             layerBox.setTextColor(theme.text);
             layerBox.setCanLoseFocus(true);
         }
-        mainPage.addWidget(button(108, 243, 16, 16, "−", () -> setLayer(layer - 1)));
-        mainPage.addWidget(button(126, 243, 16, 16, "+", () -> setLayer(layer + 1)));
-        mainPage.addWidget(text(148, 247, "1 ~ " + MAX_REPEAT, theme.faint));
+        mainPage.addWidget(button(94, 216, 14, 15, "−", () -> setLayer(layer - 1)));
+        mainPage.addWidget(button(110, 216, 14, 15, "+", () -> setLayer(layer + 1)));
+        mainPage.addWidget(text(126, 219, "≤" + MAX_REPEAT, theme.faint));
 
-        mainPage.addWidget(button(8, 264, 120, 16, () -> fit(replaceEntryLabel(), 114), this::openReplace));
-        mainPage.addWidget(button(134, 264, 120, 16, "核心预览", this::openPreview));
-        upgradeEntry = button(8, 284, W - 16, 16, () -> fit(upgradeEntryLabel(), W - 26), this::openUpgrade);
+        mainPage.addWidget(button(lx, 236, lr - lx, 16, "核心预览", this::openPreview));
+        upgradeEntry = button(lx, 256, lr - lx, 16, () -> fit(upgradeEntryLabel(), lr - lx - 6), this::openUpgrade);
         upgradeEntry.setVisible(upgradeState != null);
         mainPage.addWidget(upgradeEntry);
-        reportButton = button(8, 304, W - 16, 16, "完整报告 ▸", this::openReportFromLatest);
+        reportButton = button(lx, 276, lr - lx, 16, "完整报告 ▸", this::openReportFromLatest);
         mainPage.addWidget(reportButton);
+        mainPage.addWidget(text(lx, 296, () -> fit("左键扫描 · 潜行右击施工", lr - lx), theme.faint));
 
-        mainPage.addWidget(text(8, 327, "左键扫描 · 潜行右击施工", theme.faint));
-        mainPage.addWidget(text(8, 339, "聊天报告链接可点开", theme.faint));
+        // ── 中栏：舱室 + 扫描
+        int mx = 176;
+        int mr = 352;
+        section(mainPage, mx, 98, mr - mx, "成型舱室 / CHAMBERS");
+        mainPage.addWidget(text(mr - 46, 98, () -> chamberNeeded + " 必需", theme.warn));
+        for (int i = 0; i < 8; i++) {
+            final int idx = i;
+            int y = 112 + i * 14;
+            ShanhaiChamberClassifier.Type type = ShanhaiChamberClassifier.Type.values()[i];
+            mainPage.addWidget(fill(mx, y + 3, 6, 6, 0xFF000000 | (type.color() & 0xFFFFFF)));
+            mainPage.addWidget(text(mx + 8, y + 1,
+                    () -> fit(Component.translatable(type.translationKey()).getString(), 84), theme.text));
+            mainPage.addWidget(text(272, y + 1, CHAMBER_REQUIRED[i] ? "必需" : "可选",
+                    CHAMBER_REQUIRED[i] ? theme.dim : theme.faint));
+            mainPage.addWidget(text(296, y + 1, () -> chamberRequired[idx] > 0 ? "×" + chamberRequired[idx] : "—",
+                    theme.faint));
+            mainPage.addWidget(text(320, y + 1, () -> chamberStateText(idx), chamberStateColor(idx)));
+        }
+        mainPage.addWidget(fill(mx, 214, mr - mx, 1, theme.line));
+
+        section(mainPage, mx, 218, mr - mx, "扫描报告 / SCAN");
+        mainPage.addWidget(text(mx, 234, () -> "可放置  " + placeCount,
+                placeCount > 0 ? theme.accent : theme.warn));
+        String[] scanNames = {"冲突", "缺失", "耗时", "层数"};
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            int y = 248 + i * 14;
+            mainPage.addWidget(text(mx, y + 1, scanNames[i], theme.dim));
+            mainPage.addWidget(new ProgressWidget(() -> scanRatio(idx), mx + 30, y + 3, 86, 4)
+                    .setProgressTexture(new ColorRectTexture(theme.line), new ColorRectTexture(scanColor(idx))));
+            mainPage.addWidget(text(298, y + 1, () -> scanValueText(idx), theme.text));
+        }
+
+        // ── 右栏：四个替换家族同级并排，直接点选
+        mainPage.addWidget(text(364, 84, "替换部件 / REPLACE", theme.dim));
+        mainPage.addWidget(fill(364, 95, W - 370, 1, theme.line));
+        familyButtons = new ButtonWidget[TerminalV3Theme.FAM_KEYS.length];
+        for (int i = 0; i < TerminalV3Theme.FAM_KEYS.length; i++) {
+            final int fam = i;
+            ButtonWidget b = button(364 + i * 68, 98, 64, 16, TerminalV3Theme.FAM_CN[i], () -> selectFamily(fam));
+            familyButtons[i] = b;
+            mainPage.addWidget(b);
+        }
+        familyHolder = new WidgetGroup(0, 0, W, H);
+        mainPage.addWidget(familyHolder);
+        familyScrolls = new DraggableScrollableWidgetGroup[TerminalV3Theme.FAM_KEYS.length];
+        refreshFamilyButtons();
+        buildFamilyCells();
     }
 
     private SwitchWidget flagSwitch(int index, int x, int y, int w, int h) {
@@ -634,48 +638,14 @@ public final class TerminalV3Screen extends Screen {
         };
     }
 
-    // ────────────────────────────── 替换部件面板
-
-    private String replaceEntryLabel() {
-        String key = TerminalV3Theme.FAM_KEYS[familyIndex];
-        List<String> names = TerminalTierPanel.names(key);
-        String tier = tierDisplayIndex >= 0 && tierDisplayIndex < names.size()
-                ? names.get(tierDisplayIndex) : "?";
-        return "替换 " + fit(tier, 50);
-    }
-
-    private void buildReplaceDialog() {
-        replaceDialog = new WidgetGroup(0, 0, W, H);
-        replaceDialog.setVisible(false);
-        root.addWidget(replaceDialog);
-        replaceDialog.addWidget(fill(0, 0, W, H, 0xCC000000));
-        // 遮罩必须最先加：组内点击反向遍历，后加的可交互控件优先命中
-        replaceDialog.addWidget(new ClickShield(8, 8, W - 16, H - 16));
-
-        // 不透明底板 + 边框，下层内容不透出；四周留出遮罩，点外面收起
-        panel(replaceDialog, 8, 8, W - 16, H - 16);
-        replaceDialog.addWidget(fill(10, 10, W - 20, 16, theme.head));
-        replaceDialog.addWidget(text(14, 13, "REPLACE // 替换部件", theme.text));
-        replaceDialog.addWidget(button(W - 60, 11, 48, 14, "× 收起", this::closeReplace));
-
-        familyButtons = new ButtonWidget[TerminalV3Theme.FAM_KEYS.length];
-        for (int i = 0; i < TerminalV3Theme.FAM_KEYS.length; i++) {
-            final int fam = i;
-            ButtonWidget b = button(12 + i * 60, 30, 58, 16, TerminalV3Theme.FAM_CN[i], () -> selectFamily(fam));
-            familyButtons[i] = b;
-            replaceDialog.addWidget(b);
-        }
-        replaceGridHolder = new WidgetGroup(0, 0, W, H);
-        replaceDialog.addWidget(replaceGridHolder);
-        refreshFamilyButtons();
-        buildReplaceGrid();
-    }
+    // ────────────────────────────── 替换部件（主页面同级四列）
 
     private void selectFamily(int fam) {
         familyIndex = fam;
-        tierDisplayIndex = Math.min(tierDisplayIndex, Math.max(0, TerminalTierPanel.count(TerminalV3Theme.FAM_KEYS[fam]) - 1));
+        tierDisplayIndex = Math.min(tierDisplayIndex,
+                Math.max(0, TerminalTierPanel.count(TerminalV3Theme.FAM_KEYS[fam]) - 1));
         refreshFamilyButtons();
-        buildReplaceGrid();
+        buildFamilyCells();
     }
 
     private void refreshFamilyButtons() {
@@ -691,43 +661,41 @@ public final class TerminalV3Screen extends Screen {
         }
     }
 
-    private void buildReplaceGrid() {
-        if (replaceDialog == null) return;
-        replaceGridHolder.clearAllWidgets();
-        replaceGridHolder.addWidget(box(10, 52, W - 20, H - 60, theme.panel, theme.line));
-        DraggableScrollableWidgetGroup scroll = new DraggableScrollableWidgetGroup(12, 54, W - 24, H - 64);
-        scroll.setDraggable(false).setScrollable(true).setYScrollBarWidth(4)
-                .setYBarStyle(new ColorRectTexture(theme.line), new ColorRectTexture(theme.accent));
-        replaceScroll = scroll;
-        replaceGridHolder.addWidget(scroll);
-
-        String key = TerminalV3Theme.FAM_KEYS[familyIndex];
-        List<String> names = TerminalTierPanel.names(key);
-        int n = TerminalTierPanel.count(key);
-        int cols = 3;
-        int cw = 74, ch = 18, gapX = 6, gapY = 3;
-        for (int i = 0; i < n; i++) {
-            final int tier = i;
-            int col = i % cols;
-            int row = i / cols;
-            int x = col * (cw + gapX);
-            int y = row * (ch + gapY);
-            String label = i < names.size() ? names.get(i) : "?";
-            boolean sel = i == tierDisplayIndex;
-            ButtonWidget cell = new ButtonWidget(x, y, cw, ch, click -> pickTier(familyIndex, tier));
-            cell.setButtonTexture(new GuiTextureGroup(
-                    new ColorRectTexture(sel ? theme.accent : theme.btn),
-                    new ColorBorderTexture(1, sel ? theme.accent : theme.line)));
-            cell.setHoverBorderTexture(1, theme.accent);
-            scroll.addWidget(cell);
-            scroll.addWidget(text(x + 18, y + 5, fit(label, 52), sel ? 0xFF111214 : theme.text));
-
-            ItemStack icon = TerminalTierPanel.icon(key, TerminalTierPanel.rawIndexForDisplay(key, i));
-            if (!icon.isEmpty()) {
-                scroll.addWidget(new ImageWidget(x + 2, y + 2, 14, 14, new ItemStackTexture(icon)));
+    private void buildFamilyCells() {
+        if (familyHolder == null || familyScrolls == null) return;
+        familyHolder.clearAllWidgets();
+        int fx = 364, colW = 64, gap = 4, fy = 118, fh = 192;
+        for (int fam = 0; fam < TerminalV3Theme.FAM_KEYS.length; fam++) {
+            final int family = fam;
+            DraggableScrollableWidgetGroup sc = new DraggableScrollableWidgetGroup(
+                    fx + fam * (colW + gap), fy, colW, fh);
+            sc.setDraggable(false).setScrollable(true).setYScrollBarWidth(3)
+                    .setYBarStyle(new ColorRectTexture(theme.line), new ColorRectTexture(theme.accent));
+            String key = TerminalV3Theme.FAM_KEYS[fam];
+            List<String> names = TerminalTierPanel.names(key);
+            int n = TerminalTierPanel.count(key);
+            int ch = 17, gapY = 2;
+            for (int i = 0; i < n; i++) {
+                final int tier = i;
+                int y = i * (ch + gapY);
+                boolean sel = fam == familyIndex && i == tierDisplayIndex;
+                String label = i < names.size() ? names.get(i) : "?";
+                ButtonWidget cell = new ButtonWidget(0, y, colW, ch, click -> pickTier(family, tier));
+                cell.setButtonTexture(new GuiTextureGroup(
+                        new ColorRectTexture(sel ? theme.accent : theme.btn),
+                        new ColorBorderTexture(1, sel ? theme.accent : theme.line)));
+                cell.setHoverBorderTexture(1, theme.accent);
+                sc.addWidget(cell);
+                sc.addWidget(text(16, y + 4, fit(label, 44), sel ? 0xFF111214 : theme.text));
+                ItemStack icon = TerminalTierPanel.icon(key, TerminalTierPanel.rawIndexForDisplay(key, i));
+                if (!icon.isEmpty()) {
+                    sc.addWidget(new ImageWidget(2, y + 2, 12, 12, new ItemStackTexture(icon)));
+                }
             }
+            sc.computeMax();
+            familyScrolls[fam] = sc;
+            familyHolder.addWidget(sc);
         }
-        scroll.computeMax();
     }
 
     private void pickTier(int fam, int tier) {
@@ -739,17 +707,8 @@ public final class TerminalV3Screen extends Screen {
             GTLModularNetwork.CHANNEL.sendToServer(
                     new UltimateTerminalConfigPacket(hand, Field.REPLACEMENT, raw, key));
         }
-        closeReplace();
-    }
-
-    private void openReplace() {
-        blurLayerBox();
-        replaceDialog.setVisible(true);
-        buildReplaceGrid();
-    }
-
-    private void closeReplace() {
-        if (replaceDialog != null) replaceDialog.setVisible(false);
+        refreshFamilyButtons();
+        buildFamilyCells();
     }
 
     // ────────────────────────────── 结构升级面板
@@ -773,6 +732,7 @@ public final class TerminalV3Screen extends Screen {
     private void openUpgrade() {
         if (upgradeState == null) return;
         blurLayerBox();
+        if (themeToggle != null) themeToggle.setVisible(false);
         upgradeDialog.setVisible(true);
         upgradeSig = "__force__";
         buildUpgradeBody();
@@ -780,6 +740,7 @@ public final class TerminalV3Screen extends Screen {
 
     private void closeUpgrade() {
         if (upgradeDialog != null) upgradeDialog.setVisible(false);
+        if (themeToggle != null) themeToggle.setVisible(true);
     }
 
     private void buildUpgradeBody() {
@@ -842,7 +803,7 @@ public final class TerminalV3Screen extends Screen {
         String foot = st.maxed() ? "结构已满级"
                 : st.pendingBuild() ? "已解锁 · 请搭齐二级结构"
                 : "点击升级 / 选回按钮切换结构等级";
-        upgradeBody.addWidget(text(px, 334, () -> fit(foot, right - px),
+        upgradeBody.addWidget(text(px, 296, () -> fit(foot, right - px),
                 st.pendingBuild() ? theme.warn : theme.faint));
     }
 
@@ -910,20 +871,20 @@ public final class TerminalV3Screen extends Screen {
         reportGroup.addWidget(text(12, 51, () -> fit(reportTarget, W - 24), theme.info));
         reportGroup.addWidget(text(12, 62, () -> fit(reportSummary, W - 24), theme.faint));
 
-        reportList = new DraggableScrollableWidgetGroup(10, 74, W - 20, 200);
+        reportList = new DraggableScrollableWidgetGroup(10, 74, W - 20, 176);
         reportList.setDraggable(false).setScrollable(true).setYScrollBarWidth(4)
                 .setYBarStyle(new ColorRectTexture(theme.line), new ColorRectTexture(theme.accent));
         reportList.setBackground(new ColorRectTexture(theme.panel));
         reportGroup.addWidget(reportList);
 
-        reportGroup.addWidget(text(12, 278, () -> fit(noticeText(), W - 24), theme.warn));
+        reportGroup.addWidget(text(12, 254, () -> fit(noticeText(), W - 24), theme.warn));
 
-        int by = 292;
-        reportGroup.addWidget(button(10, by, 60, 18, "复制全部", this::copyReport));
-        reportGroup.addWidget(button(74, by, 64, 18, "高亮显示", this::showReportBoxes));
-        reportGroup.addWidget(button(142, by, W - 152, 18,
+        int by = 268;
+        reportGroup.addWidget(button(10, by, 60, 16, "复制全部", this::copyReport));
+        reportGroup.addWidget(button(74, by, 64, 16, "高亮显示", this::showReportBoxes));
+        reportGroup.addWidget(button(142, by, W - 152, 16,
                 () -> fit(filterText(), W - 158), this::cycleReportFilter));
-        reportGroup.addWidget(button(10, by + 20, 60, 18, "关闭", this::closeReport));
+        reportGroup.addWidget(button(10, by + 22, 60, 16, "关闭", this::closeReport));
 
         buildReportRows();
     }
@@ -938,6 +899,7 @@ public final class TerminalV3Screen extends Screen {
             return;
         }
         blurLayerBox();
+        if (themeToggle != null) themeToggle.setVisible(false);
         buildReportModel(report);
         reportGroup.setVisible(true);
         buildReportRows();
@@ -949,6 +911,7 @@ public final class TerminalV3Screen extends Screen {
             return;
         }
         if (reportGroup != null) reportGroup.setVisible(false);
+        if (themeToggle != null) themeToggle.setVisible(true);
     }
 
     private void buildReportModel(ShanhaiTerminalReport r) {
@@ -1256,18 +1219,30 @@ public final class TerminalV3Screen extends Screen {
         graphics.pose().translate(originX, originY, 0);
         graphics.pose().scale(scale, scale, 1f);
         RenderSystem.enableBlend();
-        root.drawInBackground(graphics, (int) lx, (int) ly, partialTick);
-        root.drawInForeground(graphics, (int) lx, (int) ly, partialTick);
-        root.drawOverlay(graphics, (int) lx, (int) ly, partialTick);
+        drawLayer(graphics, mainPage, lx, ly, partialTick);
+        drawLayer(graphics, reportGroup, lx, ly, partialTick);
+        drawLayer(graphics, upgradeDialog, lx, ly, partialTick);
         if (layerBox != null && !anyModalOpen()) {
             layerBox.render(graphics, (int) lx, (int) ly, partialTick);
         }
         graphics.pose().popPose();
     }
 
+    /**
+     * 逐层绘制并在每层后 flush：文字走的是延迟批次，若不在这里刷出，底层文字会
+     * 在面板矩形之后才提交，看起来像浮在弹窗上面（8dacf040 的问题）。
+     */
+    private static void drawLayer(GuiGraphics graphics, WidgetGroup group,
+                                  double mouseX, double mouseY, float partialTick) {
+        if (group == null || !group.isVisible()) return;
+        group.drawInBackground(graphics, (int) mouseX, (int) mouseY, partialTick);
+        group.drawInForeground(graphics, (int) mouseX, (int) mouseY, partialTick);
+        group.drawOverlay(graphics, (int) mouseX, (int) mouseY, partialTick);
+        graphics.flush();
+    }
+
     private boolean anyModalOpen() {
         return (reportGroup != null && reportGroup.isVisible())
-                || (replaceDialog != null && replaceDialog.isVisible())
                 || (upgradeDialog != null && upgradeDialog.isVisible());
     }
 
@@ -1295,11 +1270,6 @@ public final class TerminalV3Screen extends Screen {
             closeReport();
             return true;
         }
-        if (replaceDialog != null && replaceDialog.isVisible()
-                && !inRect(x, y, 8, 8, W - 16, H - 16)) {
-            closeReplace();
-            return true;
-        }
         if (upgradeDialog != null && upgradeDialog.isVisible()
                 && !inRect(x, y, 8, 8, W - 16, H - 16)) {
             closeUpgrade();
@@ -1308,7 +1278,7 @@ public final class TerminalV3Screen extends Screen {
 
         // 层数输入框是原版控件，自己处理聚焦
         if (layerBox != null && !anyModalOpen()) {
-            if (inRect(x, y, 60, 243, 46, 16)) {
+            if (inRect(x, y, 56, 216, 36, 15)) {
                 layerBox.setFocused(true);
                 layerBox.mouseClicked(x, y, button);
                 return true;
@@ -1338,19 +1308,19 @@ public final class TerminalV3Screen extends Screen {
         if (root == null) return super.mouseScrolled(mouseX, mouseY, delta);
         double x = toLocalX(mouseX);
         double y = toLocalY(mouseY);
-        if (reportGroup != null && reportGroup.isVisible() && inRect(x, y, 10, 74, W - 20, 200)) {
+        if (reportGroup != null && reportGroup.isVisible() && inRect(x, y, 10, 74, W - 20, 176)) {
             scrollList(reportList, delta);
             return true;
         }
-        if (replaceDialog != null && replaceDialog.isVisible() && inRect(x, y, 12, 54, W - 24, H - 64)) {
-            scrollList(replaceScroll, delta);
-            return true;
+        if (!anyModalOpen() && familyScrolls != null) {
+            for (int i = 0; i < familyScrolls.length; i++) {
+                if (inRect(x, y, 364 + i * 68, 118, 64, 192)) {
+                    scrollList(familyScrolls[i], delta);
+                    return true;
+                }
+            }
         }
-        if (mainScroll != null && !anyModalOpen() && inRect(x, y, 4, 46, W - 8, 194)) {
-            scrollList(mainScroll, delta);
-            return true;
-        }
-        if (inRect(x, y, 60, 243, 46, 16) && !anyModalOpen()) {
+        if (inRect(x, y, 56, 216, 36, 15) && !anyModalOpen()) {
             setLayer(layer + (delta > 0 ? 1 : -1));
             return true;
         }
@@ -1385,10 +1355,6 @@ public final class TerminalV3Screen extends Screen {
         if (keyCode == 256) { // Esc
             if (reportGroup != null && reportGroup.isVisible()) {
                 closeReport();
-                return true;
-            }
-            if (replaceDialog != null && replaceDialog.isVisible()) {
-                closeReplace();
                 return true;
             }
             if (upgradeDialog != null && upgradeDialog.isVisible()) {
@@ -1509,7 +1475,7 @@ public final class TerminalV3Screen extends Screen {
 
     private static String modVersion() {
         if (version != null) return version;
-        String v = "0.3.652";
+        String v = "0.3.655";
         try {
             var opt = ModList.get().getModContainerById(GTLModular.MOD_ID);
             if (opt.isPresent()) v = opt.get().getModInfo().getVersion().toString();
