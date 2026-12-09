@@ -217,16 +217,18 @@ public final class GTLModularJeiPlugin implements IModPlugin {
      */
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        registration.addGuiScreenHandler(TerminalV3Screen.class, screen -> new ScreenProperties(
-                screen.jeiGuiLeft(), screen.jeiGuiTop(),
-                screen.jeiGuiWidth(), screen.jeiGuiHeight(),
-                screen.width, screen.height));
+        registration.addGuiScreenHandler(TerminalV3Screen.class, screen -> screen.jeiHasRoom()
+                ? new ScreenProperties(
+                        screen.jeiGuiLeft(), screen.jeiGuiTop(),
+                        screen.jeiGuiWidth(), screen.jeiGuiHeight(),
+                        screen.width, screen.height)
+                : null);
         registration.addGhostIngredientHandler(TerminalV3Screen.class, new TerminalGhostHandler());
         registration.addGlobalGuiHandler(new IGlobalGuiHandler() {
             @Override
             public Collection<Rect2i> getGuiExtraAreas() {
                 Screen screen = Minecraft.getInstance().screen;
-                if (screen instanceof TerminalV3Screen terminal) {
+                if (screen instanceof TerminalV3Screen terminal && terminal.jeiHasRoom()) {
                     return List.of(new Rect2i(terminal.jeiGuiLeft(), terminal.jeiGuiTop(),
                             terminal.jeiGuiWidth(), terminal.jeiGuiHeight()));
                 }
@@ -279,7 +281,7 @@ public final class GTLModularJeiPlugin implements IModPlugin {
         public <I> List<Target<I>> getTargetsTyped(TerminalV3Screen screen, ITypedIngredient<I> ingredient,
                                                    boolean doStart) {
             Optional<ItemStack> stack = ingredient.getItemStack();
-            if (stack.isEmpty() || !screen.canApplyGhostIngredient(stack.get())) {
+            if (!screen.isReplaceOpen() || stack.isEmpty() || !screen.canApplyGhostIngredient(stack.get())) {
                 return List.of();
             }
             ItemStack dragged = stack.get();
