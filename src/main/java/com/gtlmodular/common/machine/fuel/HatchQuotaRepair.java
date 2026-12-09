@@ -214,13 +214,27 @@ public final class HatchQuotaRepair {
         return ThreadHatchMachines.lazyBranch();
     }
 
-    /** 就地追加一份增益仓分支（不新建/替换谓词对象）。 */
+    /**
+     * 就地追加一份增益仓分支（不新建/替换谓词对象）。
+     *
+     * <p>★ 0.3.651：按<b>对象身份</b>去重。结构里的一个符号位往往被多个坐标共享
+     * （{@code FactoryBlockPattern#where(char, pred)} 存的是同一个
+     * {@link TraceabilityPredicate} 对象），对每个坐标各补一次会把同一个
+     * {@link SimplePredicate} 重复塞进 limited ⇒ 结构预览会把它当成多个独立候选组，
+     * 在左侧面板里列出一整排「最多 1 个」的加速仓分组（用户实测 11 组）。
+     */
     private static void attachGainHatch(TraceabilityPredicate predicate, TraceabilityPredicate branch) {
         for (SimplePredicate simple : branch.limited) {
+            if (predicate.limited.contains(simple)) {
+                continue;
+            }
             limitToOne(simple);
             predicate.limited.add(simple);
         }
         for (SimplePredicate simple : branch.common) {
+            if (predicate.limited.contains(simple)) {
+                continue;
+            }
             limitToOne(simple);
             predicate.limited.add(simple);
         }
@@ -251,31 +265,67 @@ public final class HatchQuotaRepair {
         if (isGeneratorPattern(matches)) {
             return;
         }
+        // ★ 0.3.651：本方法可能对**同一个结构**被多次调用（结构工厂是 supplier，
+        //   getPattern() / 预览 / 重建都会重新执行）⇒ 必须幂等。
+        //   旧实现直接扫 limited/common，第二次调用时自己刚补的分支也会命中
+        //   「已有加速仓」的分支而返回，看似幂等；但预览会按对象计数，
+        //   同一个谓词被多格共享时就会在预览里列出多排候选。
+        java.util.Set<TraceabilityPredicate> visited =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        TraceabilityPredicate slot = null;
         for (TraceabilityPredicate[][] aisle : matches) {
             for (TraceabilityPredicate[] row : aisle) {
                 for (TraceabilityPredicate cell : row) {
-                    if (cell == null) {
+                    if (cell == null || !visited.add(cell)) {
                         continue;
                     }
-                    for (SimplePredicate simple : cell.limited) {
-                        if (isAccelerate(simple)) {
-                            // 结构作者自己写过 ⇒ 不重复补。
-                            return;
-                        }
+                    if (containsKind(cell, ACCELERATE) || gtlmodular$hasLazyAccelerate(cell)) {
+                        // 结构作者写过，或上一次已经补过 ⇒ 不重复补。
+                        return;
                     }
-                    for (SimplePredicate simple : cell.common) {
-                        if (isAccelerate(simple)) {
-                            return;
-                        }
+                    if (slot == null && usableSlot(cell) && !containsGainHatch(cell)
+                            && !cell.limited.isEmpty()) {
+                        slot = cell;
                     }
                 }
             }
         }
-        TraceabilityPredicate slot = firstHatchableCell(matches);
+        if (slot == null) {
+            slot = firstHatchableCell(matches);
+        }
         if (slot == null) {
             return;
         }
         attachGainHatch(slot, AccelerateHatchPredicate.branch());
+    }
+
+    /**
+     * 这一格是否已经含本模组的<b>惰性</b>加速仓分支（{@code AccelerateHatchPredicate.lazyBranch()}）。
+     *
+     * <p>惰性分支的 {@link SimplePredicate} 不是 {@code PredicateBlocks}，
+     * 所以 {@link #isAccelerate} 认不出来 —— 不补上这一道，重复调用本方法就会反复追加。
+     * 判法：lambdas/candidates 的提供方是 {@code AccelerateHatchPredicate}。
+     */
+    private static boolean gtlmodular$hasLazyAccelerate(TraceabilityPredicate cell) {
+        for (SimplePredicate simple : cell.limited) {
+            if (simple == null || simple instanceof PredicateBlocks) {
+                continue;
+            }
+            if (simple.candidates != null
+                    && simple.candidates.getClass().getName().contains("AccelerateHatchPredicate")) {
+                return true;
+            }
+        }
+        for (SimplePredicate simple : cell.common) {
+            if (simple == null || simple instanceof PredicateBlocks) {
+                continue;
+            }
+            if (simple.candidates != null
+                    && simple.candidates.getClass().getName().contains("AccelerateHatchPredicate")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

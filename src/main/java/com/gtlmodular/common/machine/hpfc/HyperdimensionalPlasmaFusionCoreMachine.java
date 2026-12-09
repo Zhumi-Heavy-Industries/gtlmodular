@@ -2,21 +2,11 @@ package com.gtlmodular.common.machine.hpfc;
 
 import com.gregtechceu.gtceu.api.block.ICoilType;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
-import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine;
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
-import com.gregtechceu.gtceu.api.recipe.logic.OCParams;
-import com.gregtechceu.gtceu.api.recipe.logic.OCResult;
 import com.gtlmodular.common.machine.engine.IThreadedRecipeMachine;
 import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
-import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
-import com.gtlmodular.common.machine.thread.IThreadHatchPart;
-import net.minecraft.resources.ResourceLocation;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * 高维等离子聚变核心（{@code gtlmodular:hyperdimensional_plasma_fusion_core}）的机器类。
@@ -25,8 +15,7 @@ import java.util.Set;
  * <ol>
  *   <li><b>线程仓（多线程配方并行）</b>：结构 B 位接受本模组的
  *       {@code gtlmodular:thread_hatch_<tier>}（UV=4 … MAX=256 线程，界面里 1~上限可调）。
- *       成形后遍历 {@link #getParts()}，把每个 {@link IThreadHatchPart#getThreads()}
- *       求和作为<b>跨配方线程数</b>（没有线程仓时 = 1），交给本模组跨配方线程引擎
+ *       线程数由 {@link #effectiveThreads()} 统一从部件现读（没有线程仓时 = 1），交给
  *       {@link AddThreadedRecipeLogic} ⇒ <b>一台机器同时推进 N 条配方</b>，
  *       每条配方各有各的 progress / duration。线程仓与激光仓的自动能力、线圈跨配方
  *       多方块是同一语义（本包没有现成的 {@code THREAD_HATCH} 枚举，故用同名自定义
@@ -100,7 +89,7 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
 
     /** ★ 2026-11-10：记录放置者 UUID —— 能源缓冲「从无线电网抽电」的身份。 */
 
-    // ------------------------------------------------------------------ 线程仓（IThreadHatchPart）
+    // ------------------------------------------------------------------ 线程仓
 
     /**
      * 没装线程仓时的固定线程数（1）。装了线程仓时由引擎统一读仓
@@ -162,107 +151,5 @@ public class HyperdimensionalPlasmaFusionCoreMachine extends CoilWorkableElectri
             return false;
         }
         return super.beforeWorking(recipe);
-    }
-
-    // ------------------------------------------------------------------ 线程仓的两个开关（与奈亚同口径）
-
-    private long threadStateTick = Long.MIN_VALUE;
-    private boolean threadStateRepeated = true;
-    private boolean threadStateIndependent;
-
-    private void refreshThreadState() {
-        if (getLevel() == null) {
-            return;
-        }
-        long now = getOffsetTimer();
-        if (now == threadStateTick) {
-            return;
-        }
-        threadStateTick = now;
-        boolean repeated = true;
-        boolean independent = false;
-        for (IMultiPart part : getParts()) {
-            if (part instanceof IThreadHatchPart hatch) {
-                if (!hatch.isRepeatedRecipes()) {
-                    repeated = false;
-                }
-                if (hatch.isIndependentThread()) {
-                    independent = true;
-                }
-            }
-        }
-        threadStateRepeated = repeated;
-        threadStateIndependent = independent;
-    }
-
-    /** 结构里所有线程仓是否都允许「重复配方」（无线程仓 ⇒ 允许）。 */
-    public boolean isRepeatedRecipesAllowed() {
-        refreshThreadState();
-        return threadStateRepeated;
-    }
-
-    /** 有没有线程仓打开了「独立线程」开关。 */
-    public boolean isIndependentThreadRequested() {
-        refreshThreadState();
-        return threadStateIndependent;
-    }
-
-    /**
-     * 是否逐线程去重：只由「并行重复配方」决定 —— 关 ⇒ 同一配方只允许占一条线程；
-     * 开（默认）⇒ 同一配方可以填满所有线程。独立线程只管每线程独立额度。
-     * （与 {@code NyarlathotepsTentacleMachine#isThreadDedupeActive()} 同一口径。）
-     */
-    public boolean isThreadDedupeActive() {
-        refreshThreadState();
-        // ★ 2026-11-03（玩家：「线程仓那两个按钮真的有用吗」）：
-        //   去重只由「并行重复配方」决定 —— 关 = 同一配方只许占一条线程；
-        //   独立线程只负责「每线程独立额度」，不参与去重。旧逻辑写的是 OR（独立线程开也去重），
-        //   默认两个开关都开 ⇒ 默认就在去重，单配方机器多余线程全空转，
-        //   而且「并行重复配方」怎么点都看不出变化。
-        return !threadStateRepeated;
-    }
-
-    private long dedupeCacheTick = Long.MIN_VALUE;
-    private int dedupeCacheSize = -1;
-    private Set<ResourceLocation> dedupeCache = Set.of();
-
-    private boolean isRecipeOccupiedByThread(GTRecipe recipe) {
-        if (recipe == null || recipe.getId() == null) {
-            return false;
-        }
-        if (!(getRecipeLogic() instanceof AddThreadedRecipeLogic logic)) {
-            return false;
-        }
-        long now = getOffsetTimer();
-        int size = logic.runningBatches();
-        if (now != dedupeCacheTick || size != dedupeCacheSize) {
-            Set<ResourceLocation> ids = new HashSet<>();
-            for (MultiModeRecipeLogic.BatchView view : logic.snapshotBatches()) {
-                GTRecipe running = view.recipe();
-                if (running != null && running.getId() != null) {
-                    ids.add(running.getId());
-                }
-            }
-            this.dedupeCache = ids;
-            this.dedupeCacheTick = now;
-            this.dedupeCacheSize = size;
-        }
-        return dedupeCache.contains(recipe.getId());
-    }
-
-    @Override
-    public GTRecipe fullModifyRecipe(GTRecipe recipe, OCParams ocParams, OCResult ocResult) {
-        if (isThreadDedupeActive() && isRecipeOccupiedByThread(recipe)) {
-            return null;
-        }
-        return super.fullModifyRecipe(recipe, ocParams, ocResult);
-    }
-
-    /** 引擎/日志用的可读状态串。 */
-    public String threadStateSummary() {
-        return "threads=" + totalThreads()
-                + " repeated=" + isRepeatedRecipesAllowed()
-                + " independentRequested=" + isIndependentThreadRequested()
-                + " dedupe=" + isThreadDedupeActive();
     }
 }

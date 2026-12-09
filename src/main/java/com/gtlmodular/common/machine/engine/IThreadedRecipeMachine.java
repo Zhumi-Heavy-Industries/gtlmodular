@@ -83,7 +83,8 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
         return this instanceof IRecipeLogicMachine logicMachine
                 && logicMachine.getRecipeLogic() instanceof AddThreadedRecipeLogic logic
                 ? logic.getLimitedDuration()
-                : 5;
+                // ★ 默认值与 ADD 原生一致（20），不再用自定的 5。
+                : 20;
     }
 
     @Override
@@ -152,41 +153,6 @@ public interface IThreadedRecipeMachine extends com.gtladd.gtladditions.api.mach
         long value = hatch > 0 ? hatch : Math.max(1L, baseThreads());
         value = Math.min(value, Math.max(1L, threadCap()));
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, value));
-    }
-
-    /** 线程仓「并行重复配方」：全部仓都允许才算允许；没装仓 ⇒ 允许（默认行为）。 */
-    default boolean threadHatchRepeatedRecipes() {
-        if (!(this instanceof IMultiController controller)) {
-            return true;
-        }
-        for (IMultiPart part : controller.getParts()) {
-            // 未激活的自适应线程仓（终端未绑定/未满额）不参与开关裁决，
-            // 否则一个还没配置好的仓就能把整机「并行重复配方」关掉。
-            if (part instanceof IThreadHatchPart hatch && hatch.isThreadHatchActive() &&
-                !hatch.isRepeatedRecipes()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * 线程仓「独立线程」的语义：全部仓都打开才算独立；没装仓 ⇒ 独立。
-     *
-     * <p>开 = N 条线程各自一份完整额度；关 = 1 条线程但额度 = 每线程并行 × N（产能守恒）。
-     */
-    default boolean threadHatchIndependent() {
-        if (!(this instanceof IMultiController controller)) {
-            return true;
-        }
-        for (IMultiPart part : controller.getParts()) {
-            // 同上：未激活的仓不参与「独立线程」裁决（否则会把整机独立线程误关）。
-            if (part instanceof IThreadHatchPart hatch && hatch.isThreadHatchActive() &&
-                !hatch.isIndependentThread()) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**

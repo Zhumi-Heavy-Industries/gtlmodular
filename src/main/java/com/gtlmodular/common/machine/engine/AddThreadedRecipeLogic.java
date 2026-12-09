@@ -1,10 +1,12 @@
 package com.gtlmodular.common.machine.engine;
 
+import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability;
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
+import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gtladd.gtladditions.config.GTLAddMachineMode;
 import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
 import net.minecraft.nbt.CompoundTag;
@@ -40,7 +42,16 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
 
     /** 本模组为「本身没有 ADD 模式」的机器补上的机器模式（默认均分）。 */
     private GTLAddMachineMode addMode = GTLAddMachineMode.EQUALLY_DIVIDED_MODE;
-    private int limitedDuration = 5;
+
+    /**
+     * 配方最短耗时（秒）—— 与 ADD 原生 {@code MultipleRecipesMachine.limitDuration} 同口径。
+     *
+     * <p>★ 0.3.654：默认值改为 ADD 自己的默认 20（之前本模组自定的 5）。
+     * 这个值最终作为 {@code minDuration} 交给 ADD 原生的
+     * {@code GTRecipeUtils.getMultipleRecipe / getOverclockRecipe}：
+     * {@code duration = max(minDuration, 理论最短耗时)}，并据此抬 EU/t。
+     */
+    private int limitedDuration = 20;
     private static final String TAG_ADD_MODE = "gtlmodular_add_mode";
     private static final String TAG_LIMITED_DURATION = "gtlmodular_limited_duration";
 
@@ -126,6 +137,90 @@ public class AddThreadedRecipeLogic extends MultiModeRecipeLogic {
                 // 标记失败只影响下次立即落盘
             }
         }
+    }
+
+    // ============ 配方最短耗时（ADD 原生 minDuration 语义，补在引擎出口上） ============
+
+    /**
+     * 标准并行路径的入口（ADD 的 {@code BatchScheduler#scanCandidates} 会调它）。
+     *
+     * <p>★ 0.3.657：ADD 的<b>并发引擎</b>整条路径（{@code BatchScheduler.scanCandidates}
+     * → {@code owner.modifyRecipe(raw)} → {@code GTRecipeModifiers.accurateParallel}）
+     * <b>从不读 {@code getLimitedDuration()}</b>；只有它自己的
+     * {@code GTRecipeUtils.getMultipleRecipe / getOverclockRecipe} 才读。
+     * 结果就是：这个输入框只在<b>没装线程仓</b>（走原生 fallback）时有效，
+     * 一装仓走并发引擎就永久失效。
+     *
+     * <p>这里把 ADD 的同款数学补在<b>引擎出口</b>上 —— 用的是我们自己的类
+     * （{@link AddThreadedRecipeLogic} 是本模组的薄壳），不改上游、不加 Mixin。
+     */
+    @Override
+    public GTRecipe modifyRecipe(GTRecipe raw) {
+        return applyLimitedDuration(super.modifyRecipe(raw));
+    }
+
+    /** 自备折算路径的入口（{@code usesStandardParallel() == false} 的机器走这条）。 */
+    @Override
+    public GTRecipe prepareBatch(GTRecipe raw) {
+        return applyLimitedDuration(super.prepareBatch(raw));
+    }
+
+    /**
+     * 按 ADD 原生 {@code GTRecipeUtils} 的口径把时长抬到下限，同时<b>按比例降 EU/t</b>。
+     *
+     * <h3>★ 0.3.657：只在<b>非并发档</b>生效，与 ADD 自己的说明逐字一致</h3>
+     * <p>ADD 配置页那一页的 tooltip 原文写着：
+     * <blockquote>可以在部分 GTLAdditions 的机器 gui 左下角处打开按钮来调节；
+     * 初始默认值为 1s，最低为 5t，最高为 10s；可以在模组配置文件中修改默认值；
+     * <b>并发模式不受该配置影响</b></blockquote>
+     * <p>所以并发档（多进度条、每线程一条批次）<b>就是不该</b>被这个值拉伸 —— 那是 ADD 的设计，
+     * 不是 bug。我们之前的问题出在门控上：只要装了线程仓，<b>不管当前是哪一档</b>都进了引擎，
+     * 于是连默认的均分档也变成了“并发”，输入框永远无效。
+     * <p>现在按 ADD 的原生分工实现：
+     * <ul>
+     *   <li><b>并发档</b> ⇒ 不应用（照 tooltip 原文）；</li>
+     *   <li><b>均分 / 极限档</b> ⇒ 应用，数学与 ADD {@code GTRecipeUtils} 同款。</li>
+     * </ul>
+     *
+     * <p>与上游逐字同款（{@code utils/GTRecipeUtils.java:252} / {@code :471}）：
+     * <pre>
+     * d = 理论最短耗时（并行与超频已算完）
+     * duration = max(minDuration, d)
+     * EU/t     = d &gt; minDuration ? 原值 : 原值 * d / minDuration
+     * </pre>
+     * 也就是「产能守恒」：时长被拉长多少倍，EU/t 就降多少倍，总能量不变。
+     *
+     * <p><b>幂等</b>：已经不低于下限的配方原样返回 —— 引擎每 tick 都会重新调
+     * {@link #modifyRecipe} / {@link #prepareBatch}，不自锁就会越拉越长。
+     *
+     * <p><b>只动 tick 里的 EU</b>：与 ADD 一致（它聚合出的配方 tick 输入只有 EU）。
+     * 配方没有 tick EU（例如纯被动/无电配方）时不动时长，免得白拉长却不耗电。
+     */
+    private GTRecipe applyLimitedDuration(GTRecipe recipe) {
+        if (recipe == null || concurrent()) {
+            return recipe;
+        }
+        int min = Math.max(1, getLimitedDuration());
+        int current = recipe.duration;
+        if (current <= 0 || current >= min) {
+            return recipe;
+        }
+        List<Content> energy = recipe.getTickInputContents(EURecipeCapability.CAP);
+        if (energy == null || energy.isEmpty()) {
+            return recipe;
+        }
+        double scale = (double) current / (double) min;
+        List<Content> adjusted = new ArrayList<>(energy.size());
+        for (Content content : energy) {
+            long original = EURecipeCapability.CAP.of(content.content);
+            long scaled = Math.max(1L, Math.round((double) original * scale));
+            Content copy = content.copy(EURecipeCapability.CAP, null);
+            copy.content = scaled;
+            adjusted.add(copy);
+        }
+        recipe.tickInputs.put(EURecipeCapability.CAP, adjusted);
+        recipe.duration = min;
+        return recipe;
     }
 
     public int getLimitedDuration() {

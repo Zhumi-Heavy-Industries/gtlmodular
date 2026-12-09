@@ -9,7 +9,7 @@ group = 'com.gtlmodular'
 //   每次部署前都要动这一行 —— mods.toml 用 `mod_version: project.version` 注入，
 //   jar 名也是 `gtlmodular-<version>.jar`（换版本号 ⇒ mods 目录里**必须删掉旧 jar**，
 //   否则同一个 modId 两份 jar，Forge 会以"Duplicate mod"拒绝加载）。
-version = '0.3.648'
+version = '0.3.657'
 archivesBaseName = 'gtlmodular'
 
 // [2026-09-20] 编译 JDK 提到 21：整合包里的 gtladditions 3.2.8Custom_SubSpace-fix2 是 Java 21
@@ -79,7 +79,8 @@ repositories {
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.7'
-    compileOnly 'io.github.llamalad7:mixinextras-common:0.5.4'
+    // ★ 0.3.645：改为用 libs/ 里的本地 jar（离线构建时 maven 元数据缓存缺失会直接失败）。
+    //   libs/MixinExtras-0.5.0.jar + mixinextras-forge-0.5.0.jar 由 fileTree 统一引入。
 
     // 依赖版本与 GTCEu 1.4.4 / LDLib 1.0.33.b 对齐（GTM 的传递依赖见下）
     // transitive=false：ldlib 会拖 ae2/kubejs/jei，本项目不需要 → 直接用 libs/ 下的本地 jar

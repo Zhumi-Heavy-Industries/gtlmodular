@@ -59,12 +59,17 @@ public abstract class MultiblockDefinitionExtendHatchMixin {
         }
         MultiblockMachineDefinition definition = (MultiblockMachineDefinition) (Object) this;
         ResourceLocation id = definition == null ? null : definition.getId();
-        return () -> {
+
+        // ★ 0.3.651：必须 memoize。IMultiController#getPattern() 每次都调
+        //   patternFactory.get()，而工厂内部会重新构建 BlockPattern。
+        //   若不缓存，每检查一次结构就会<再>追加一遍增益仓分支 ->
+        //   结构预览里会列出一整排重复的「最多 1 个」分组（用户实测 11 组）。
+        Supplier<BlockPattern> memoized = com.google.common.base.Suppliers.memoize(() -> {
             HatchQuotaRepair.pushBuild(id);
             try {
                 BlockPattern pattern = ExtendHatchPredicate.buildWithCredential(id, original);
-                // ★ 最外层收尾：此刻增强版的 replace / restrict / hollowing 都已跑完，
-                //   补充加速仓不再影响任何结构校验。
+                // 最外层收尾：此时增强版的 replace / restrict / hollowing 均已跑完，
+                // 补充加速仓不会再影响任何结构校验。
                 if (AccelerateHatchPredicate.shouldExtend()) {
                     HatchQuotaRepair.appendAccelerateToAll(pattern);
                 }
@@ -72,6 +77,7 @@ public abstract class MultiblockDefinitionExtendHatchMixin {
             } finally {
                 HatchQuotaRepair.popBuild();
             }
-        };
+        });
+        return memoized::get;
     }
 }

@@ -10,6 +10,8 @@
         "enhancedcore.IvTotalEuMixin",
         "enhancedcore.AssemblyManagerTargetMixin",
         "enhancedcore.EnhancedcoreNativeTooltipMixin",
+        "enhancedcore.EnhancedcoreThreadTooltipMixin",
+        "enhancedcore.EnhancedcoreJadeParallelMixin",
         "eco.EcoCpuNameMixin",
         "gtlcore.MERecipePatternHelperMixin",
         "kubejs.KjsRecipeOrderMixin",

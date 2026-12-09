@@ -1,75 +1,41 @@
 package com.gtlmodular.common.machine.thread;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.gui.GuiTextures;
-import com.gregtechceu.gtceu.api.gui.fancy.ConfiguratorPanel;
-import com.gregtechceu.gtceu.api.gui.fancy.IFancyConfiguratorButton;
-import com.lowdragmc.lowdraglib.gui.texture.GuiTextureGroup;
-import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
 import com.gregtechceu.gtceu.api.gui.widget.IntInputWidget;
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gtlmodular.GTLModular;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+
 import com.gtlmodular.common.machine.fuel.GainHatchPartMachine;
-import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
 import com.lowdragmc.lowdraglib.gui.widget.Widget;
 import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
 import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
-import com.lowdragmc.lowdraglib.gui.util.ClickData;
-import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * ★ 2026-11-01（0.3.282）<b>线程仓</b>（{@code gtlmodular:thread_hatch_<tier>}）——
- * 给多方块控制器提供可配置跨配方线程数的部件仓。
- *
- * <p>★ 0.3.285：界面重做 —— 数量面板放在<b>部件主页</b>，左列配置页
- * <b>只留两个开关</b>，并去掉「重 / 独」单字图标。
+ * <b>线程仓</b>（{@code gtlmodular:thread_hatch_<tier>}）—— 给多方块控制器提供可配置线程数的部件仓。
  *
  * <h2>它是什么</h2>
- * <p>一台 GTCEu 的<b>部件仓（PartMachine）</b>：贴着多方块外壳放，给控制器提供<b>跨配方线程数</b>。
+ * <p>一台 GTCEu 的<b>部件仓（PartMachine）</b>：贴着多方块外壳放，给控制器提供<b>线程数</b>。
  * 注册 UV / UHV / UEV / UIV / UXV / OpV / MAX 共 7 档。
  *
- * <h2>部件主页与左列配置页</h2>
- * <p>部件自带的 main UI 主页 = 数量配置面板（min / max / current 三元组，1 ~ 本档上限），
- * 不是左列配置页；{@link #attachConfigurators(ConfiguratorPanel)} 只挂<b>两个 Toggle</b>，
- * <b>没有</b>数量页。两个开关默认都是<b>开</b>。★ 0.3.286：「独立线程需要安装无线能源仓」
- * 这条前置<b>本模组按用户要求不保留</b> —— 见下。
+ * <h2>界面</h2>
+ * <p>部件自带的 main UI 主页 = 数量配置面板（1 ~ 本档上限），没有别的配置页。
+ * 曾经在左列挂过「并行重复配方 / 独立线程」两个 Toggle，0.3.649 撤除：
+ * 线程调度已整体交给 ADD 的机器模式（并发 / 均分 / 极限），这两个开关不再参与任何判定。
  *
- * <p>开关图标用 GTCEu 公共开关底图，顺序按字段声明（并行重复配方在前）。
- *
- * <h2>本类怎么落（GTCEu 1.4.4 实际 API）</h2>
- * <p>GTCEu 1.4.4 <b>没有</b> {@code ToggleConfigurator} / {@code IntConfigurator} /
- * {@code IConfigurable}（{@code unzip -l gtceu-1.20.1-1.4.4.jar} 现查：{@code api/gui/fancy/} 下只有
- * {@code IFancyConfigurator}、{@code IFancyConfiguratorButton$Toggle}、
- * {@code ConfiguratorPanel$Tab} 这几个；{@code IConfigurable} 全库只有 AE2 的
- * {@code IConfigurableSlot}）。所以按「等价方案」落：
+ * <h2>数值存哪</h2>
  * <ul>
- *   <li><b>数量配置</b>：{@link IntInputWidget}（{@code com.gregtechceu.gtceu.api.gui.widget}，
- *       自带 {@code setMin/setMax} 与 +/− 按钮、Ctrl/Shift 加速）放在部件主页
- *       {@link #createUIWidget()}；</li>
- *   <li><b>两个开关</b>：{@link IFancyConfiguratorButton#Toggle}，
- *       文案用「并行重复配方[%s]」/「独立线程[%s]」；
- *       第三句「独立线程需要安装无线能源仓才能启用」按用户要求 0.3.286 起不再使用；</li>
- *   <li><b>界面入口</b>：本模组走 GTCEu 自带的
- *       {@code IMultiPart → IFancyUIMachine}：右手空手右键这台仓就能开界面，主页 = 数量输入框，
- *       左列就是 {@link ConfiguratorPanel}，{@link #attachConfigurators(ConfiguratorPanel)}
- *       只挂两个开关页（与 {@code NanochipPortPartMachine} 同一条已验证的路）。</li>
- * </ul>
- *
- * <h2>数值存哪（GTCEu 1.4.4 的同步/落盘口径）</h2>
- * <ul>
- *   <li>三个字段带 LDLib 的 {@code @DescSynced}（服务端权威 → 客户端显示；控件回调在服务端执行）；</li>
- *   <li>落盘走 {@link #saveCustomPersistedData}/{@link #loadCustomPersistedData} 的<b>追加键</b>
- *       （{@code GTLModularThreadCount} / {@code GTLModularRepeatedRecipes} /
- *       {@code GTLModularIndependentThread}），老存档没有这些键 ⇒ 回落成「上限 / 开 / 关」，独立线程默认关；</li>
+ *   <li>线程数带 LDLib 的 {@code @DescSynced}（服务端权威 → 客户端显示；控件回调在服务端执行）；</li>
+ *   <li>落盘走 {@link #saveCustomPersistedData}/{@link #loadCustomPersistedData} 的追加键
+ *       {@code GTLModularThreadCount}，老存档没有该键 ⇒ 回落成本档上限；</li>
  *   <li>读档夹区间 {@code 1..上限}（上限由电压档位决定，见 {@link #threadsForTier(int)}）。</li>
  * </ul>
  *
@@ -78,32 +44,8 @@ import java.util.List;
  * ⇒ <b>UV=4 / UHV=8 / UEV=16 / UIV=32 / UXV=64 / OpV=128 / MAX=256</b>；
  * {@link #getThreads()} 返回的是<b>当前设定值</b>（不是满档），控制器按它求和。
  *
- * <h2>两个开关到底改了什么（★ 2026-11-07）</h2>
- * <ul>
- *   <li><b>并行重复配方</b>（{@code repeatedRecipes}，默认开）：
- *       开 = <b>同一条配方可以被多条线程同时跑</b>（吞吐优先；只有一种配方时也能吃满线程）；
- *       关 = 同一配方只占一条线程，多余线程去跑别的配方（<b>只有一种配方时这些线程会空转</b>）。</li>
- *   <li><b>独立线程</b>（{@code independentThread}，★ 0.3.524 起<b>默认关</b>）：
- *       开 = N 条线程并发，每条各一份完整并行/功率额度（每个线程都能独立拉取机器最大功率）；
- *       关 = <b>只有 1 条线程、1 条进度条</b>，但它的并行额度 = 每线程额度 × N
- *       （关掉多线程、最大并行数乘以线程数，产能守恒、只是不并发跑多条）。
- *       ★ 跨配方要同时满足「独立线程开 + 并行重复配方关」：一条线程只做一个配方，
- *       再来一种材料才解锁第 2 条线程。
- *       不再要求无线能源仓（0.3.286 起前置已删）；
- *       默认值改用「关」来表达「独立线程需要安装无线能源仓后启用」的效果。</li>
- * </ul>
- * 落地位置：两开关都由引擎统一从部件现读（{@code IThreadedRecipeMachine#threadHatchRepeatedRecipes()} /
- * {@code threadHatchIndependent()}）—— 机器只要在结构里允许线程仓就直接生效，不需要任何额外适配。
- * 「用哪张配方表」不再归独立线程管：多表机器默认全部扫。
- *
- * <h2>为什么同时实现 gtladditions 的 {@code IThreadModifierPart}</h2>
- * <p>「增强版核心」（GTL-Enhancedcore）接管机器线程时，只遍历部件表找
- * {@code IThreadModifierPart} 并读它的 {@code getThreadCount()}（取证：
- * {@code IvMachineScope} 的 {@code modifierThreads} 分支）。本仓以前只实现
- * {@link IThreadHatchPart} ⇒ 在那套体系里它<b>完全看不见</b>，玩家装了也不生效。
- *
- * <p>两个接口在这里给的是同一个数（当前设定线程数），不会产生两套口径；
- * 本模组自己的引擎仍然优先读 {@link IThreadHatchPart#getThreads()}，路径不变。
+ * <p>「增强版核心」（GTL-Enhancedcore）接管机器线程时按方法名/鸭子类型读 {@link #getThreadCount()}，
+ * 与 {@link #getThreads()} 同值，不会产生两套口径。
  */
 public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMultiPart, IThreadHatchPart {
 
@@ -122,20 +64,10 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
     // ---------------- 存档键（追加键，老存档没有就回落默认值） ----------------
 
     private static final String TAG_THREADS = "GTLModularThreadCount";
-    private static final String TAG_REPEATED = "GTLModularRepeatedRecipes";
-    private static final String TAG_INDEPENDENT = "GTLModularIndependentThread";
 
     /** 当前设定的线程数（1 ~ {@link #getMaxThreads()}）。服务端权威，客户端只读。 */
     @DescSynced
     private int threadCount;
-
-    /** 「重复配方」开关（默认开）。 */
-    @DescSynced
-    private boolean repeatedRecipes = true;
-
-    /** 「独立线程」开关（★ 0.3.524 起默认关）。 */
-    @DescSynced
-    private boolean independentThread = false;
 
     /**
      * @param holder 机器方块实体（GTCEu 标准）
@@ -143,13 +75,13 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
      */
     public ThreadHatchPartMachine(IMachineBlockEntity holder, int tier) {
         super(holder, tier);
-        // 默认 = 本档上限（与 0.3.281 的固定值逐字一致，老存档不掉线程）
+        // 默认 = 本档上限（与首版的固定值逐字一致，老存档不掉线程）
         this.threadCount = threadsForTier(tier);
     }
 
     // ---------------- IThreadHatchPart ----------------
 
-    /** 当前设定值（不是满档）；越界一律夹回 {@code 1..上限}，恒 ≥ 1。 */
+    /** 当前设定值（不是满档）；未激活（自适配终端未绑定/未满额）⇒ 0。 */
     @Override
     public int getThreads() {
         return isGainActive() ? configuredThreads() : 0;
@@ -157,11 +89,6 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
 
     private int configuredThreads() {
         return Math.max(1, Math.min(getMaxThreads(), threadCount));
-    }
-
-    @Override
-    public boolean isThreadHatchActive() {
-        return isGainActive();
     }
 
     /**
@@ -179,16 +106,6 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
         return threadsForTier(getTier());
     }
 
-    @Override
-    public boolean isRepeatedRecipes() {
-        return !isGainActive() || repeatedRecipes;
-    }
-
-    @Override
-    public boolean isIndependentThread() {
-        return isGainActive() && independentThread;
-    }
-
     // ---------------- 设值（只在服务端真正改） ----------------
 
     /** 设置线程数；越界自动夹到 {@code 1..本档上限}。 */
@@ -203,38 +120,12 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
         }
     }
 
-    public void setRepeatedRecipes(boolean value) {
-        if (value == repeatedRecipes) {
-            return;
-        }
-        this.repeatedRecipes = value;
-        if (!isRemote()) {
-            markDirty();
-            GTLModular.LOGGER.info("[gtlmodular] 线程仓 @{} 并行重复配方 → {}（{}）",
-                    getPos(), value, value ? "同一配方可占多条线程" : "同一配方只占一条线程");
-        }
-    }
-
-    public void setIndependentThread(boolean value) {
-        if (value == independentThread) {
-            return;
-        }
-        this.independentThread = value;
-        if (!isRemote()) {
-            markDirty();
-            GTLModular.LOGGER.info("[gtlmodular] 线程仓 @{} 独立线程 → {}（{}）",
-                    getPos(), value, value ? "N 条线程各一份额度" : "单线程大并行（额度×N）");
-        }
-    }
-
     // ---------------- 存读档 ----------------
 
     @Override
     public void saveCustomPersistedData(CompoundTag tag, boolean forDrop) {
         super.saveCustomPersistedData(tag, forDrop);
         tag.putInt(TAG_THREADS, threadCount);
-        tag.putBoolean(TAG_REPEATED, repeatedRecipes);
-        tag.putBoolean(TAG_INDEPENDENT, independentThread);
     }
 
     @Override
@@ -245,9 +136,6 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
         this.threadCount = tag.contains(TAG_THREADS)
                 ? Math.max(1, Math.min(max, tag.getInt(TAG_THREADS)))
                 : max;
-        this.repeatedRecipes = !tag.contains(TAG_REPEATED) || tag.getBoolean(TAG_REPEATED);
-        // ★ 0.3.524：缺键 ⇒ 回落成「关」；有键 ⇒ 尊重玩家已有设定。
-        this.independentThread = tag.contains(TAG_INDEPENDENT) && tag.getBoolean(TAG_INDEPENDENT);
     }
 
     // ---------------- 控制器界面里的补行（IThreadHatchPart 的信息口径） ----------------
@@ -255,10 +143,7 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
     /**
      * 控制器界面里显示：「可为机器提供 %s 线程的并行」+ 当前设定值。
      *
-     * <p>★ 0.3.285：<b>只留这两行</b>。上一版这里还补了「重复配方[开] · 独立线程[开]」和
-     * 无线能源仓状态，而控制器 {@code NyarlathotepsTentacleMachine#addDisplayText} 又各补一遍
-     * ⇒ 面板上同一句出现两次（用户截图）。两个开关的实况现在只在<b>本仓界面左列的配置页</b>里，
-     * 控制器面板不再重复。用 {@code IMultiPart#addMultiText}（部件给控制器的补行），
+     * <p>用 {@code IMultiPart#addMultiText}（部件给控制器的补行），
      * <b>不写</b> {@code IMultiPart.super.addMultiText(...)}（历史坑：编译失败）。
      */
     @Override
@@ -273,19 +158,11 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
                 .withStyle(ChatFormatting.DARK_GRAY));
     }
 
-    /** 开关文字的「开 / 关」组件（两个配置页的标题、tooltip 共用）。 */
-    public static Component onOff(boolean value) {
-        return Component.translatable(value ? "gtlmodular.thread_hatch.on" : "gtlmodular.thread_hatch.off");
-    }
-
     // ---------------- 界面 ----------------
 
     /**
      * 部件自带的 fancy UI 主页（右手空手右键本仓打开）：
      * 一页「标题 + 数量输入框（1 ~ 本档上限）」，没有别的说明行。
-     *
-     * <p>「数量配置」<b>不是</b>左列配置页，而是部件自带的这一页；
-     * 左列配置页只有下面 {@link #attachConfigurators} 的两个开关。
      */
     @Override
     public Widget createUIWidget() {
@@ -298,69 +175,6 @@ public class ThreadHatchPartMachine extends GainHatchPartMachine implements IMul
                 this::configuredThreads, this::setThreadCount)
                 .setMin(1).setMax(getMaxThreads()));
         return group;
-    }
-
-    /**
-     * 往左列配置面板挂页 —— <b>只有两个开关，没有数量页</b>。
-     *
-     * <p><b>恰好两页 {@code IFancyConfiguratorButton$Toggle}</b>，
-     * <b>没有</b>数量配置页；tooltip 只回「标题[开/关]」一行，
-     * 不按结构状态动态追加。
-     *
-     * <p>★ 0.3.286：独立线程页不再追加「独立线程需要安装无线能源仓才能启用」这句 tooltip，
-     * 也不再需要对应的 lang key。
-     *
-     * <p>{@code super.attachConfigurators} 保留（与本工程 {@code NanochipVacuumHatchMachine} 同写法）：
-     * GTCEu 的默认实现在部件上只会补「电源开关 / 超频」两种页，本仓两种情况都不命中 ⇒ 实际无副作用。
-     */
-    @Override
-    public void attachConfigurators(ConfiguratorPanel panel) {
-        super.attachConfigurators(panel);
-        // 顺序：按字段声明顺序摆（repeatedRecipes → iThread）。
-        panel.attachConfigurators(createToggle("gtlmodular.thread_hatch.repeated", true,
-                () -> repeatedRecipes, this::setRepeatedRecipes));
-        panel.attachConfigurators(createToggle("gtlmodular.thread_hatch.independent", false,
-                () -> independentThread, this::setIndependentThread));
-    }
-
-    /**
-     * 造一个开关页（{@code IFancyConfiguratorButton$Toggle}）。
-     *
-     * <p><b>图标</b>：用 GTCEu 的公共开关底图 {@link GuiTextures#TOGGLE_BUTTON_BACK}（18×36，上下两态），
-     * <b>不再叠「重/独」单字</b>（0.3.284 及以前的做法，用户要求去掉）；两页靠 tooltip 区分。
-     *
-     * <p>tooltip 回调里的 {@code clickData.isRemote} 判断沿用 GTCEu 自己（客户端那次点击只做视觉反馈）。
-     */
-    private IFancyConfiguratorButton.Toggle createToggle(String titleKey, boolean gear,
-                                                         java.util.function.BooleanSupplier getter,
-                                                         java.util.function.Consumer<Boolean> setter) {
-        IFancyConfiguratorButton.Toggle toggle = new IFancyConfiguratorButton.Toggle(
-                toggleIcon(false, gear), toggleIcon(true, gear), getter,
-                (ClickData clickData, Boolean pressed) -> {
-                    if (!clickData.isRemote) {
-                        setter.accept(pressed);
-                    }
-                });
-        return toggle.setTooltipsSupplier(pressed -> {
-            List<Component> lines = new ArrayList<>(2);
-            lines.add(Component.translatable(titleKey, onOff(pressed)));
-            // ★ 2026-11-03：补一行「它到底影响什么」，免得玩家点了看不出区别。
-            lines.add(Component.translatable(titleKey + ".desc").withStyle(ChatFormatting.DARK_GRAY));
-            return lines;
-        });
-    }
-
-    /** GTCEu 公共开关底图：上半 = 开，下半 = 关（与 GTCEu 自己的 {@code Toggle} 用法一致）。 */
-    /** 开关页贴图：GTCEu 底图 + 自绘图标（关态叠红叉）。★ 2026-11-02 自绘 gear/letter_c/cross。 */
-    private static IGuiTexture toggleIcon(boolean on, boolean gear) {
-        IGuiTexture base = GuiTextures.TOGGLE_BUTTON_BACK.getSubTexture(0.0F, on ? 0.5F : 0.0F, 1.0F, 0.5F);
-        IGuiTexture iconTex = new ResourceTexture("gtlmodular:textures/gui/thread_hatch/"
-                + (gear ? "gear" : "letter_c") + ".png");
-        if (!on) {
-            iconTex = new GuiTextureGroup(iconTex,
-                    new ResourceTexture("gtlmodular:textures/gui/thread_hatch/cross.png"));
-        }
-        return new GuiTextureGroup(base, iconTex);
     }
 
     /**

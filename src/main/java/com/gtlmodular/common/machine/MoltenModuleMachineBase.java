@@ -75,8 +75,16 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
     @Persisted
     private int addModeOrdinal = GTLAddMachineMode.EQUALLY_DIVIDED_MODE.ordinal();
 
-    /** ADD 限制时长（秒），与 ADD 配置页同一字段。 */
+    /**
+     * ADD 限制时长（秒），与 ADD 配置页同一字段。
+     *
+     * <p>★ 0.3.645：加 {@code @DescSynced}。ADD 原生的 {@code limitDuration} 只有
+     * {@code @Persisted}、没有同步标记 ⇒ 客户端那份永远是默认值，
+     * 玩家点 ± 只会让服务端改、界面不跟着变，看上去就像「数值永不变化」。
+     * 本模组自己的机器在这里补上同步，界面与服务端保持一致。
+     */
     @Persisted
+    @DescSynced
     private int addLimitedDuration = 5;
 
     @Override
@@ -114,14 +122,23 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         setAddMode(multiple ? GTLAddMachineMode.EQUALLY_DIVIDED_MODE : GTLAddMachineMode.EXTREME_MODE);
     }
 
+    /**
+     * 配方最短耗时（秒）。
+     *
+     * <p>★ 0.3.645：改回「单一真相」。以前这里覆写读写自己的 {@code addLimitedDuration}，
+     * 而 {@link IThreadedRecipeMachine} 的默认实现是转发给 {@code AddThreadedRecipeLogic} ——
+     * 引擎读的是<b>逻辑里那份</b>，于是界面上改的数字对引擎毫无影响（改了不生效）。
+     * 现在读写都走默认实现（落到逻辑），{@code addLimitedDuration} 只用于旧存档迁移。
+     */
     @Override
     public int getLimitedDuration() {
-        return addLimitedDuration;
+        return IThreadedRecipeMachine.super.getLimitedDuration();
     }
 
     @Override
     public void setLimitedDuration(int duration) {
-        addLimitedDuration = Math.max(5, Math.min(200, duration));
+        int clamped = Math.max(5, Math.min(200, duration));
+        IThreadedRecipeMachine.super.setLimitedDuration(clamped);
     }
 
     /** 是否挂 ADD 三档配置页；天基炼矿单元保持无线程模式页。 */
@@ -267,16 +284,6 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
         return (int) total;
     }
 
-    /** 线程仓「并行重复配方」：全部仓都允许才算允许；没有仓 ⇒ 允许（默认）。 */
-    public boolean threadHatchRepeatedRecipes() {
-        for (IMultiPart part : getParts()) {
-            if (part instanceof IThreadHatchPart hatch && !hatch.isRepeatedRecipes()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /**
      * 跨配方线程引擎的线程数（&le;0 ⇒ 不启用，继续走 gtlcore 的「合并成一条配方」机制）。
      *
@@ -324,17 +331,6 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
      */
     @Override
     public boolean usesParallelHatch() {
-        return false;
-    }
-
-    /** 「独立线程」开关交给通用引擎读（名字对齐 IThreadedRecipeMachine 的默认方法）。 */
-    @Override
-    public boolean threadHatchIndependent() {
-        for (IMultiPart part : getParts()) {
-            if (part instanceof IThreadHatchPart hatch && hatch.isIndependentThread()) {
-                return true;
-            }
-        }
         return false;
     }
 
@@ -386,8 +382,7 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
      *   <li><b>旧路径</b>（没装线程仓，{@code module.engineActive() == false}）：完全保留
      *       gtlcore {@link MultipleRecipesLogic} 的「一次把所有能跑的配方合并成一条、共用一个进度」；</li>
      *   <li><b>跨配方线程引擎</b>（装了线程仓）：改由 {@link ADD 引擎} 调度，
-     *       <b>每条线程一条批次、各有各的进度/时长</b>，线程数 = {@code module.engineThreads()}；
-     *       两条线程仓开关在这里生效（「并行重复配方」= 逐线程去重，「独立线程」= 每线程独立额度）。</li>
+     *       <b>每条线程一条批次、各有各的进度/时长</b>，线程数 = {@code module.engineThreads()}。</li>
      * </ul>
      * 两条路径的耗电都走「主机中央供电 + 主机线圈减免」，并行都按模块自己的口径折算。
      */
@@ -509,8 +504,15 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
             }
             double totalEu = getTotalEuOfRecipe(recipe) * getEuMultiplier();
             double ratio = totalEu / (double) overclock;
-            long tickEu = ratio > 20.0D ? overclock : (long) ((double) overclock * ratio / 20.0D);
-            recipe.duration = (int) Math.max(1.0D, Math.round(Math.max(ratio, 20.0D)));
+            // ★ 0.3.657：「20」原本是写死的配方下限（= ADD 原生默认 20t = 1s）。
+            //   写死就等于把「配方最短耗时」这个配置页在这个模块上废掉了 ——
+            //   玩家把它调到 200（10s）也拉不动，调到 5 也压不下去。
+            //   现在下限跟配置同一口径 ⇒ 输入框在这台机器上真正生效。
+            //   注意：并发档不应用（与 ADD 配置页 tooltip「并发模式不受该配置影响」一致）——
+            //   并发档的时长由引擎的独立批次决定，不在这里算。
+            double floor = getAddMode().isConcurrent() ? 20.0D : Math.max(1, getLimitedDuration());
+            long tickEu = ratio > floor ? overclock : (long) ((double) overclock * ratio / floor);
+            recipe.duration = (int) Math.max(1.0D, Math.round(Math.max(ratio, floor)));
             recipe.tickInputs.put(EURecipeCapability.CAP,
                     List.of(new Content(Math.max(1L, tickEu), 10000, 10000, 0, null, null)));
             IGTRecipe.of(recipe).setHasTick(true);
@@ -949,7 +951,29 @@ public abstract class MoltenModuleMachineBase<M extends MoltenModuleMachineBase<
     @Override
     public void onStructureFormed() {
         super.onStructureFormed();
+        gtlmodular$migrateLimitedDuration();
         findAndConnectToHost();
+    }
+
+    /**
+     * 旧存档迁移：0.3.644 及以前，这个值存在本类的 {@code addLimitedDuration} 里；
+     * 0.3.645 起改存到配方逻辑（{@code AddThreadedRecipeLogic.limitedDuration}）。
+     *
+     * <p>只有在逻辑侧<b>仍是默认值 5</b>、而旧字段被改过时才搬迁 —— 否则会把玩家
+     * 在新版本里设的值覆盖掉。字段本身保留，只为读旧存档。
+     */
+    private void gtlmodular$migrateLimitedDuration() {
+        try {
+            if (addLimitedDuration <= 5) {
+                return;
+            }
+            if (getRecipeLogic() instanceof com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic logic
+                    && logic.getLimitedDuration() <= 5) {
+                logic.setLimitedDuration(addLimitedDuration);
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // 迁移失败不影响机器
+        }
     }
 
     @Override

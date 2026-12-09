@@ -38,39 +38,4 @@ public interface IThreadHatchPart {
     default int getMaxThreads() {
         return getThreads();
     }
-
-    /**
-     * 本仓是否处于「已激活」状态（自适配终端未绑定/未满额时为 false）。
-     *
-     * <p>普通线程仓恒为 true；自适配线程仓由 {@code GainHatchPartMachine#isGainActive()} 决定。
-     * 引擎侧用它判断要不要把这个仓算进线程数（{@code getThreads()} 在未激活时返回 0）。
-     */
-    default boolean isThreadHatchActive() {
-        return true;
-    }
-
-    /**
-     * 「重复配方」开关（默认 <b>true</b>）。
-     *
-     * <p>开 = 多条线程<b>可以</b>同时跑同一条配方；关 = 同一配方只允许占一条线程。
-     * 引擎取「所有线程仓都为真」才允许重复（{@code IThreadedRecipeMachine#threadHatchRepeatedRecipes()}）。
-     */
-    default boolean isRepeatedRecipes() {
-        return true;
-    }
-
-    /**
-     * 「独立线程」开关（默认 <b>true</b>）。
-     *
-     * <p>开 = N 条线程，每条各有<b>一份完整并行/功率额度</b>；
-     * 关 = <b>只有 1 条线程</b>，但它的并行额度 = 每线程额度 × N
-     * （关掉多线程、最大并行数乘以线程数，产能守恒）。这是跨配方机器的<b>额度属性</b>，
-     * <b>不</b>再决定「跨不跨配方表」——跨表由 {@code ADD 引擎#crossTableScan()} 决定。
-     *
-     * <p>★ 0.3.286：<b>不再要求</b>结构里有无线能源仓 —— 开关打开即生效
-     * （上一版曾加过这个前置，用户要求去掉；判定类 {@code TentacleWirelessEnergy} 已随之删除）。
-     */
-    default boolean isIndependentThread() {
-        return false;
-    }
 }

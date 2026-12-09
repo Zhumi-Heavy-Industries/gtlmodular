@@ -27,7 +27,7 @@ import com.gtlmodular.common.machine.engine.AddThreadedRecipeLogic;
  *
  * <h2>★ 跨配方线程引擎接入（2026-11-15 补）</h2>
  * <p><b>此前本类只继承了 {@link WorkableElectricMultiblockMachine}，没有接引擎</b> ——
- * 结构里允许放线程仓，但线程仓的线程数、独立线程、并行重复配方三个开关<b>一个都没吃到</b>：
+ * 结构里允许放线程仓，但线程仓提供的线程数<b>一次都没被读到</b>：
  * 机器仍然按 GTCEu 原生 {@code RecipeLogic} 单条推进。
  * 现在的做法与奈亚拉托提普之触（{@code NyarlathotepsTentacleMachine}）一致：
  * <ul>
