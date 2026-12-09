@@ -35,6 +35,12 @@ public abstract class MachineModeThreadDisplayMixin {
             return;
         }
         Object machine = entity.getMetaMachine();
+        // ★ 0.3.660【铁律】只给<b>本模组自己的机器</b>写线程行。
+        //   ADD 的机器（含量子虹吸矩阵）一律原样保留 —— 它的原生读数、并发档 /2 折半
+        //   都是 ADD 自己的设计，我们不介入、不重算、不覆盖。
+        if (!(machine instanceof com.gtlmodular.common.machine.engine.IThreadedRecipeMachine)) {
+            return;
+        }
         // 没装线程仓 ⇒ 不动上游（保留 ADD / gtlcore 自己的线程读数）。
         if (ThreadHatchQuota.total(machine) <= 0) {
             return;

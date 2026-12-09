@@ -1,9 +1,7 @@
 package com.gtlmodular.common.machine.thread;
 
-import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
-import org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic;
 
 /**
  * 「机器自身线程数」与「线程仓线程数」的统一口径。
@@ -13,10 +11,14 @@ import org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic;
  *   <li>装了线程仓 ⇒ {@code max(机器自身线程数, 线程仓当前值之和)}。</li>
  * </ul>
  *
- * <p>机器自身线程数：本模组 {@code IThreadedRecipeMachine} 直接取 {@code effectiveThreads()}
- * （装了仓以仓为准）；ADD 的 {@code MultipleRecipesMachine} 取它折算后的 {@code getThreads()}
- * （默认 128；并发档已按上游 {@code /2} 折算，机器侧的反向补偿在 {@code AddThreadHatchMixin}）；
- * gtlcore 的原生多配方机器取 64；其它机器没有自有基准，直接取仓值。
+ * <p>★ 0.3.660【铁律】<b>不修改 ADD 的任何东西</b>。
+ * ADD 机器自己的线程数（含并发档 {@code getThread() / 2} 的折半）、Jade 上的线程读数，
+ * 一律<b>原样保留</b>：我们不介入、不重算、不反向补偿。旧版本用
+ * {@code AddThreadHatchMixin} 把 ADD 的 {@code getThread()} 抬成 {@code 2×} 来抵消折半，
+ * 那是在改 ADD，已整条删除。
+ *
+ * <p>因此本类只服务<b>本模组自己的机器</b>（{@code IThreadedRecipeMachine}）；
+ * 其它机器 {@link #ownThreads(Object)} 一律返回 0，也就是只看线程仓、不猜机器自身值。
  */
 public final class ThreadHatchQuota {
 
@@ -41,20 +43,15 @@ public final class ThreadHatchQuota {
     }
 
     /** 机器自身的线程数（不含线程仓）；没有自有基准时返回 0。 */
+    /** 机器自身的线程数（不含线程仓）；本模组机器才有自有基准，其余返回 0。 */
     public static int ownThreads(Object machine) {
         if (machine instanceof com.gtlmodular.common.machine.engine.IThreadedRecipeMachine threaded) {
             // 本模组的机器：界面口径就是 effectiveThreads（装了仓以仓为准、含天花板）。
             return Math.max(0, threaded.effectiveThreads());
         }
-        if (machine instanceof com.gtladd.gtladditions.api.machine.MultipleRecipesMachine multiple) {
-            // 并发档下 getThread() 已被 AddThreadHatchMixin 反向补偿成 2 × 实际线程，
-            // 这里必须读折算后的 getThreads()，否则界面会二次翻倍。
-            return Math.max(0, multiple.getThreads());
-        }
-        if (machine instanceof IRecipeLogicMachine logicMachine
-                && logicMachine.getRecipeLogic() instanceof MultipleRecipesLogic) {
-            return 64;
-        }
+        // ★ 0.3.660：不再读 ADD 的 MultipleRecipesMachine，也不再给 gtlcore 多配方机器猜 64。
+        //   用户铁律：不修改 ADD 的任何东西。ADD 机器自己的线程数（含并发档 /2 折半）
+        //   一律原样保留，我们不介入、不重算、不在界面上改数。
         return 0;
     }
 
