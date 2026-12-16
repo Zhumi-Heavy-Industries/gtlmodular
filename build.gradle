@@ -129,7 +129,7 @@ tasks.named('processResources') {
             mod_name   : 'GTL Modular',
             mod_license: 'MIT (GTO-derived assets: CC BY-NC-SA 4.0; GTNH-derived text/data: LGPL-3.0-or-later; NAC recipe values: GPL-3.0; see NOTICE_GTO.md / NOTICE_GT5U.md)',
             mod_version: project.version,
-            mod_authors: '小爱与大鲸鱼',
+            mod_authors: '王小爱、Amireux',
             forge_version: forgeVersion,
     ]
     inputs.properties properties
