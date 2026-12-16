@@ -110,7 +110,7 @@ tasks.named('processResources') {
             // 详见 NOTICE_第三方素材_GTO.md、NOTICE_第三方素材_GT5U.md、NOTICE_跨配方线程引擎_MIT.md 与 jar 内 META-INF/。
             mod_license: 'GPL-3.0-or-later (cross-recipe thread engine: MIT, see NOTICE_THREAD_ENGINE_MIT.md; GTO-derived assets: CC BY-NC-SA 4.0; GTNH-derived text/data: LGPL-3.0-or-later; see NOTICE_GTO.md / NOTICE_GT5U.md)', mod_version: project.version,
             // 作者名同样用 \u 转义，避免编码问题
-            mod_authors: '\u5c0f\u7231\u4e0e\u5927\u80a5\u9c7c', forge_version: '47.3.7',
+            mod_authors: '\u738b\u5c0f\u7231\u3001Amireux', forge_version: '47.3.7',
     ]
     inputs.properties replaceProperties
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {

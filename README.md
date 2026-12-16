@@ -25,10 +25,17 @@ GTNH 2.9.0 同名多方块的移植版：一台巨型主机 + 14 种外围模块
 | modid | `gtlmodular` | `GTLModular.java:25` |
 | 当前版本 | `0.3.349` | `build.gradle:12`（唯一来源；`processResources` 注入 `mods.toml:8` 的 `${mod_version}`） |
 | 显示名 | `GTL更多实用设备` | `build.gradle:100`（`\u` 转义） |
-| 作者 / 许可 | 小爱与太肥鱼 / 本模组自身 **GPL-3.0-or-later**（2026-12-04 起；跨配方线程引擎单独 MIT） | `build.gradle:101-103` |
+| 作者 / 许可 | 王小爱、Amireux / 本模组自身 **GPL-3.0-or-later**（2026-12-04 起；跨配方线程引擎单独 MIT） | `build.gradle` |
 | Java | **编译 JDK 21**，产物字节码目标 **17** | `build.gradle:19-25` |
 | Forge | 1.20.1，`forge-1.20.1-47.3.7` | `build.gradle:81` |
 | 类数 | 108 个 `.java` | `grep "^package com\.gtlmodular"` ⇒ 108 命中 |
+
+### 项目作者
+
+- **王小爱**：项目共同作者、现任维护者，负责机器和配方设计，持续改进跨配方引擎。
+- **[Amireux](https://github.com/MaribelHearm)**：项目共同作者，提出本项目的独立跨配方并发方案，主导早期整体重构，将 NAC 的调度逻辑抽成[通用批次引擎](https://github.com/Zhumi-Heavy-Industries/gtlmodular/commit/eb351bff4c076a527ca7d07ccf7b2ed5c37f5550)，并建立[自动化测试体系](https://github.com/Zhumi-Heavy-Industries/gtlmodular/commit/c931286e2fc07351ab72e69a54130925adbae568)。
+
+感谢所有参与开发和修复问题的 [代码贡献者](https://github.com/Zhumi-Heavy-Industries/gtlmodular/graphs/contributors)。
 
 ### 依赖
 
@@ -47,10 +54,8 @@ GTNH 2.9.0 同名多方块的移植版：一台巨型主机 + 14 种外围模块
 > 我们**没有** `jarJar` 打包（一直是 SKIPPED）、也没有复制它们的源码；
 > 机器结构、材质与配方表的版权归各自作者所有（见 `mods.toml` 的 `credits` 段）。
 >
-> **跨配方线程引擎（单独 MIT）**：`com.gtlmodular.common.machine.upstream_engine` 包下的并发引擎
-> 按 **MIT** 分发 —— 源自本模组 `gto-rewrite-511` 分支 0.3.562，经 GTLAdditions 3.3-fix15 采纳优化后
-> 于 2026-12-04 重新引入。来源链与许可原文见 `NOTICE_跨配方线程引擎_MIT.md`
-> （jar 内 `META-INF/NOTICE_THREAD_ENGINE_MIT.md`）。
+> **跨配方线程引擎（单独 MIT）**：GTL Additions 从 GTL Modular `0.3.562` 移植了跨配方线程引擎。移植的 21 个文件及其修改说明见 [GTL Additions 第三方声明](https://github.com/AaAdoniSsS/GTLAdditions/blob/279a11ac5c338d9f90355f351503493b32326335/THIRD_PARTY_NOTICES.md)。
+> 本模组从 `0.3.600` 起通过 [AddThreadedRecipeLogic](src/main/java/com/gtlmodular/common/machine/engine/AddThreadedRecipeLogic.java) 接入 GTL Additions 的调度器。
 >
 > **GTO 派生素材（单独许可）**：从 GregTech Odyssey（GTOCore）移植的结构 / 贴图 / 文本 / 配方数值
 > 不受本模组 GPL 覆盖，按上游要求走 **PolyForm Noncommercial 1.0.0 + CC BY-NC-SA 4.0**：
